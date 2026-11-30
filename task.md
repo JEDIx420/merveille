@@ -1,6 +1,6 @@
 # Task usability repair — 30 November 2026
 
-Implemented the visible task composer, separately persisted assignment/date suggestions, creator-inclusive My work scopes and direct eligible completion with failure rollback. Labels and checklist are separate. Actual browser journeys call canonical services in disposable workerd/D1; existing studio and broader UI checks also pass. Migration 0030 was applied to shared staging after a private export; protected Preview update/hosted status is tracked in [current evidence](docs/next-phase/evidence/task-usability.md). Original team UAT, manager authority and automation/Gemini gates remain unchanged.
+Implemented the visible task composer, separately persisted assignment/date suggestions, creator-inclusive My work scopes and direct eligible completion with failure rollback. Labels and checklist are separate. Actual browser journeys call canonical services in disposable workerd/D1; existing studio and broader UI checks also pass. Migration 0030 was applied to shared staging after a private export; source `b9fd86e` is live on protected Preview `10c608d1-0073-4ede-b00a-f4dc42a2c866`, with signed-in creator-task/composer review and eight Access checks passed. Hosted status is tracked in [current evidence](docs/next-phase/evidence/task-usability.md). Original team UAT, manager authority and automation/Gemini gates remain unchanged.
 
 # Portfolio/control polish — 28 November 2026
 

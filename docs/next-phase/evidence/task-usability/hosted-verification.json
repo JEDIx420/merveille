@@ -1,0 +1,69 @@
+{
+  "sourceCommit": "b9fd86e",
+  "previewDeployment": "10c608d1-0073-4ede-b00a-f4dc42a2c866",
+  "alias": "https://studio-merveille-web-staging.rhelo-bible.workers.dev",
+  "unique": "https://10c608d1-merveille-web-staging.rhelo-bible.workers.dev",
+  "originalUatUnchanged": true,
+  "originalUatVersion": "364b339c-36d3-4b6f-8362-1516e9cd2d19",
+  "migration": "0030_task_creation_proposals.sql",
+  "privateBackupBeforeMigration": true,
+  "signedInBrowserReview": [
+    "Existing previously missing creator task now visible in My work",
+    "Created by me scope retains the pending task",
+    "Project composer has enabled suggested-assignee select with eligible members",
+    "More options contains description, checklist and template instead of an empty popup",
+    "Existing unrelated task completion remains unavailable without assignee/manager authority"
+  ],
+  "hostedBusinessWritesForDemonstration": false,
+  "accessChecks": [
+    {
+      "origin": "https://studio-merveille-web-staging.rhelo-bible.workers.dev",
+      "path": "/waiting",
+      "status": 302,
+      "redirectHost": "plain-dream-04be.cloudflareaccess.com"
+    },
+    {
+      "origin": "https://studio-merveille-web-staging.rhelo-bible.workers.dev",
+      "path": "/projects",
+      "status": 302,
+      "redirectHost": "plain-dream-04be.cloudflareaccess.com"
+    },
+    {
+      "origin": "https://studio-merveille-web-staging.rhelo-bible.workers.dev",
+      "path": "/api/my-tasks?scope=CREATED",
+      "status": 302,
+      "redirectHost": "plain-dream-04be.cloudflareaccess.com"
+    },
+    {
+      "origin": "https://studio-merveille-web-staging.rhelo-bible.workers.dev",
+      "path": "/api/projects",
+      "status": 302,
+      "redirectHost": "plain-dream-04be.cloudflareaccess.com"
+    },
+    {
+      "origin": "https://10c608d1-merveille-web-staging.rhelo-bible.workers.dev",
+      "path": "/waiting",
+      "status": 302,
+      "redirectHost": "plain-dream-04be.cloudflareaccess.com"
+    },
+    {
+      "origin": "https://10c608d1-merveille-web-staging.rhelo-bible.workers.dev",
+      "path": "/projects",
+      "status": 302,
+      "redirectHost": "plain-dream-04be.cloudflareaccess.com"
+    },
+    {
+      "origin": "https://10c608d1-merveille-web-staging.rhelo-bible.workers.dev",
+      "path": "/api/my-tasks?scope=CREATED",
+      "status": 302,
+      "redirectHost": "plain-dream-04be.cloudflareaccess.com"
+    },
+    {
+      "origin": "https://10c608d1-merveille-web-staging.rhelo-bible.workers.dev",
+      "path": "/api/projects",
+      "status": 302,
+      "redirectHost": "plain-dream-04be.cloudflareaccess.com"
+    }
+  ],
+  "teamAcceptance": "not-started"
+}

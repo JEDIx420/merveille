@@ -242,15 +242,19 @@
     "branch": "codex/studio-workspace",
     "implementation": "passed",
     "localVerification": "passed: 173 unit tests, 16 workerd groups, 32 service-backed browser checks, 280 studio checks, 264 broader records, typecheck/Workers build",
-    "hostedVerification": "pending Preview update",
+    "hostedVerification": "passed: signed-in existing creator-task visibility and composer/options; eight anonymous Access redirects; original UAT code unchanged; not team acceptance",
     "teamAcceptance": "not-started",
     "migration": "0030_task_creation_proposals.sql",
     "sharedStagingData": true,
     "evidence": [
       "docs/next-phase/evidence/task-usability.md",
-      "docs/next-phase/evidence/task-usability/journey-results.json"
+      "docs/next-phase/evidence/task-usability/journey-results.json",
+      "docs/next-phase/evidence/task-usability/hosted-verification.json"
     ],
     "liveExecutionEnabled": false,
-    "geminiEnabled": false
+    "geminiEnabled": false,
+    "sourceCommit": "b9fd86e",
+    "previewDeployment": "10c608d1-0073-4ede-b00a-f4dc42a2c866",
+    "preview": "https://studio-merveille-web-staging.rhelo-bible.workers.dev"
   }
 }
