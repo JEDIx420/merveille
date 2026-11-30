@@ -1,0 +1,249 @@
+/** Disposable localhost-only service bridge for browser tests. Never a deployed identity route. */
+import {
+  createTask,
+  listProjectTasks,
+  getTask,
+  assignTask,
+  completeTask,
+  reopenTask,
+  startTask,
+} from "../../src/server/domain/tasks/service";
+import {
+  getMyTasksUnified,
+  createPersonalTask,
+  updatePersonalTask,
+  getPersonalTask,
+} from "../../src/server/domain/tasks/personal-service";
+import { canReadInternalNotes } from "../../src/server/auth/policy";
+import type { UserPrincipal } from "../../src/server/auth/principal";
+const org = "org_merveille_main",
+  projectId = "journey_project";
+function person(key: string): UserPrincipal {
+  const role =
+    key === "manager"
+      ? "MANAGER"
+      : key === "admin"
+        ? "ADMIN"
+        : key === "client"
+          ? "MAIN_CLIENT"
+          : "TEAM_MEMBER";
+  return {
+    id: `journey_${key}`,
+    name: `Fictional ${key}`,
+    email: `${key}@example.invalid`,
+    orgId: org,
+    role,
+    roles: role === "ADMIN" ? ["ADMIN"] : [],
+    projectMemberships:
+      role === "ADMIN" ? [] : [{ projectId, projectRole: role, roles: [role] }],
+  };
+}
+export default {
+  async fetch(req: Request, env: { DB: D1Database }) {
+    if (!["localhost", "127.0.0.1"].includes(new URL(req.url).hostname))
+      return new Response("Local tests only", { status: 403 });
+    const {
+      actor = "manager",
+      path,
+      method = "GET",
+      body = {},
+    } = (await req.json()) as any;
+    if (!["manager", "staff", "admin", "client"].includes(actor))
+      return new Response("Unknown fixture", { status: 400 });
+    const p = person(actor),
+      db = env.DB;
+    const u = new URL(path, "http://localhost"),
+      route = u.pathname;
+    try {
+      if (route === "/seed") {
+        await db.prepare("DELETE FROM personal_task_comments").run();
+        await db.prepare("DELETE FROM personal_task_checklist_items").run();
+        await db
+          .prepare("DELETE FROM studio_task_labels WHERE task_scope='PERSONAL'")
+          .run();
+        await db.prepare("DELETE FROM personal_tasks").run();
+        for (const table of [
+          "task_checklist_items",
+          "task_events",
+          "task_comments",
+          "task_collaborators",
+        ]) {
+          await db
+            .prepare(
+              `DELETE FROM ${table} WHERE task_id IN (SELECT id FROM tasks WHERE project_id=?)`,
+            )
+            .bind(projectId)
+            .run();
+        }
+        await db
+          .prepare(
+            "DELETE FROM studio_task_labels WHERE task_id IN (SELECT id FROM tasks WHERE project_id=?)",
+          )
+          .bind(projectId)
+          .run();
+        await db
+          .prepare("DELETE FROM tasks WHERE project_id=?")
+          .bind(projectId)
+          .run();
+        await db
+          .prepare(
+            "UPDATE project_memberships SET is_active=1 WHERE project_id=?",
+          )
+          .bind(projectId)
+          .run();
+        for (const key of ["manager", "staff", "admin", "client"]) {
+          const user = person(key);
+          await db
+            .prepare(
+              "INSERT OR IGNORE INTO users(id,email,display_name,status,created_at) VALUES(?,?,?,'ACTIVE',1)",
+            )
+            .bind(user.id, user.email, user.name)
+            .run();
+          await db
+            .prepare(
+              "INSERT OR IGNORE INTO organization_memberships(id,org_id,user_id,is_active,created_at) VALUES(?,?,?,1,1)",
+            )
+            .bind("om_" + user.id, org, user.id)
+            .run();
+        }
+        await db
+          .prepare(
+            "INSERT OR IGNORE INTO projects(id,org_id,code,name,stage,status,created_at,manager_user_id) VALUES(?,?,'JOURNEY','Courtyard House','Design Development','ACTIVE',1,'journey_manager')",
+          )
+          .bind(projectId, org)
+          .run();
+        for (const key of ["manager", "staff", "client"]) {
+          const user = person(key);
+          await db
+            .prepare(
+              "INSERT OR IGNORE INTO project_memberships(id,org_id,project_id,user_id,project_role,is_active,assigned_at) VALUES(?,?,?,?,?,1,1)",
+            )
+            .bind("pm_" + user.id, org, projectId, user.id, user.role)
+            .run();
+        }
+        return Response.json({ ok: true });
+      }
+      let d: any = {};
+      if (route === "/api/session") d = { principal: p };
+      else if (route === "/api/preferences/appearance")
+        d = { theme: body.theme || "dark", celebrations: "off" };
+      else if (route === "/api/celebrations") d = { events: [] };
+      else if (route === "/api/projects")
+        d = {
+          projects: await db
+            .prepare("SELECT * FROM projects WHERE id=?")
+            .bind(projectId)
+            .all()
+            .then((x) => x.results),
+        };
+      else if (route === `/api/projects/${projectId}`)
+        d = {
+          project: await db
+            .prepare("SELECT * FROM projects WHERE id=?")
+            .bind(projectId)
+            .first(),
+          stages: [],
+        };
+      else if (route.endsWith("/participants")) {
+        if (!canReadInternalNotes(p, projectId)) throw new Error("Forbidden");
+        d = {
+          participants: (
+            await db
+              .prepare(
+                "SELECT u.id,u.display_name as name,m.project_role FROM project_memberships m JOIN users u ON u.id=m.user_id WHERE m.project_id=? AND m.is_active=1 AND u.status='ACTIVE' AND m.project_role IN ('MANAGER','STAFF','TEAM_MEMBER')",
+              )
+              .bind(projectId)
+              .all<any>()
+          ).results.map((u) => ({ ...u, roles: [u.project_role] })),
+        };
+      } else if (route === `/api/projects/${projectId}/tasks`)
+        d =
+          method === "POST"
+            ? await createTask(p, { ...body, projectId }, db)
+            : { tasks: await listProjectTasks(p, projectId, db) };
+      else if (route === "/api/my-tasks") {
+        if (method === "POST")
+          d =
+            body.action === "update"
+              ? {
+                  task: await updatePersonalTask(
+                    p,
+                    body.personalTaskId,
+                    body.patch,
+                    db,
+                  ),
+                }
+              : { task: await createPersonalTask(p, body, db) };
+        else
+          d = {
+            ...(await getMyTasksUnified(
+              p,
+              db,
+              (u.searchParams.get("scope") || "MY_WORK") as any,
+            )),
+            teamMembers: [],
+            internalProjects: [],
+          };
+      } else if (route.startsWith("/api/tasks/")) {
+        const id = route.split("/").at(-1)!;
+        if (method === "GET") d = await getTask(p, id, db);
+        else if (body.action === "COMPLETE")
+          d = await completeTask(p, id, body, db);
+        else if (body.action === "ASSIGN")
+          d = await assignTask(p, id, body, db);
+        else if (body.action === "REOPEN")
+          d = await reopenTask(p, id, body, db);
+        else if (body.action === "START")
+          d = await startTask(p, id, db, body.expectedRevision);
+        else throw new Error("Unsupported test command");
+      } else if (route === "/api/workspace") {
+        d = u.searchParams.has("personalTaskId")
+          ? {
+              task: await getPersonalTask(
+                p,
+                u.searchParams.get("personalTaskId")!,
+                db,
+              ),
+              checklists: [],
+              comments: [],
+              subtasks: [],
+            }
+          : { view: "LIST", favorites: [] };
+      } else if (route === "/api/studio") d = { views: [], labels: [] };
+      else if (route === "/checks")
+        d = {
+          tasks: (
+            await db
+              .prepare(
+                "SELECT t.*, (SELECT COUNT(*) FROM task_events e WHERE e.task_id=t.id AND e.event_type='TASK_COMPLETED') AS completion_events FROM tasks t WHERE t.project_id=?",
+              )
+              .bind(projectId)
+              .all()
+          ).results,
+        };
+      else if (route === "/no-people") {
+        await db
+          .prepare(
+            "UPDATE project_memberships SET is_active=0 WHERE project_id=? AND project_role IN ('MANAGER','TEAM_MEMBER','STAFF')",
+          )
+          .bind(projectId)
+          .run();
+        d = { ok: true };
+      } else if (route === "/revoke") {
+        await db
+          .prepare(
+            "UPDATE project_memberships SET is_active=0 WHERE user_id='journey_staff'",
+          )
+          .run();
+        d = { ok: true };
+      } else
+        d = { files: [], announcements: [], notifications: [], events: [] };
+      return Response.json(d);
+    } catch (e: any) {
+      return Response.json(
+        { error: e.message, code: e.code || "ERROR" },
+        { status: 403 },
+      );
+    }
+  },
+};

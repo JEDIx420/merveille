@@ -54,6 +54,8 @@ export async function POST(
       {
         projectId,
         template: body.template,
+        checklist: body.checklist,
+        labels: body.labels,
         stageId: body.stageId,
         title: body.title,
         description: body.description,

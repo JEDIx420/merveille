@@ -1,0 +1,20 @@
+{
+  "date": "2026-11-30",
+  "unitTests": 173,
+  "unitFiles": 35,
+  "workerdGroups": 16,
+  "serviceBackedBrowserChecks": 32,
+  "fixtureStudioBrowserChecks": 280,
+  "broaderScreens": 264,
+  "darkAndLight": true,
+  "viewportWidths": [
+    1440,
+    768,
+    390
+  ],
+  "runtime": "built OpenNext Worker frontend; disposable local workerd + migrated D1 task services",
+  "browserIdentity": "isolated fixture identities only; not real multi-person UAT",
+  "migration": "0030_task_creation_proposals.sql",
+  "liveAutomationEnabled": false,
+  "geminiEnabled": false
+}

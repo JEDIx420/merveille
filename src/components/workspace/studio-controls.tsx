@@ -2,7 +2,7 @@
 import * as Popover from "@radix-ui/react-popover";
 import { useState } from "react";
 import { Button, readResponse } from "@/components/ui";
-import { labels, taskTemplates } from "@/shared/studio/definitions";
+import { labels } from "@/shared/studio/definitions";
 import styles from "./workspace.module.css";
 export function Avatar({ name }: { name: string }) {
   const color = Array.from(name).reduce((n, c) => n + c.charCodeAt(0), 0) % 4;
@@ -29,8 +29,7 @@ export function StudioTaskControls({
 }) {
   const [selected, setSelected] = useState<string[]>([]),
     [error, setError] = useState(""),
-    [busy, setBusy] = useState(false),
-    [template, setTemplate] = useState("");
+    [busy, setBusy] = useState(false);
   async function load() {
     try {
       const d = await readResponse(
@@ -54,13 +53,11 @@ export function StudioTaskControls({
             taskId: id,
             scope,
             labels: selected,
-            ...(template ? { template } : {}),
           }),
         }),
       );
       window.dispatchEvent(new Event("workspace:changed"));
       setError("");
-      setTemplate("");
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -73,17 +70,15 @@ export function StudioTaskControls({
         if (v) load();
       }}
     >
-      <Popover.Trigger className={styles.chip}>
-        Labels & checklist
-      </Popover.Trigger>
+      <Popover.Trigger className={styles.chip}>Labels</Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
           className={styles.popover}
           sideOffset={8}
           collisionPadding={16}
-          aria-label="Task labels and templates"
+          aria-label="Task labels"
         >
-          <h3>Task details</h3>
+          <h3>Labels</h3>
           <fieldset disabled={!editable || busy}>
             <legend>Labels</legend>
             {labels.map((l) => (
@@ -105,20 +100,8 @@ export function StudioTaskControls({
           </fieldset>
           {editable && (
             <>
-              <label>
-                Apply checklist
-                <select
-                  value={template}
-                  onChange={(e) => setTemplate(e.target.value)}
-                >
-                  <option value="">Keep existing checklist</option>
-                  {taskTemplates.map((t) => (
-                    <option key={t.name}>{t.name}</option>
-                  ))}
-                </select>
-              </label>
               <Button onClick={save} disabled={busy}>
-                {busy ? "Saving…" : "Save task details"}
+                {busy ? "Saving…" : "Save labels"}
               </Button>
             </>
           )}

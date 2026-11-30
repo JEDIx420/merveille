@@ -1,5 +1,6 @@
-import {taskTemplates} from "@/shared/studio/definitions";
-import { taskActions } from './actions';
+import { taskExtras } from "@/shared/task-creation";
+import { taskTemplates } from "@/shared/studio/definitions";
+import { taskActions } from "./actions";
 import { businessDateISO } from "@/shared/config";
 import { isBusinessDate } from "@/shared/validation";
 import { assertProjectOrganisation } from "@/server/auth/policy";
@@ -29,6 +30,8 @@ export type TaskStatus =
   | "CANCELLED";
 
 export interface CreateTaskInput {
+  checklist?: string[];
+  labels?: string[];
   template?: string;
   projectId: string;
   stageId?: string;
@@ -124,46 +127,86 @@ export async function createTask(
   db: D1Database,
 ) {
   const plan: D1PreparedStatement[] = [];
+  let extras: ReturnType<typeof taskExtras>;
+  try {
+    extras = taskExtras(input);
+  } catch (e: any) {
+    throw new AuthorizationError(e.message, "INVALID_INPUT");
+  }
+  if (extras.labels.length && !hasCapability(actor, "MANAGER", input.projectId))
+    throw new AuthorizationError(
+      "Only the project manager can set shared labels.",
+      "FORBIDDEN",
+    );
 
   assertTaskAccess(actor, input.projectId);
   await assertProjectOrganisation(db, actor, input.projectId);
   await ArchiveService.assertProjectNotArchived(db, input.projectId);
 
-  if (!input.title || input.title.trim().length === 0) {
+  if (
+    typeof input.title !== "string" ||
+    !input.title.trim() ||
+    input.title.length > 300
+  ) {
     throw new AuthorizationError("Task title is required.", "INVALID_INPUT");
   }
+
+  if (
+    input.description !== undefined &&
+    (typeof input.description !== "string" || input.description.length > 10000)
+  )
+    throw new AuthorizationError(
+      "Keep the task description under 10,000 characters.",
+      "INVALID_INPUT",
+    );
 
   if (input.proposedDueDate && !isBusinessDate(input.proposedDueDate))
     throw new AuthorizationError("Choose a valid deadline.", "INVALID_INPUT");
 
   if (input.parentTaskId) {
-    const parent = await queryFirst<{ id: string; project_id: string; parent_task_id: string | null }>(
+    const parent = await queryFirst<{
+      id: string;
+      project_id: string;
+      parent_task_id: string | null;
+    }>(
       db,
       `SELECT id, project_id, parent_task_id FROM tasks WHERE id = ? AND org_id = ?`,
       [input.parentTaskId, actor.orgId],
     );
     if (!parent || parent.project_id !== input.projectId) {
-      throw new AuthorizationError("Parent task not found in this project.", "NOT_FOUND");
+      throw new AuthorizationError(
+        "Parent task not found in this project.",
+        "NOT_FOUND",
+      );
     }
     if (parent.parent_task_id) {
-      throw new AuthorizationError("Subtasks are limited to one level.", "INVALID_INPUT");
+      throw new AuthorizationError(
+        "Subtasks are limited to one level.",
+        "INVALID_INPUT",
+      );
     }
   }
 
-  const taskId = `tsk_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+  if (input.proposedAssigneeId) {
+    const member = await queryFirst(
+      db,
+      `SELECT m.id FROM project_memberships m JOIN users u ON u.id=m.user_id JOIN organization_memberships o ON o.user_id=m.user_id AND o.org_id=m.org_id WHERE m.org_id=? AND m.project_id=? AND m.user_id=? AND m.is_active=1 AND m.project_role IN ('MANAGER','TEAM_MEMBER','STAFF') AND u.status='ACTIVE' AND o.is_active=1`,
+      [actor.orgId, input.projectId, input.proposedAssigneeId],
+    );
+    if (!member)
+      throw new AuthorizationError(
+        "Choose an active internal project member.",
+        "INVALID_ASSIGNEE",
+      );
+  }
+  const taskId = `tsk_${crypto.randomUUID()}`;
   const now = Date.now();
 
-  const isManagerOrAdmin = hasCapability(actor, "MANAGER", input.projectId);
+  const isManager = hasCapability(actor, "MANAGER", input.projectId);
   const initialStatus: TaskStatus =
-    isManagerOrAdmin && input.proposedAssigneeId
-      ? "TODO"
-      : "PENDING_ASSIGNMENT";
-  const officialAssignee = isManagerOrAdmin
-    ? input.proposedAssigneeId || null
-    : null;
-  const officialDueDate = isManagerOrAdmin
-    ? input.proposedDueDate || null
-    : null;
+    isManager && input.proposedAssigneeId ? "TODO" : "PENDING_ASSIGNMENT";
+  const officialAssignee = isManager ? input.proposedAssigneeId || null : null;
+  const officialDueDate = isManager ? input.proposedDueDate || null : null;
 
   plan.push(
     db
@@ -203,18 +246,73 @@ export async function createTask(
       .bind(...[createEventId(), taskId, actor.id, initialStatus, now]),
   );
 
-  if(input.template){
-    const template=taskTemplates.find(t=>t.name===input.template);
-    if(!template)throw new AuthorizationError("Choose a supported task template.","INVALID_INPUT");
-    for(const [i,label] of template.checklist.entries())plan.push(db.prepare("INSERT INTO task_checklist_items(id,task_id,label,is_completed,item_order,created_at) VALUES(?,?,?,0,?,?)").bind(`tpl:${taskId}:${template.name}:${i}`,taskId,label,i,now));
+  if (input.template) {
+    const template = taskTemplates.find((t) => t.name === input.template);
+    if (!template)
+      throw new AuthorizationError(
+        "Choose a supported task template.",
+        "INVALID_INPUT",
+      );
+    for (const [i, label] of template.checklist.entries())
+      plan.push(
+        db
+          .prepare(
+            "INSERT INTO task_checklist_items(id,task_id,label,is_completed,item_order,created_at) VALUES(?,?,?,0,?,?)",
+          )
+          .bind(`tpl:${taskId}:${template.name}:${i}`, taskId, label, i, now),
+      );
   }
+  plan.push(
+    db
+      .prepare(
+        "UPDATE tasks SET proposed_assignee_user_id=?,proposed_due_date=? WHERE id=?",
+      )
+      .bind(
+        isManager ? null : input.proposedAssigneeId || null,
+        isManager ? null : input.proposedDueDate || null,
+        taskId,
+      ),
+  );
+  if (!isManager && (input.proposedAssigneeId || input.proposedDueDate))
+    plan.push(
+      db
+        .prepare(
+          "INSERT INTO task_events(id,task_id,actor_id,event_type,new_state,reason,created_at) VALUES(?,?,?,'TASK_ASSIGNMENT_PROPOSED','PENDING_ASSIGNMENT',?,?)",
+        )
+        .bind(
+          crypto.randomUUID(),
+          taskId,
+          actor.id,
+          JSON.stringify({
+            suggestedAssigneeId: input.proposedAssigneeId || null,
+            suggestedDueDate: input.proposedDueDate || null,
+          }),
+          now,
+        ),
+    );
+  for (const [i, label] of extras.checklist.entries())
+    plan.push(
+      db
+        .prepare(
+          "INSERT INTO task_checklist_items(id,task_id,label,is_completed,item_order,created_at) VALUES(?,?,?,0,?,?)",
+        )
+        .bind(crypto.randomUUID(), taskId, label, 100 + i, now),
+    );
+  if (extras.labels.length)
+    plan.push(
+      db
+        .prepare(
+          "INSERT INTO studio_task_labels(task_scope,task_id,org_id,labels_json) VALUES('PROJECT',?,?,?)",
+        )
+        .bind(taskId, actor.orgId, JSON.stringify(extras.labels)),
+    );
   await db.batch(plan);
   return { id: taskId, status: initialStatus };
 }
 
 /**
  * Assign task to an assigned team member with official manager deadline (AC-013).
- * Guarded: Only MANAGER, ADMIN, or OWNER can set or change official assignments.
+ * Guarded: Only the assigned project manager can set or change official assignments.
  */
 export async function assignTask(
   actor: UserPrincipal,
@@ -294,7 +392,7 @@ export async function assignTask(
     db
       .prepare(
         `UPDATE tasks
-     SET assignee_user_id = ?, original_due_date = ?, effective_due_date = ?, priority = COALESCE(?, priority), status = ?, revision = revision + 1
+     SET assignee_user_id = ?, original_due_date = ?, effective_due_date = ?, priority = COALESCE(?, priority), status = ?, proposed_assignee_user_id=NULL, proposed_due_date=NULL, revision = revision + 1
      WHERE id = ?`,
       )
       .bind(
@@ -453,7 +551,11 @@ export async function startTask(
   ]);
   if (!task) throw new AuthorizationError("Task not found.", "NOT_FOUND");
 
-  if(expectedRevision !== undefined && task.revision !== expectedRevision) throw new AuthorizationError("Task changed. Reload before saving.","CONCURRENCY_CONFLICT");
+  if (expectedRevision !== undefined && task.revision !== expectedRevision)
+    throw new AuthorizationError(
+      "Task changed. Reload before saving.",
+      "CONCURRENCY_CONFLICT",
+    );
   assertTaskAccess(actor, task.project_id);
   await assertProjectOrganisation(db, actor, task.project_id);
   await ArchiveService.assertProjectNotArchived(db, task.project_id);
@@ -652,7 +754,7 @@ export async function completeTask(
 
 /**
  * Reopen a completed task (AC-014).
- * Guarded: Only MANAGER, ADMIN, or OWNER can reopen completed work.
+ * Guarded: Only the assigned project manager can reopen completed work.
  * Preserves original completion and records rework event with reason and category.
  */
 export async function reopenTask(
@@ -789,8 +891,19 @@ export async function blockTask(
       "INVALID_STATE",
     );
 
-  if(!input.reason?.trim()) throw new AuthorizationError("Add a reason for blocking this task.","INVALID_INPUT");
-  if(input.expectedRevision !== undefined && task.revision !== input.expectedRevision) throw new AuthorizationError("Task changed. Reload before saving.","CONCURRENCY_CONFLICT");
+  if (!input.reason?.trim())
+    throw new AuthorizationError(
+      "Add a reason for blocking this task.",
+      "INVALID_INPUT",
+    );
+  if (
+    input.expectedRevision !== undefined &&
+    task.revision !== input.expectedRevision
+  )
+    throw new AuthorizationError(
+      "Task changed. Reload before saving.",
+      "CONCURRENCY_CONFLICT",
+    );
   const now = Date.now();
   const guardId = crypto.randomUUID();
   plan.push(
@@ -960,13 +1073,16 @@ export async function getTask(
   const task = await queryFirst<any>(
     db,
     `SELECT t.*,
+            (SELECT labels_json FROM studio_task_labels l WHERE l.task_id=t.id AND l.org_id=t.org_id AND l.task_scope='PROJECT') AS studio_labels,
             c.display_name as creator_name,
             a.display_name as assignee_name,
+           suggested.display_name as proposed_assignee_name,
             cmp.display_name as completed_by_name,
             s.name as stage_name
      FROM tasks t
      LEFT JOIN users c ON c.id = t.creator_user_id
      LEFT JOIN users a ON a.id = t.assignee_user_id
+     LEFT JOIN users suggested ON suggested.id = t.proposed_assignee_user_id
      LEFT JOIN users cmp ON cmp.id = t.completed_by_user_id
      LEFT JOIN project_stages s ON s.id = t.stage_id
      WHERE t.id = ?`,
@@ -1010,6 +1126,7 @@ export async function getTask(
     `SELECT t.*, (SELECT labels_json FROM studio_task_labels l WHERE l.task_id=t.id AND l.org_id=t.org_id AND l.task_scope='PROJECT') AS studio_labels, a.display_name as assignee_name
      FROM tasks t
      LEFT JOIN users a ON a.id = t.assignee_user_id
+     LEFT JOIN users suggested ON suggested.id = t.proposed_assignee_user_id
      WHERE t.parent_task_id = ?
      ORDER BY t.created_at ASC`,
     [taskId],
@@ -1029,7 +1146,17 @@ export async function getTask(
 
   return {
     task: { ...task, isOverdue },
-    allowedActions: taskActions(actor,task,!!(await queryFirst<any>(db,"SELECT is_archived FROM projects WHERE id=?",[task.project_id]))?.is_archived),
+    allowedActions: taskActions(
+      actor,
+      task,
+      !!(
+        await queryFirst<any>(
+          db,
+          "SELECT is_archived FROM projects WHERE id=?",
+          [task.project_id],
+        )
+      )?.is_archived,
+    ),
     events,
     comments,
     checklists,
@@ -1052,12 +1179,15 @@ export async function listProjectTasks(
 
   let sql = `
     SELECT t.*,
+            (SELECT labels_json FROM studio_task_labels l WHERE l.task_id=t.id AND l.org_id=t.org_id AND l.task_scope='PROJECT') AS studio_labels,
            c.display_name as creator_name,
            a.display_name as assignee_name,
+           suggested.display_name as proposed_assignee_name,
            s.name as stage_name
     FROM tasks t
     LEFT JOIN users c ON c.id = t.creator_user_id
     LEFT JOIN users a ON a.id = t.assignee_user_id
+     LEFT JOIN users suggested ON suggested.id = t.proposed_assignee_user_id
     LEFT JOIN project_stages s ON s.id = t.stage_id
     WHERE t.project_id = ?
   `;
@@ -1077,10 +1207,14 @@ export async function listProjectTasks(
 
   const rows = await query<any>(db, sql, params);
 
-  const project = await queryFirst<any>(db,"SELECT is_archived FROM projects WHERE id=?",[projectId]);
+  const project = await queryFirst<any>(
+    db,
+    "SELECT is_archived FROM projects WHERE id=?",
+    [projectId],
+  );
   return rows.map((r) => ({
     ...r,
     isOverdue: computeIsOverdue(r),
-    allowedActions: taskActions(actor,r,!!project?.is_archived),
+    allowedActions: taskActions(actor, r, !!project?.is_archived),
   }));
 }

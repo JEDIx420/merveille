@@ -444,6 +444,19 @@ try {
     await page.keyboard.press("ArrowRight");
     await page.getByRole("tab", { name: "Board", exact: true }).click();
     await page.getByLabel(`Move ${task.title}`).selectOption("COMPLETED");
+    await page
+      .getByRole("status")
+      .filter({ hasText: `Completed: ${task.title}` })
+      .waitFor();
+    await check(
+      "board completion needs no dialog",
+      (await page.getByRole("dialog").count()) === 0,
+    );
+    await check(
+      "board transition commits completion",
+      task.status === "COMPLETED",
+    );
+    await page.getByRole("button", { name: task.title, exact: true }).click();
     await page.getByRole("dialog").waitFor();
     await page.emulateMedia({ reducedMotion: "reduce" });
     await check(
@@ -453,19 +466,6 @@ try {
         .evaluate((el) => getComputedStyle(el).animationName === "none"),
     );
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    await page
-      .getByLabel("Completion note", { exact: true })
-      .fill("Coordinated with structural set.");
-    await page
-      .getByRole("button", { name: "Save change", exact: true })
-      .click();
-    await page
-      .getByRole("button", { name: "Save change", exact: true })
-      .waitFor({ state: "hidden" });
-    await check(
-      "board transition commits completion",
-      task.status === "COMPLETED",
-    );
     await page
       .getByLabel("New checklist item", { exact: true })
       .fill("Check sill dimensions");
@@ -633,9 +633,17 @@ try {
     });
     await page.evaluate(() => (document.body.style.zoom = ""));
     await page.goto(base + "/projects");
-    await page.getByRole("link",{name:"Review stage",exact:true}).click();
-    await page.getByRole("heading",{name:"Architectural Practice Stages",exact:true}).waitFor();
-    await check("manager stage review opens the existing guarded overview", new URL(page.url()).hash === "#project-stages");
+    await page.getByRole("link", { name: "Review stage", exact: true }).click();
+    await page
+      .getByRole("heading", {
+        name: "Architectural Practice Stages",
+        exact: true,
+      })
+      .waitFor();
+    await check(
+      "manager stage review opens the existing guarded overview",
+      new URL(page.url()).hash === "#project-stages",
+    );
     portfolio = [];
     await page.goto(base + "/projects");
     await page

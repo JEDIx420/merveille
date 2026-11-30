@@ -33,6 +33,10 @@ export async function studioPreferences(
               v[k] !== undefined &&
               (typeof v[k] !== "string" || v[k].length > 200),
           ) ||
+          (v.workScope !== undefined &&
+            !["MY_WORK", "ASSIGNED", "CREATED", "FOLLOWING"].includes(
+              v.workScope,
+            )) ||
           typeof v.name !== "string" ||
           v.name.length > 40 ||
           !["LIST", "BOARD", "CALENDAR"].includes(v.view) ||

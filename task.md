@@ -1,3 +1,7 @@
+# Task usability repair — 30 November 2026
+
+Implemented the visible task composer, separately persisted assignment/date suggestions, creator-inclusive My work scopes and direct eligible completion with failure rollback. Labels and checklist are separate. Actual browser journeys call canonical services in disposable workerd/D1; existing studio and broader UI checks also pass. Migration 0030 was applied to shared staging after a private export; protected Preview update/hosted status is tracked in [current evidence](docs/next-phase/evidence/task-usability.md). Original team UAT, manager authority and automation/Gemini gates remain unchanged.
+
 # Portfolio/control polish — 28 November 2026
 
 Implemented shared select/filter/view controls, an architectural-stage Projects board with compact List/Cards, visible Automations navigation and a scoped hub on `codex/studio-workspace`. Review stage opens the existing guarded manager timeline. No migration or automation activation. Source `7eb60e5` is deployed to the protected studio Preview; 278 focused browser checks and eight anonymous Access checks passed, with signed-in UI review and original UAT unchanged. Final browser/hosted checkpoint is recorded in [polish evidence](docs/next-phase/evidence/studio-polish.md); prior checkpoints remain below.

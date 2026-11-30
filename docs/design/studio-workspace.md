@@ -21,3 +21,11 @@ Search, Filters and segmented views share compact geometry. Native keyboard-sele
 Automations is visible in primary internal navigation and authorized project tabs. `/automations` chooses private routines or currently permitted, non-archived project scopes using existing server policy predicates and APIs. Clients/consultants gain no rule access. Live execution and optional Gemini retain their actual activation gates; no migration, inference activation, jobs deployment or production promotion is included.
 
 Use fictional populated boards, long titles, zero/one/many projects, two themes, responsive layouts, keyboard focus and 200% CSS zoom to evaluate the actual rendered result. Passing functional checks alone does not establish team acceptance of visual polish.
+
+## Task usability repair — accepted 30 November 2026
+
+Replace the empty permission-dependent task-details popup with a shared composer: visible title, person and date; optional description, checklist, template and authorized labels. Managers set official assignments/deadlines; other internal users submit separately persisted suggestions for manager confirmation. Show participant loading/retry/no-members states. Preserve the draft on failure and show created work immediately.
+
+My Tasks defaults to My work (assigned, created or explicitly followed project work plus private tasks), with Assigned to me / Created by me / Following scopes. These remain bounded by current internal project access and owner-only private task access; All is a status filter within the selected scope. Named views preserve scope.
+
+Eligible ordinary tasks complete directly from the circle or board completion transition, without a mandatory note or detail panel. Titles open details. Pending-assignment tasks show a distinct non-completion indicator. Keep archive, authority, revision and unfinished-subtask checks; keep manager/reason-controlled project reopening. Private completion/reopening is direct. Reconcile optimistic state with the server and prevent duplicate activation. Preserve reduced/off motion and semantic pending/success colors.

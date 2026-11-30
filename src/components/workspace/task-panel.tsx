@@ -18,7 +18,10 @@ export type TaskRef = {
   scope: "PROJECT" | "PERSONAL";
   target?: string;
 };
-const PanelContext = createContext<{open:(t:TaskRef)=>void;selectedId:string|null}>({ open: (_t: TaskRef) => {},selectedId:null });
+const PanelContext = createContext<{
+  open: (t: TaskRef) => void;
+  selectedId: string | null;
+}>({ open: (_t: TaskRef) => {}, selectedId: null });
 export const useTaskPanel = () => useContext(PanelContext);
 export function taskReference(href: string): TaskRef | null {
   try {
@@ -64,7 +67,9 @@ export function TaskLink({
 export function TaskPanelProvider({ children }: { children: React.ReactNode }) {
   const [selected, setSelected] = useState<TaskRef | null>(null);
   return (
-    <PanelContext.Provider value={{ open: setSelected,selectedId:selected?.id || null }}>
+    <PanelContext.Provider
+      value={{ open: setSelected, selectedId: selected?.id || null }}
+    >
       {children}
       {selected && (
         <TaskPanel
@@ -266,17 +271,49 @@ function TaskPanel({
         )
       ) : (
         <div className={styles.detail}>
-          <StudioTaskControls id={selected.id} scope={selected.scope} editable={personal || !!allowed.assign || !!allowed.reopen}/>
+          <StudioTaskControls
+            id={selected.id}
+            scope={selected.scope}
+            editable={personal || !!allowed.assign || !!allowed.reopen}
+          />
           <div className={styles.muted}>
             {personal
               ? "Only you can see this task"
               : `${t.assignee_name || "Unassigned"} · Shared project task`}
           </div>
+          {!personal && t.status === "PENDING_ASSIGNMENT" && (
+            <div className={styles.taskNotice} data-kind="pending">
+              <p>
+                Awaiting manager confirmation
+                {t.proposed_assignee_name
+                  ? ` · Suggested: ${t.proposed_assignee_name}`
+                  : ""}
+                {t.proposed_due_date ? ` · ${t.proposed_due_date}` : ""}
+              </p>
+              {allowed.assign && (
+                <button
+                  onClick={() => {
+                    setAction("ASSIGN");
+                    setPerson(t.proposed_assignee_user_id || "");
+                    setDate(t.proposed_due_date || "");
+                  }}
+                >
+                  Review assignment
+                </button>
+              )}
+            </div>
+          )}
           <p>{t.description || "No description yet."}</p>
           <dl className={styles.facts}>
             <div>
               <dt>Status</dt>
-              <dd>{t.status.replaceAll("_", " ").toLowerCase()}</dd>
+              <dd>
+                {t.status === "TODO"
+                  ? "To do"
+                  : t.status === "PENDING_ASSIGNMENT"
+                    ? "Awaiting assignment"
+                    : t.status.replaceAll("_", " ").toLowerCase()}
+              </dd>
             </div>
             <div>
               <dt>Due date</dt>
@@ -300,7 +337,13 @@ function TaskPanel({
               <Field label="Move to or update">
                 <select
                   value={action}
-                  onChange={(e) => setAction(e.target.value)}
+                  onChange={(e) => {
+                    setAction(e.target.value);
+                    if (e.target.value === "ASSIGN") {
+                      setPerson(t.proposed_assignee_user_id || "");
+                      setDate(t.proposed_due_date || "");
+                    }
+                  }}
                   required
                 >
                   <option value="">Choose an action…</option>
@@ -323,13 +366,15 @@ function TaskPanel({
                     ].includes(action) && (
                       <Field
                         label={
-                          action === "COMPLETE" ? "Completion note" : "Reason"
+                          action === "COMPLETE"
+                            ? "Completion note (optional)"
+                            : "Reason"
                         }
                       >
                         <textarea
                           value={text}
                           onChange={(e) => setText(e.target.value)}
-                          required
+                          required={action !== "COMPLETE"}
                           rows={2}
                         />
                       </Field>

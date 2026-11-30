@@ -22,17 +22,38 @@ export async function GET(request: NextRequest) {
   try {
     const teamUserId = request.nextUrl.searchParams.get("teamUserId")?.trim();
     if (teamUserId) {
-      const data = await getTeamMemberProjectTasks(auth.principal, teamUserId, env.DB);
+      const data = await getTeamMemberProjectTasks(
+        auth.principal,
+        teamUserId,
+        env.DB,
+      );
       return NextResponse.json({ ok: true, mode: "TEAM", ...data });
     }
 
-    const data = await getMyTasksUnified(auth.principal, env.DB);
+    const scope = request.nextUrl.searchParams.get("scope") || "MY_WORK";
+    if (!["MY_WORK", "ASSIGNED", "CREATED", "FOLLOWING"].includes(scope))
+      return NextResponse.json(
+        { error: "Choose a valid task scope." },
+        { status: 400 },
+      );
+    const data = await getMyTasksUnified(
+      auth.principal,
+      env.DB,
+      scope as "MY_WORK" | "ASSIGNED" | "CREATED" | "FOLLOWING",
+    );
     const isInternal =
       hasCapability(auth.principal, "ADMIN") ||
       hasCapability(auth.principal, "OWNER") ||
       auth.principal.projectMemberships.some((m) =>
         (m.roles || [m.projectRole]).some((r) =>
-          ["MANAGER", "PROJECT_MANAGER", "TEAM_MEMBER", "STAFF", "ARCHITECT", "DIRECTOR"].includes(r || ""),
+          [
+            "MANAGER",
+            "PROJECT_MANAGER",
+            "TEAM_MEMBER",
+            "STAFF",
+            "ARCHITECT",
+            "DIRECTOR",
+          ].includes(r || ""),
         ),
       );
 
@@ -57,7 +78,9 @@ export async function GET(request: NextRequest) {
         `SELECT id, code, name FROM projects WHERE org_id = ? AND is_archived = 0 ORDER BY created_at DESC LIMIT 50`,
         [auth.principal.orgId],
       );
-      internalProjects = projects.filter((p) => canReadInternalNotes(auth.principal!, p.id));
+      internalProjects = projects.filter((p) =>
+        canReadInternalNotes(auth.principal!, p.id),
+      );
     }
 
     return NextResponse.json({
@@ -70,7 +93,7 @@ export async function GET(request: NextRequest) {
   } catch (err) {
     return NextResponse.json(
       { error: publicError(err) },
-      { status: errorStatus(err) }
+      { status: errorStatus(err) },
     );
   }
 }
@@ -88,7 +111,7 @@ export async function POST(request: NextRequest) {
         auth.principal,
         body.personalTaskId,
         { projectId: body.projectId, priority: body.priority },
-        env.DB
+        env.DB,
       );
       return NextResponse.json({ ok: true, ...result });
     }
@@ -97,7 +120,7 @@ export async function POST(request: NextRequest) {
         auth.principal,
         body.personalTaskId,
         body.patch || {},
-        env.DB
+        env.DB,
       );
       return NextResponse.json({ ok: true, task });
     }
@@ -106,19 +129,21 @@ export async function POST(request: NextRequest) {
       {
         title: body.title,
         template: body.template,
+        checklist: body.checklist,
+        labels: body.labels,
         description: body.description,
         priority: body.priority,
         dueDate: body.dueDate,
         sectionLabel: body.sectionLabel,
         parentTaskId: body.parentTaskId,
       },
-      env.DB
+      env.DB,
     );
     return NextResponse.json({ ok: true, task }, { status: 201 });
   } catch (err) {
     return NextResponse.json(
       { error: publicError(err), code: (err as any)?.code || "TASK_ERROR" },
-      { status: errorStatus(err) }
+      { status: errorStatus(err) },
     );
   }
 }

@@ -12,7 +12,13 @@ import { useTaskPanel, TaskRef } from "./task-panel";
 import { businessDateISO, formatBusinessDate } from "@/shared/config";
 import styles from "./workspace.module.css";
 import { motion, MotionConfig, useReducedMotion } from "motion/react";
-import { List, Columns3, CalendarDays, SlidersHorizontal } from "lucide-react";
+import {
+  List,
+  Columns3,
+  CalendarDays,
+  SlidersHorizontal,
+  ChevronDown,
+} from "lucide-react";
 import { StudioBoard } from "./studio-board";
 import { StudioSelect, ToolPopover } from "./view-controls";
 import { Avatar } from "./studio-controls";
@@ -59,6 +65,17 @@ export function TaskWorkspace({
     [filter, setFilter] = useState(compact ? "UPCOMING" : "ALL"),
     [search, setSearch] = useState(""),
     [projectFilter, setProjectFilter] = useState("");
+  const [workScope, setWorkScope] = useState("MY_WORK");
+  const [participantLoading, setParticipantLoading] = useState(false),
+    [participantError, setParticipantError] = useState("");
+  const [description, setDescription] = useState(""),
+    [checklist, setChecklist] = useState(""),
+    [newLabels, setNewLabels] = useState<string[]>([]);
+  const [created, setCreated] = useState<TaskRef | null>(null),
+    [notice, setNotice] = useState("");
+  const pendingRef = useRef(new Set<string>()),
+    creatingRef = useRef(false);
+  const [pending, setPending] = useState<string[]>([]);
   const [assigneeFilter, setAssigneeFilter] = useState("");
   const [labelFilter, setLabelFilter] = useState("");
   const [title, setTitle] = useState(""),
@@ -72,6 +89,7 @@ export function TaskWorkspace({
     ),
     [span, setSpan] = useState("MONTH");
   const requestSeq = useRef(0);
+  const participantSeq = useRef(0);
   const osReduce = useReducedMotion();
   const { appearance } = useAppearance();
   const reduce = osReduce || appearance.celebrations !== "full";
@@ -96,6 +114,7 @@ export function TaskWorkspace({
           labelFilter,
           projectFilter,
           assigneeFilter,
+          workScope,
         },
       ];
       await readResponse(
@@ -130,7 +149,7 @@ export function TaskWorkspace({
             ? `/api/projects/${projectId}/tasks`
             : team
               ? `/api/my-tasks?teamUserId=${encodeURIComponent(team)}`
-              : "/api/my-tasks",
+              : `/api/my-tasks?scope=${workScope}`,
         ),
       );
       if (seq !== requestSeq.current) return;
@@ -157,7 +176,7 @@ export function TaskWorkspace({
     } catch (e: any) {
       setError(e.message);
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
   }
   useEffect(() => {
@@ -166,34 +185,44 @@ export function TaskWorkspace({
     const changed = () => load();
     window.addEventListener("workspace:changed", changed);
     return () => window.removeEventListener("workspace:changed", changed);
-  }, [projectId, team]);
+  }, [projectId, team, workScope]);
   useEffect(() => {
     if (!compact)
       fetch("/api/workspace")
         .then(readResponse)
         .then((p) => setView(p.view || "LIST"))
         .catch(() => {});
-    if (projectId && !readOnly)
-      fetch(`/api/projects/${projectId}/participants`)
-        .then(readResponse)
-        .then((d) =>
-          setParticipants(
-            (d.participants || []).filter((p: any) =>
-              p.roles?.some((r: string) =>
-                [
-                  "MANAGER",
-                  "STAFF",
-                  "TEAM_MEMBER",
-                  "PROJECT_MANAGER",
-                  "ARCHITECT",
-                  "DIRECTOR",
-                ].includes(r),
-              ),
-            ),
+    setParticipants([]);
+    setAssignee("");
+    if (projectId && !readOnly) loadParticipants();
+    return () => {
+      participantSeq.current++;
+    };
+  }, [projectId, readOnly]);
+  async function loadParticipants() {
+    const seq = ++participantSeq.current;
+    setParticipantLoading(true);
+    setParticipantError("");
+    try {
+      const d = await readResponse(
+        await fetch(`/api/projects/${projectId}/participants`),
+      );
+      if (seq !== participantSeq.current) return;
+      setParticipants(
+        (d.participants || []).filter((p: any) =>
+          p.roles?.some((r: string) =>
+            ["MANAGER", "TEAM_MEMBER", "STAFF"].includes(r),
           ),
-        )
-        .catch(() => {});
-  }, [projectId]);
+        ),
+      );
+    } catch (e: any) {
+      if (seq !== participantSeq.current) return;
+      setParticipants([]);
+      setParticipantError(e.message);
+    } finally {
+      if (seq === participantSeq.current) setParticipantLoading(false);
+    }
+  }
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
     const id = p.get(projectId ? "taskId" : "personalTaskId");
@@ -247,8 +276,64 @@ export function TaskWorkspace({
             : "";
     groups.set(key, [...(groups.get(key) || []), t]);
   }
+  async function directMove(t: Item, target: string) {
+    const key = t.scope + t.id;
+    if (pendingRef.current.has(key)) return;
+    pendingRef.current.add(key);
+    setPending([...pendingRef.current]);
+    setError("");
+    setCreated(null);
+    setItems((current) =>
+      current.map((x) =>
+        x.id === t.id && x.scope === t.scope ? { ...x, status: target } : x,
+      ),
+    );
+    try {
+      await readResponse(
+        await fetch(
+          t.scope === "PERSONAL" ? "/api/my-tasks" : `/api/tasks/${t.id}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(
+              t.scope === "PERSONAL"
+                ? {
+                    action: "update",
+                    personalTaskId: t.id,
+                    patch: { status: target, expectedRevision: t.revision },
+                  }
+                : { action: "COMPLETE", expectedRevision: t.revision },
+            ),
+          },
+        ),
+      );
+      setNotice(
+        target === "COMPLETED"
+          ? `Completed: ${t.title}`
+          : `Reopened: ${t.title}`,
+      );
+      await load();
+      window.dispatchEvent(new Event("workspace:changed"));
+    } catch (e: any) {
+      setItems((current) =>
+        current.map((x) => (x.id === t.id && x.scope === t.scope ? t : x)),
+      );
+      await load();
+      setError(`${t.title}: ${e.message}`);
+    } finally {
+      pendingRef.current.delete(key);
+      setPending([...pendingRef.current]);
+    }
+  }
   function move(t: Item, target: string) {
-    if (target === t.status) return;
+    if (target === t.status || pendingRef.current.has(t.scope + t.id)) return;
+    if (
+      (target === "COMPLETED" && canMove(t, target)) ||
+      (t.scope === "PERSONAL" && target === "TODO" && t.status === "COMPLETED")
+    ) {
+      void directMove(t, target);
+      return;
+    }
     const a =
       target === "IN_PROGRESS"
         ? "START"
@@ -271,7 +356,8 @@ export function TaskWorkspace({
       );
   }
   function canMove(t: Item, target: string) {
-    if (t.scope === "PERSONAL") return true;
+    if (pending.includes(t.scope + t.id)) return false;
+    if (t.scope === "PERSONAL") return t.status !== "CANCELLED";
     const k =
       target === "IN_PROGRESS"
         ? "start"
@@ -286,10 +372,12 @@ export function TaskWorkspace({
   }
   async function quick(e: React.FormEvent) {
     e.preventDefault();
+    if (creatingRef.current) return;
+    creatingRef.current = true;
     setSaving(true);
     setError("");
     try {
-      await readResponse(
+      const result = await readResponse(
         await fetch(
           projectId ? `/api/projects/${projectId}/tasks` : "/api/my-tasks",
           {
@@ -299,12 +387,18 @@ export function TaskWorkspace({
               projectId
                 ? {
                     title,
+                    description,
+                    checklist: checklist.split("\n").filter((v) => v.trim()),
+                    labels: newLabels,
                     template: template || undefined,
                     proposedAssigneeId: assignee || undefined,
                     proposedDueDate: due || undefined,
                   }
                 : {
                     title,
+                    description,
+                    checklist: checklist.split("\n").filter((v) => v.trim()),
+                    labels: newLabels,
                     template: template || undefined,
                     dueDate: due || undefined,
                   },
@@ -312,6 +406,25 @@ export function TaskWorkspace({
           },
         ),
       );
+      setCreated({
+        id: result.id || result.task?.id,
+        scope: projectId ? "PROJECT" : "PERSONAL",
+      });
+      setNotice(
+        projectId && (!manager || !assignee)
+          ? "Task created. Awaiting manager assignment."
+          : "Task created.",
+      );
+      setFilter("ALL");
+      setSearch("");
+      setProjectFilter("");
+      setAssigneeFilter("");
+      setLabelFilter("");
+      setWorkScope("MY_WORK");
+      setDescription("");
+      setChecklist("");
+      setNewLabels([]);
+      setAssignee("");
       setTemplate("");
       setTitle("");
       setDue("");
@@ -319,6 +432,7 @@ export function TaskWorkspace({
     } catch (e: any) {
       setError(e.message);
     } finally {
+      creatingRef.current = false;
       setSaving(false);
     }
   }
@@ -406,6 +520,36 @@ export function TaskWorkspace({
             </div>
           )}
         </div>
+        {!projectId && !compact && (
+          <label className={styles.workScope}>
+            Show{" "}
+            <StudioSelect
+              aria-label="My work scope"
+              value={workScope}
+              onChange={(e) => {
+                setWorkScope(e.target.value);
+                setTeam("");
+                setProjectFilter("");
+                setAssigneeFilter("");
+                setLabelFilter("");
+              }}
+            >
+              <option value="MY_WORK">My work</option>
+              <option value="ASSIGNED">Assigned to me</option>
+              <option value="CREATED">Created by me</option>
+              <option value="FOLLOWING">Following</option>
+            </StudioSelect>
+            <span>
+              {workScope === "MY_WORK"
+                ? "Private tasks and project work you create, follow or own."
+                : workScope === "CREATED"
+                  ? "Tasks you created, including those awaiting assignment."
+                  : workScope === "ASSIGNED"
+                    ? "Tasks assigned to you and your private tasks."
+                    : "Project tasks you explicitly follow."}
+            </span>
+          </label>
+        )}
         <div className={styles.toolbar}>
           <div className={styles.tabs} aria-label="Task filters">
             {(compact
@@ -587,6 +731,7 @@ export function TaskWorkspace({
                       className={styles.chip}
                       key={v.name}
                       onClick={() => {
+                        setWorkScope(v.workScope || "MY_WORK");
                         setView(v.view);
                         setGroup(v.group);
                         setDensity(v.density);
@@ -627,64 +772,173 @@ export function TaskWorkspace({
             onSubmit={quick}
             className={[styles.inline, styles.quickAdd].join(" ")}
           >
-            <input
-              aria-label="Task name"
-              placeholder={projectId ? "Add a task…" : "Add a private task…"}
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              required
-              maxLength={300}
-            />
-            <details className={styles.quickOptions}>
-              <summary className={styles.chip}>Task details</summary>
-              <div className={styles.stack}>
-                {(!projectId || manager) && (
+            <fieldset disabled={saving} className={styles.composerFields}>
+              <input
+                aria-label="Task name"
+                placeholder={projectId ? "Add a task…" : "Add a private task…"}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                required
+                maxLength={300}
+              />
+              <div className={styles.creationFields}>
+                {projectId ? (
+                  <label>
+                    {manager ? "Assignee" : "Suggested assignee"}
+                    <StudioSelect
+                      aria-label={
+                        manager ? "New task assignee" : "Suggested assignee"
+                      }
+                      value={assignee}
+                      disabled={participantLoading || !!participantError}
+                      onChange={(e) => setAssignee(e.target.value)}
+                    >
+                      <option value="">
+                        {participantLoading ? "Loading people…" : "Unassigned"}
+                      </option>
+                      {participants.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </StudioSelect>
+                  </label>
+                ) : (
+                  <label>
+                    Assignee
+                    <span className={styles.selfAssignee}>
+                      You · Private task
+                    </span>
+                  </label>
+                )}
+                <label>
+                  {projectId && !manager ? "Suggested due date" : "Due date"}
                   <input
                     aria-label="New task due date"
                     type="date"
                     value={due}
                     onChange={(e) => setDue(e.target.value)}
                   />
-                )}
-                {manager && participants.length > 0 && (
-                  <StudioSelect
-                    aria-label="New task assignee"
-                    value={assignee}
-                    onChange={(e) => setAssignee(e.target.value)}
-                  >
-                    <option value="">Unassigned</option>
-                    {participants.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </StudioSelect>
-                )}
-                {(!projectId || manager) && (
-                  <StudioSelect
-                    aria-label="Task template"
-                    value={template}
-                    onChange={(e) => {
-                      setTemplate(e.target.value);
-                      if (!title)
-                        setTitle(
-                          taskTemplates.find((t) => t.name === e.target.value)
-                            ?.title || "",
-                        );
-                    }}
-                  >
-                    <option value="">Blank task</option>
-                    {taskTemplates.map((t) => (
-                      <option key={t.name}>{t.name}</option>
-                    ))}
-                  </StudioSelect>
-                )}
+                </label>
               </div>
-            </details>
-            <Button disabled={saving || !title.trim()} type="submit">
-              {saving ? "Adding…" : "Add task"}
-            </Button>
+              {projectId && !manager && (
+                <p className={styles.creationHint}>
+                  Your manager confirms the official assignee and deadline. You
+                  can find this task in Created by me.
+                </p>
+              )}
+              {projectId && participantError && (
+                <p role="alert">
+                  Could not load project members.{" "}
+                  <button type="button" onClick={loadParticipants}>
+                    Retry people
+                  </button>
+                </p>
+              )}
+              {projectId &&
+                !participantLoading &&
+                !participantError &&
+                !participants.length && (
+                  <p className={styles.creationHint}>
+                    No eligible project members. You can create an unassigned
+                    task for manager review.
+                  </p>
+                )}
+              <details className={styles.creationOptions}>
+                <summary>
+                  <ChevronDown size={14} aria-hidden="true" />
+                  More options
+                </summary>
+                <div className={styles.stack}>
+                  <label>
+                    Description
+                    <textarea
+                      aria-label="New task description"
+                      maxLength={10000}
+                      rows={3}
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Checklist
+                    <textarea
+                      aria-label="New task checklist"
+                      placeholder="One item per line"
+                      value={checklist}
+                      onChange={(e) => setChecklist(e.target.value)}
+                      rows={3}
+                    />
+                  </label>
+                  <label>
+                    Template
+                    <StudioSelect
+                      aria-label="Task template"
+                      value={template}
+                      onChange={(e) => {
+                        setTemplate(e.target.value);
+                        if (!title)
+                          setTitle(
+                            taskTemplates.find((t) => t.name === e.target.value)
+                              ?.title || "",
+                          );
+                      }}
+                    >
+                      <option value="">Blank task</option>
+                      {taskTemplates.map((t) => (
+                        <option key={t.name}>{t.name}</option>
+                      ))}
+                    </StudioSelect>
+                  </label>
+                  {(!projectId || manager) && (
+                    <fieldset>
+                      <legend>Labels</legend>
+                      {labels.map((l) => (
+                        <label className={styles.check} key={l}>
+                          <input
+                            type="checkbox"
+                            checked={newLabels.includes(l)}
+                            onChange={(e) =>
+                              setNewLabels(
+                                e.target.checked
+                                  ? [...newLabels, l]
+                                  : newLabels.filter((v) => v !== l),
+                              )
+                            }
+                          />
+                          {l}
+                        </label>
+                      ))}
+                    </fieldset>
+                  )}
+                </div>
+              </details>
+              <Button disabled={saving || !title.trim()} type="submit">
+                {saving ? "Creating…" : "Create task"}
+              </Button>
+            </fieldset>
           </form>
+        )}
+        {notice && (
+          <div
+            role="status"
+            className={styles.taskNotice}
+            data-kind={notice.includes("Awaiting") ? "pending" : "success"}
+          >
+            {notice}
+            {created?.id && (
+              <button onClick={() => panel.open(created)}>Open task</button>
+            )}
+            <button
+              aria-label="Dismiss task notification"
+              onClick={() => {
+                setNotice("");
+                setCreated(null);
+              }}
+            >
+              Dismiss
+            </button>
+          </div>
         )}
         {error && (
           <div role="alert" className={styles.error}>
@@ -819,26 +1073,49 @@ export function TaskWorkspace({
                       data-selected={panel.selectedId === t.id}
                       key={t.scope + t.id}
                     >
-                      <button
-                        type="button"
-                        aria-label={`Open completion for ${t.title}`}
-                        onClick={() =>
-                          canMove(t, "COMPLETED")
-                            ? move(
-                                t,
-                                t.status === "COMPLETED" ? "TODO" : "COMPLETED",
-                              )
-                            : open(t)
-                        }
-                      >
-                        {t.status === "COMPLETED" ? "✓" : "○"}
-                      </button>
+                      {t.status === "PENDING_ASSIGNMENT" ? (
+                        <span
+                          className={styles.pendingAssignment}
+                          role="img"
+                          aria-label="Awaiting manager assignment"
+                        >
+                          ◷
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          className={styles.completeCircle}
+                          aria-label={`${t.status === "COMPLETED" ? "Reopen" : "Complete"} ${t.title}`}
+                          disabled={
+                            readOnly ||
+                            pending.includes(t.scope + t.id) ||
+                            !canMove(
+                              t,
+                              t.status === "COMPLETED" ? "TODO" : "COMPLETED",
+                            )
+                          }
+                          aria-busy={pending.includes(t.scope + t.id)}
+                          onClick={() =>
+                            move(
+                              t,
+                              t.status === "COMPLETED" ? "TODO" : "COMPLETED",
+                            )
+                          }
+                        >
+                          {t.status === "COMPLETED" ? "✓" : "○"}
+                        </button>
+                      )}
                       <div className={styles.titleCell}>
                         <button
                           className={[
                             styles.taskTitle,
                             t.status === "COMPLETED" ? styles.done : "",
                           ].join(" ")}
+                          aria-label={t.title}
+                          aria-description={
+                            t.projectName ||
+                            (!projectId ? "Private task" : undefined)
+                          }
                           onClick={() => open(t)}
                         >
                           {t.title}
@@ -881,7 +1158,11 @@ export function TaskWorkspace({
                         </InlineTask>
                       </span>
                       <span className={[styles.muted, styles.status].join(" ")}>
-                        {t.status.replaceAll("_", " ").toLowerCase()}
+                        {t.status === "PENDING_ASSIGNMENT"
+                          ? "Awaiting assignment"
+                          : t.status === "TODO"
+                            ? "To do"
+                            : t.status.replaceAll("_", " ").toLowerCase()}
                       </span>
                     </motion.div>
                   ))}
