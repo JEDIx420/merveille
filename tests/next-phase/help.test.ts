@@ -19,5 +19,7 @@ it("keeps guide links resolvable and current workflow context explicit",()=>{
   expect(contextualHelp("/notifications")).toBe("/help#inbox");
   expect(contextualHelp("/projects/p/drawings")).toBe("/help#drawings");
   expect(contextualHelp("/waiting")).toBe("/help#tasks-create");
+  expect(contextualHelp("/waiting/automations")).toBe("/help#automations");
+  expect(contextualHelp("/projects/p/timeline")).toBe("/help#dependencies");
   expect(contextualHelp("/insights")).toBe("/help#work-insights");
 });
