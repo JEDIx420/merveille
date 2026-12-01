@@ -14,6 +14,7 @@ import {
 import { TaskWorkspace } from "@/components/workspace/task-workspace";
 import { TaskLink } from "@/components/workspace/task-panel";
 import { ProjectProgress } from "@/components/workspace/progress";
+import { WorkBriefing } from "@/components/workspace/work-insights";
 import { formatBusinessDate } from "@/shared/config";
 import styles from "@/components/workspace/workspace.module.css";
 export default function Home() {
@@ -63,6 +64,7 @@ export default function Home() {
         description={formatBusinessDate(new Date())}
       />
       {error && <ErrorState message={error} retry={load} />}
+      {internal && <WorkBriefing compact />}
       <TaskWorkspace compact />
       {decisions.length > 0 && (
         <section className={styles.stack}>

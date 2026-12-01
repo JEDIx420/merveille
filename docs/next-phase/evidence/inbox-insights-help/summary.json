@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-01",
+  "branch": "codex/studio-workspace",
+  "implementation": "complete",
+  "localVerification": "passed",
+  "hostedVerification": "pending updated protected Preview",
+  "teamAcceptance": "not-started",
+  "migration": "none",
+  "liveExecutionEnabled": false,
+  "geminiEnabled": false,
+  "unitTests": 206,
+  "unitFiles": 41,
+  "workerdGroups": 17,
+  "newServiceBrowserChecks": 40,
+  "existingServiceBrowserChecks": 106,
+  "studioChecks": 280,
+  "broaderRenderedRecords": 276,
+  "privateHttpChecks": 20,
+  "helpGuides": 37,
+  "busyInboxTest": {
+    "obligations": 60,
+    "maxD1ReadInvocations": 10
+  },
+  "typecheck": "passed",
+  "workersBuild": "passed",
+  "totalServiceBrowserChecks": 146,
+  "broaderRenderChecks": "passed: 276 records, no overflow, unreadable controls, unhealthy views, button contrast failures or JavaScript errors"
+}

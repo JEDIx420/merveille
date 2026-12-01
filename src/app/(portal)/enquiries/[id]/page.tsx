@@ -564,9 +564,10 @@ export default function EnquiryDetailPage({
               Convert Enquiry to Project Record
             </h3>
             <p className={cx(["text-muted", layout.block70].join(" "))}>
-              Initializes a new architectural project with standard stages in
-              DRAFT status. Full activation requires accepted quotation and
-              confirmed advance payment.
+              Creates a draft architectural project with standard stages.
+              Client acceptance and manager activation remain separate. For
+              external-billing projects, an administrator confirms commercial
+              clearance for the exact accepted quotation version.
             </p>
             <form onSubmit={handleConvertSubmit}>
               <div className={cx(layout.block71)}>

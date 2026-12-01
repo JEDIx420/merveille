@@ -6,6 +6,8 @@ const results = [];
 for (const [path, init, status] of [
   ["/api/session", {}, 401],
   ["/api/projects", {}, 401],
+  ["/api/notifications", {}, 401],
+  ["/api/notifications", { method: "POST", headers: { origin } }, 401],
   ["/api/workspace", {}, 401],
   ["/api/tasks/trash", {}, 401],
   ["/api/tasks/trash", { method: "POST", headers: { origin } }, 401],

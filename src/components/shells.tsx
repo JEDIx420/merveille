@@ -17,7 +17,10 @@ import {
   MessageSquare,
   Zap,
   ChevronDown,
+  BookOpen,
+  CircleHelp,
 } from "lucide-react";
+import { contextualHelp } from "@/shared/help-context";
 import { BRAND_CONFIG } from "@/shared/config";
 import { hasCapability } from "@/server/auth/principal";
 import { useSession } from "./session";
@@ -201,6 +204,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </Link>
               ))}
               {internal && (
+                <Link href="/insights" aria-current={path === "/insights" ? "page" : undefined}>
+                  <ChartNoAxesCombined aria-hidden="true" />
+                  Work insights
+                </Link>
+              )}
+              {internal && (
                 <Link
                   href="/automations"
                   aria-current={
@@ -232,6 +241,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </details>
             )}
             <FavoriteProjects />
+            <Link href="/help" className={styles.helpLink} aria-current={path === "/help" ? "page" : undefined}>
+              <BookOpen size={17} aria-hidden="true" />
+              Help & guides
+            </Link>
             <div className={styles.account}>
               <Link href="/profile">
                 <strong>{principal.name}</strong>
@@ -272,6 +285,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className={styles.desktopActions}>
                 <QuickNavigation />
                 <AppearanceControl />
+                <Link href={contextualHelp(path)} aria-label="Help for this page">
+                  <CircleHelp size={18} aria-hidden="true" />
+                  Help
+                </Link>
                 <Link href="/notifications">
                   <Inbox size={18} aria-hidden="true" />
                   Inbox

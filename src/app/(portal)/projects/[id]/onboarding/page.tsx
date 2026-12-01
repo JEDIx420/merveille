@@ -85,24 +85,27 @@ export default function Onboarding({
           </li>
           <li>
             <Link href={`/projects/${id}/finance`}>
-              Reconcile the quotation, advance and outstanding records
+              Review the accepted scope and commercial clearance
             </Link>
-            . Staff prepares, manager approves, and the contractual client
-            accepts the exact quotation. An administrator confirms actual
-            receipts. Supporting evidence alone does not satisfy these checks.
+            . Staff prepares, the manager approves, and the contractual client
+            accepts the exact quotation. For external-billing projects, an
+            administrator confirms external commercial clearance tied to that
+            accepted version. Supporting evidence alone does not confirm clearance.
           </li>
           <li>
             <Link href={`/projects/${id}/overview`}>
               Have the assigned manager review and activate
             </Link>
-            . Activation remains blocked until the accepted quotation and
-            required confirmed advance are present.
+            . External-billing projects require the accepted quotation and
+            administrator-confirmed clearance for that version. Existing
+            historical commercial rules remain in effect where applicable.
           </li>
         </ol>
         <p className={ui.meta}>
           Existing drawings still need consultant approval of the exact revision
           and manager release before clients can see them. Additional work
-          follows its own accepted estimate, payment and manager authorisation.
+          follows its own accepted scope, applicable commercial clearance and manager
+          authorisation.
         </p>
       </section>
       <Link href={`/projects/${id}/overview`}>Open project overview</Link>

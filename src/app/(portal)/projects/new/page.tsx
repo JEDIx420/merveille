@@ -329,11 +329,12 @@ export default function AddProject() {
                   />
                 </Field>
                 <p className={ui.meta}>
-                  Next, attach the original records, prepare and obtain
-                  acceptance of the quotation, and have an administrator confirm
-                  qualifying receipts. The assigned manager activates the
-                  project only after the existing checks pass. Never invent an
-                  invoice or receipt to match a balance.
+                  Next, attach the original records and obtain acceptance of the
+                  exact quotation or scope. For external-billing projects, an
+                  administrator confirms version-bound commercial clearance.
+                  The assigned manager activates the project after the applicable
+                  checks pass. Handover notes do not post transactions or verify
+                  payments.
                 </p>
               </section>
               <div className={ui.actions}>

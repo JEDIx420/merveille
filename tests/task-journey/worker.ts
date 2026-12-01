@@ -1,3 +1,5 @@
+import { NotificationService } from "../../src/server/notifications/service";
+import { businessDateISO } from "../../src/shared/config";
 import { personalDetail } from "../../src/server/workspace/service";
 import { listTrash, taskTrash } from "../../src/server/domain/tasks/trash";
 import {
@@ -65,6 +67,17 @@ export default {
     const u = new URL(path, "http://localhost"),
       route = u.pathname;
     try {
+      if (route === "/seed-inbox") {
+        await db.prepare("UPDATE users SET display_name='Fictional staff' WHERE id='journey_staff'").run();
+        const today = businessDateISO();
+        const past = new Date(today + "T00:00:00Z"); past.setUTCDate(past.getUTCDate() - 2);
+        const due = past.toISOString().slice(0,10);
+        await db.prepare("DELETE FROM notifications WHERE id LIKE 'inbox_journey_%'").run();
+        const task = await createTask(person("manager"), {projectId, title:"Resolve courtyard dimensions", description:"Check the west courtyard measurements against the latest structural plan.", proposedAssigneeId:"journey_staff", proposedDueDate:due}, db);
+        for (let i=0;i<3;i++) await db.prepare("INSERT INTO notifications(id,org_id,user_id,project_id,source_entity_type,source_entity_id,dedupe_key,channel,title,body_text,target_url,status,created_at) VALUES(?,?,?,?,'TASK',?,?,'PORTAL','Overdue work needs attention','An unresolved item requires administrative follow-up.',?,'DELIVERED',?)")
+          .bind("inbox_journey_"+i,org,"journey_admin",projectId,task.id,"inbox_journey_"+i,`/projects/${projectId}/tasks`,Date.now()-i*86400000).run();
+        return Response.json({taskId:task.id,due});
+      }
       if (route === "/seed") {
         await db.prepare("DELETE FROM personal_celebration_events").run();
         await db.prepare("DELETE FROM task_creation_requests").run();
@@ -168,6 +181,8 @@ export default {
               .all()
           ).results,
         };
+      else if (route === "/api/notifications")
+        d = method === "POST" ? {result:await NotificationService.markNotificationRead(db,p,body.notificationId)} : {notifications:await NotificationService.listUserNotifications(db,p)};
       else if (route === "/api/tasks/trash")
         d =
           method === "GET"

@@ -88,14 +88,16 @@
   min-width: 0;
 }
 .topbar {
-  height: 68px;
+  min-height: 68px;
+  height: auto;
   background: var(--ui-surface);
   border-bottom: 1px solid var(--ui-divider);
-  padding: 0 32px;
+  padding: 8px 32px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  flex-wrap: wrap;
 }
 .topbar p {
   font-size: 13px;
@@ -371,6 +373,8 @@
   display: flex;
   align-items: center;
   gap: 16px;
+  min-width: 0;
+  flex-wrap: wrap;
 }
 .authHeader > strong {
   margin-right: auto;
@@ -563,3 +567,19 @@
   }
   .nav a:hover svg { transform:none; }
 }
+
+.helpLink {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-height:40px;
+  margin:8px 20px 12px;
+  padding:8px 4px;
+  color:var(--ui-text-secondary);
+  text-decoration:none;
+  font-size:12px;
+}
+.helpLink:hover,.helpLink[aria-current="page"] { color:var(--ui-text); }
+.helpLink[aria-current="page"] { font-weight:600; }
+.sidebar { overflow-y:auto; scrollbar-width:thin; }
+.sidebar > .identity,.sidebar > .nav,.sidebar > .workspaceTools,.sidebar > .helpLink,.sidebar > .account { flex-shrink:0; }

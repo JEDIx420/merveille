@@ -425,6 +425,8 @@ for (const size of process.env.BROWSER_SCOPE === "actions"
     "/finance",
     "/performance",
     "/notifications",
+    "/insights",
+    "/help",
     "/people",
     "/people/review_manager",
     "/projects/prj_review/overview",

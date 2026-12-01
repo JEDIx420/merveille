@@ -1,0 +1,162 @@
+[
+  {
+    "name": "Historical generic reminders resolve the current canonical task name and summary",
+    "passed": true
+  },
+  {
+    "name": "Notification includes actual project, person, due date and current state",
+    "passed": true
+  },
+  {
+    "name": "Repeated daily reminders appear as one actionable item",
+    "passed": true
+  },
+  {
+    "name": "Inbox search includes one-line task context",
+    "passed": true
+  },
+  {
+    "name": "Inbox search has an honest empty state",
+    "passed": true
+  },
+  {
+    "name": "Inbox opens the exact task directly in the canonical panel",
+    "passed": true
+  },
+  {
+    "name": "Read action clears the grouped reminders without completing the task",
+    "passed": true
+  },
+  {
+    "name": "Grouped read state persists after reload",
+    "passed": true
+  },
+  {
+    "name": "Read reminders remain available in All activity",
+    "passed": true
+  },
+  {
+    "name": "Manager insight names the requested task with useful one-line context",
+    "passed": true
+  },
+  {
+    "name": "Assignment lens retains the requested work and manager next step",
+    "passed": true
+  },
+  {
+    "name": "Insight action opens actual prefilled manager confirmation",
+    "passed": true
+  },
+  {
+    "name": "Recipient insights show overdue assigned work with a concrete next step",
+    "passed": true
+  },
+  {
+    "name": "Overdue insight is named and filters out unconfirmed assignment dates",
+    "passed": true
+  },
+  {
+    "name": "Insight search finds actual task description",
+    "passed": true
+  },
+  {
+    "name": "Client direct navigation does not show internal work insights",
+    "passed": true
+  },
+  {
+    "name": "Help guide cards do not overlap",
+    "passed": true
+  },
+  {
+    "name": "Contextual Help opens directly from an article URL",
+    "passed": true
+  },
+  {
+    "name": "Help search returns a relevant practical guide",
+    "passed": true
+  },
+  {
+    "name": "Help search has a useful empty state",
+    "passed": true
+  },
+  {
+    "name": "dark mobile Inbox preserves the named task and context",
+    "passed": true
+  },
+  {
+    "name": "dark mobile /notifications uses readable input sizes",
+    "passed": true
+  },
+  {
+    "name": "dark mobile /notifications has no horizontal overflow",
+    "passed": true
+  },
+  {
+    "name": "dark mobile /insights uses readable input sizes",
+    "passed": true
+  },
+  {
+    "name": "dark mobile /insights has no horizontal overflow",
+    "passed": true
+  },
+  {
+    "name": "dark mobile Help guide cards do not overlap",
+    "passed": true
+  },
+  {
+    "name": "dark mobile /help?article=assignment uses readable input sizes",
+    "passed": true
+  },
+  {
+    "name": "dark mobile /help?article=assignment has no horizontal overflow",
+    "passed": true
+  },
+  {
+    "name": "dark mobile /waiting uses readable input sizes",
+    "passed": true
+  },
+  {
+    "name": "dark mobile /waiting has no horizontal overflow",
+    "passed": true
+  },
+  {
+    "name": "light mobile Inbox preserves the named task and context",
+    "passed": true
+  },
+  {
+    "name": "light mobile /notifications uses readable input sizes",
+    "passed": true
+  },
+  {
+    "name": "light mobile /notifications has no horizontal overflow",
+    "passed": true
+  },
+  {
+    "name": "light mobile /insights uses readable input sizes",
+    "passed": true
+  },
+  {
+    "name": "light mobile /insights has no horizontal overflow",
+    "passed": true
+  },
+  {
+    "name": "light mobile Help guide cards do not overlap",
+    "passed": true
+  },
+  {
+    "name": "light mobile /help?article=assignment uses readable input sizes",
+    "passed": true
+  },
+  {
+    "name": "light mobile /help?article=assignment has no horizontal overflow",
+    "passed": true
+  },
+  {
+    "name": "light mobile /waiting uses readable input sizes",
+    "passed": true
+  },
+  {
+    "name": "light mobile /waiting has no horizontal overflow",
+    "passed": true
+  }
+]

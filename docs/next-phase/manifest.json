@@ -297,5 +297,21 @@
     "preview": "https://studio-merveille-web-staging.rhelo-bible.workers.dev",
     "anonymousAccessChecks": 10,
     "originalUatUnchanged": true
+  },
+  "inboxInsightsHelp": {
+    "acceptedDate": "2026-12-01",
+    "branch": "codex/studio-workspace",
+    "implementation": "passed",
+    "localVerification": "passed: 206 unit tests, 17 workerd groups, 146 service-backed browser checks, 280 studio checks, 276 broader records, 20 private HTTP checks, Workers build/typecheck",
+    "hostedVerification": "pending updated protected Preview",
+    "teamAcceptance": "not-started",
+    "migration": "none",
+    "evidence": [
+      "docs/design/inbox-insights-and-help.md",
+      "docs/next-phase/evidence/inbox-insights-help.md",
+      "docs/next-phase/evidence/inbox-insights-help/summary.json"
+    ],
+    "liveExecutionEnabled": false,
+    "geminiEnabled": false
   }
 }

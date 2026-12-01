@@ -1,6 +1,8 @@
 import { businessDateISO } from "@/shared/config";
 import type { UserPrincipal } from "@/server/auth/principal";
-import { hasCapability } from "@/server/auth/principal";
+import { currentInboxContext } from "./inbox-context";
+import { notificationReadBatch } from "./read-batch";
+import type { InboxNotification } from "@/shared/inbox";
 import { AuthorizationError } from "@/server/auth/policy";
 import { query, queryFirst, execute } from "@/server/db";
 import type { WhatsAppAdapter } from "./whatsapp";
@@ -80,8 +82,8 @@ export class NotificationService {
               userId: admin.id,
               type,
               entityId,
-              title: "Overdue work needs attention",
-              body: "An unresolved item requires administrative follow-up.",
+              title: `Follow-up needed: ${title}`,
+              body,
               path,
               window: date,
               escalation: true,
@@ -100,7 +102,7 @@ export class NotificationService {
         t.id,
         t.effective_due_date < date ? "Task overdue" : "Task due today",
         `Review your assigned task: ${t.title}`,
-        `/projects/${t.project_id}/tasks`,
+        `/projects/${t.project_id}/tasks?taskId=${encodeURIComponent(t.id)}`,
         t.effective_due_date < date,
         `${date}:${t.effective_due_date}`,
       );
@@ -353,7 +355,7 @@ export class NotificationService {
         "SELECT s.*,r.project_id,r.org_id,e.action_index,p.definition_json FROM automation_notification_sources s JOIN automation_rules r ON r.id=s.rule_id JOIN automation_effects e ON e.entity_id=s.notification_id JOIN automation_runs ar ON ar.id=e.run_id JOIN automation_publications p ON p.rule_id=ar.rule_id AND p.revision=ar.revision WHERE s.notification_id=? AND r.org_id=?",
         [n.id, n.org_id],
       );
-      if (!s) return false;
+      if (!s || (s.project_id || null) !== (n.project_id || null)) return false;
       if (s.project_id) {
         const member = await queryFirst<any>(
           db,
@@ -400,24 +402,31 @@ export class NotificationService {
       }
       return true;
     }
+    if (["LEAD_FOLLOWUP", "LEAD_NEEDS_ATTENTION"].includes(n.source_entity_type)) {
+      const internal = await queryFirst<any>(db,
+        `SELECT id FROM role_assignments WHERE user_id=? AND org_id=? AND revoked_at IS NULL AND (scope='INTAKE' OR (scope='GLOBAL' AND role IN ('ADMIN','OWNER','MANAGER','TEAM_MEMBER','STAFF'))) LIMIT 1`,
+        [n.user_id,n.org_id]);
+      if (!internal) return false;
+    }
     if (n.source_entity_type === "LEAD_FOLLOWUP") {
       const f = await queryFirst<any>(
         db,
-        `SELECT f.is_completed, f.owner_user_id, e.lead_stage FROM lead_followups f JOIN enquiries e ON e.id=f.enquiry_id WHERE f.id=? AND f.org_id=?`,
+        `SELECT f.is_completed, f.owner_user_id,f.due_date,e.lead_stage FROM lead_followups f JOIN enquiries e ON e.id=f.enquiry_id AND e.org_id=f.org_id WHERE f.id=? AND f.org_id=?`,
         [n.source_entity_id, n.org_id],
       );
       return (
         !!f &&
         f.is_completed === 0 &&
         f.owner_user_id === n.user_id &&
+        !!f.due_date && f.due_date <= businessDateISO() &&
         !["WON", "LOST"].includes(f.lead_stage)
       );
     }
     if (n.source_entity_type === "LEAD_NEEDS_ATTENTION") {
       const e = await queryFirst<any>(
         db,
-        `SELECT lead_stage, lead_manager_id FROM enquiries WHERE id=? AND org_id=?`,
-        [n.source_entity_id, n.org_id],
+        `SELECT lead_stage, lead_manager_id FROM enquiries e WHERE id=? AND org_id=? AND (snoozed_until IS NULL OR snoozed_until<=?) AND NOT EXISTS(SELECT 1 FROM lead_followups f WHERE f.enquiry_id=e.id AND f.is_completed=0)`,
+        [n.source_entity_id, n.org_id, Date.now()],
       );
       return (
         !!e &&
@@ -427,15 +436,16 @@ export class NotificationService {
     }
     const admin = await queryFirst<any>(
       db,
-      `SELECT id FROM role_assignments WHERE user_id=? AND org_id=? AND role='ADMIN' AND revoked_at IS NULL`,
+      `SELECT id FROM role_assignments WHERE user_id=? AND org_id=? AND role='ADMIN' AND scope='GLOBAL' AND revoked_at IS NULL`,
       [n.user_id, n.org_id],
     );
-    const mem = await queryFirst<any>(
+    const memberships = await query<{ project_role: string }>(
       db,
-      `SELECT id,project_role FROM project_memberships WHERE user_id=? AND org_id=? AND project_id=? AND is_active=1`,
+      `SELECT project_role FROM project_memberships WHERE user_id=? AND org_id=? AND project_id=? AND is_active=1`,
       [n.user_id, n.org_id, n.project_id],
     );
-    if (!mem && !admin) return false;
+    const memberRoles = new Set(memberships.map(m => m.project_role));
+    if (!memberships.length && !admin) return false;
     const project = await queryFirst<any>(
       db,
       `SELECT is_archived FROM projects WHERE id=? AND org_id=?`,
@@ -446,43 +456,53 @@ export class NotificationService {
     if (n.source_entity_type === "TASK") {
       const t = await queryFirst<any>(
         db,
-        `SELECT status,assignee_user_id FROM tasks WHERE trashed_at IS NULL AND id=? AND project_id=?`,
-        [n.source_entity_id, n.project_id],
+        `SELECT status,assignee_user_id,effective_due_date FROM tasks WHERE trashed_at IS NULL AND id=? AND project_id=? AND org_id=?`,
+        [n.source_entity_id, n.project_id, n.org_id],
       );
       return (
         !!t &&
-        !["COMPLETED", "CANCELLED"].includes(t.status) &&
+        ["TODO", "IN_PROGRESS", "BLOCKED"].includes(t.status) &&
+        !!t.effective_due_date && t.effective_due_date <= businessDateISO() &&
         ((t.assignee_user_id === n.user_id &&
-          ["MANAGER", "TEAM_MEMBER", "STAFF"].includes(mem?.project_role)) ||
-          !!admin)
+          ["MANAGER", "TEAM_MEMBER", "STAFF"].some(r => memberRoles.has(r))) ||
+          (!!admin && t.effective_due_date < businessDateISO()))
       );
+    }
+    if (n.source_entity_type === "DRAWING_RELEASE") {
+      const v = await queryFirst<any>(db,
+        `SELECT v.id FROM drawing_versions v JOIN drawings d ON d.id=v.drawing_id JOIN projects p ON p.id=d.project_id WHERE v.id=? AND d.project_id=? AND d.org_id=? AND d.is_withdrawn=0 AND v.status='CONSULTANT_APPROVED' AND p.manager_user_id=?`,
+        [n.source_entity_id,n.project_id,n.org_id,n.user_id]);
+      return !!v && !!(await queryFirst(db,
+        "SELECT id FROM project_memberships WHERE project_id=? AND org_id=? AND user_id=? AND is_active=1 AND project_role='MANAGER'",
+        [n.project_id,n.org_id,n.user_id]));
     }
     if (n.source_entity_type === "INVOICE") {
       const i = await queryFirst<any>(
         db,
-        `SELECT i.status,i.outstanding_minor,p.main_client_user_id FROM invoices i JOIN projects p ON p.id=i.project_id WHERE i.id=? AND i.project_id=?`,
+        `SELECT i.status,i.outstanding_minor,i.due_date,p.main_client_user_id FROM invoices i JOIN projects p ON p.id=i.project_id WHERE i.id=? AND i.project_id=?`,
         [n.source_entity_id, n.project_id],
       );
       return (
         !!i &&
         i.status === "ISSUED" &&
         i.outstanding_minor > 0 &&
+        !!i.due_date && i.due_date <= businessDateISO() &&
         ((i.main_client_user_id === n.user_id &&
-          mem?.project_role === "MAIN_CLIENT") ||
+          memberRoles.has("MAIN_CLIENT")) ||
           !!admin)
       );
     }
     if (n.source_entity_type === "DRAWING") {
       const r = await queryFirst<any>(
         db,
-        `SELECT v.status,r.status AS review_status FROM drawing_versions v JOIN drawings d ON d.id=v.drawing_id LEFT JOIN drawing_reviews r ON r.version_id=v.id AND r.consultant_user_id=? WHERE v.id=? AND d.project_id=?`,
+        `SELECT v.status,r.status AS review_status FROM drawing_versions v JOIN drawings d ON d.id=v.drawing_id LEFT JOIN drawing_reviews r ON r.version_id=v.id AND r.consultant_user_id=? WHERE v.id=? AND d.project_id=? AND d.is_withdrawn=0`,
         [n.user_id, n.source_entity_id, n.project_id],
       );
       return (
         !!r &&
         r.status === "IN_REVIEW" &&
         ((r.review_status === "PENDING" &&
-          mem?.project_role === "CONSULTANT") ||
+          memberRoles.has("CONSULTANT")) ||
           !!admin)
       );
     }
@@ -628,28 +648,54 @@ export class NotificationService {
   ) {
     const n = await queryFirst<any>(
       db,
-      "SELECT * FROM notifications WHERE id=? AND user_id=? AND org_id=?",
+      "SELECT * FROM notifications WHERE id=? AND user_id=? AND org_id=? AND channel='PORTAL' AND status!='SUPPRESSED'",
       [id, p.id, p.orgId],
     );
     if (!n || !(await this.eligible(db, n)))
       throw new AuthorizationError("Notification is no longer available.");
     const now = Date.now();
-    await execute(
-      db,
-      "UPDATE notifications SET is_read=1,read_at=? WHERE id=?",
-      [now, id],
-    );
+    // The visible row represents this source's reminders up to the newest shown.
+    // Newer reminders and other recipients/sources never inherit this read action.
+    if (n.source_entity_type === "AUTOMATION") {
+      await execute(db,"UPDATE notifications SET is_read=1,read_at=? WHERE id=?",[now,id]);
+    } else {
+      await execute(db,
+        "UPDATE notifications SET is_read=1,read_at=? WHERE user_id=? AND org_id=? AND project_id IS ? AND source_entity_type=? AND source_entity_id=? AND channel='PORTAL' AND status!='SUPPRESSED' AND created_at<=?",
+        [now,p.id,p.orgId,n.project_id,n.source_entity_type,n.source_entity_id,n.created_at]);
+    }
     return { id, isRead: true, readAt: now };
   }
-  static async listUserNotifications(db: D1Database, p: UserPrincipal) {
+  static async listUserNotifications(db: D1Database, p: UserPrincipal): Promise<InboxNotification[]> {
     const rows = await query<any>(
       db,
-      `SELECT * FROM notifications WHERE user_id=? AND org_id=? AND channel='PORTAL' AND status!='SUPPRESSED' ORDER BY created_at DESC LIMIT 100`,
+      `SELECT * FROM notifications WHERE user_id=? AND org_id=? AND channel='PORTAL' AND status!='SUPPRESSED' ORDER BY created_at DESC,id DESC LIMIT 100`,
       [p.id, p.orgId],
     );
-    const permitted = [];
-    for (const n of rows) if (await this.eligible(db, n)) permitted.push(n);
-    return permitted;
+    const groups = new Map<string, any[]>();
+    for (const n of rows) {
+      // Automation rules can issue separate actions for different tasks. Do not
+      // group by rule ID and accidentally collapse unrelated work.
+      const key = n.source_entity_type === "AUTOMATION" ? n.id :
+        JSON.stringify([n.source_entity_type,n.source_entity_id,n.project_id]);
+      const group = groups.get(key) || [];
+      group.push(n); groups.set(key,group);
+    }
+    const readDb = notificationReadBatch(db);
+    const permitted = await Promise.all([...groups.values()].map(async (group): Promise<InboxNotification | null> => {
+      const n = group[0];
+      if (!(await this.eligible(readDb,n))) return null;
+      const context = await currentInboxContext(readDb,n);
+      if (!context) return null;
+      const title = n.source_entity_type === "TASK"
+        ? `${context.urgency === "OVERDUE" ? "Task overdue" : "Task due today"}: ${context.title}`
+        : n.source_entity_type === "INVOICE"
+          ? `${context.urgency === "OVERDUE" ? "Payment overdue" : "Payment due today"}: ${context.title}`
+          : n.source_entity_type.startsWith("LEAD") ? `${n.source_entity_type === "LEAD_FOLLOWUP" ? "Lead follow-up" : "Lead needs attention"}: ${context.title}`
+          : context.title;
+      return {...n,title,body_text:context.summary,target_url:context.targetUrl,
+        is_read:group.every(r=>!!r.is_read)?1:0,occurrenceCount:group.length,notificationIds:group.map(r=>r.id),context};
+    }));
+    return permitted.filter((n): n is InboxNotification => n !== null);
   }
   static async reconcileWebhookStatus(
     db: D1Database,

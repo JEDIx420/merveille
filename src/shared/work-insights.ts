@@ -1,0 +1,104 @@
+import { priorityOrder, taskPresentation, type AssignmentPresentation } from "./task-presentation";
+
+/** Input is the existing authorized MY_WORK response, never an organization-wide forecast. */
+export type InsightTask = AssignmentPresentation & {
+  id: string;
+  scope: "PROJECT" | "PERSONAL";
+  title: string;
+  description?: string | null;
+  blockerReason?: string | null;
+  projectId?: string | null;
+  projectName?: string | null;
+  projectCode?: string | null;
+  parentTitle?: string | null;
+  priority?: string;
+  allowedActions?: Record<string, boolean>;
+};
+export type InsightView = "ATTENTION" | "OVERDUE" | "REVIEW" | "WEEK" | "BLOCKED" | "UNSCHEDULED" | "ALL";
+const closed = new Set(["COMPLETED", "CANCELLED"]);
+export function addCalendarDays(day: string, count: number) {
+  const date = new Date(day + "T12:00:00Z");
+  date.setUTCDate(date.getUTCDate() + count);
+  return date.toISOString().slice(0, 10);
+}
+export function taskInsight(task: InsightTask, today: string) {
+  const pending = task.status === "PENDING_ASSIGNMENT";
+  const overdue = !closed.has(task.status) && !pending && !!task.dueDate && task.dueDate < today;
+  const presentation = taskPresentation(task);
+  const daysLate = overdue
+    ? Math.round((Date.parse(today + "T12:00:00Z") - Date.parse(task.dueDate + "T12:00:00Z")) / 86400000)
+    : 0;
+  const review = pending && !!task.allowedActions?.assign;
+  const reason = pending
+    ? review
+      ? `Confirm ${presentation.person === "No person selected" ? "a person" : presentation.person} and a deadline before work starts.`
+      : `Waiting for ${task.managerName || "the project manager"} to confirm ${presentation.person === "No person selected" ? "a person" : presentation.person}.`
+    : task.status === "BLOCKED"
+      ? task.blockerReason?.trim()
+        ? `Blocked: ${task.blockerReason.replace(/\s+/g, " ").trim()}`
+        : "Blocked work needs an update on what is preventing progress."
+      : overdue
+        ? `${daysLate} ${daysLate === 1 ? "day" : "days"} overdue. Update progress or discuss the deadline.`
+        : task.dueDate === today
+          ? "Due today. Check progress and finish the remaining work."
+          : !task.dueDate
+            ? task.scope === "PERSONAL"
+              ? "No date yet. Choose a due date when you are ready to plan this work."
+              : "No confirmed deadline. Discuss the schedule with the project manager."
+            : "Upcoming work. Review the details before its due date.";
+  return {
+    ...presentation,
+    pending,
+    overdue,
+    daysLate,
+    review,
+    reason,
+    action: review ? "Review assignment" : task.status === "BLOCKED" ? "Review blocker" : "Open task",
+    target: review ? "ASSIGN" : undefined,
+    description: task.description?.replace(/\s+/g, " ").trim() || null,
+  };
+}
+export function buildWorkInsights(tasks: InsightTask[], today: string) {
+  const open = tasks.filter((task) => !closed.has(task.status));
+  const weekEnd = addCalendarDays(today, 6);
+  const matches = (task: InsightTask, view: InsightView) => {
+    const insight = taskInsight(task, today);
+    switch (view) {
+      case "ATTENTION": return insight.overdue || insight.pending || task.status === "BLOCKED" || task.dueDate === today;
+      case "OVERDUE": return insight.overdue;
+      case "REVIEW": return insight.pending;
+      case "WEEK": return !insight.pending && !!task.dueDate && task.dueDate >= today && task.dueDate <= weekEnd;
+      case "BLOCKED": return task.status === "BLOCKED";
+      case "UNSCHEDULED": return !insight.pending && !task.dueDate;
+      case "ALL": return true;
+    }
+  };
+  const attentionRank = (task: InsightTask) => {
+    const i = taskInsight(task, today);
+    return i.overdue ? 0 : task.status === "BLOCKED" ? 1 : i.review ? 2 : task.dueDate === today ? 3 : i.pending ? 4 : 5;
+  };
+  const sorted = [...open].sort((a, b) => attentionRank(a) - attentionRank(b)
+    || (priorityOrder[a.priority || "MEDIUM"] ?? 2) - (priorityOrder[b.priority || "MEDIUM"] ?? 2)
+    || (a.dueDate || "9999").localeCompare(b.dueDate || "9999")
+    || a.title.localeCompare(b.title));
+  const views = Object.fromEntries(
+    (["ATTENTION", "OVERDUE", "REVIEW", "WEEK", "BLOCKED", "UNSCHEDULED", "ALL"] as InsightView[])
+      .map(view => [view, sorted.filter(task => matches(task, view))]),
+  ) as Record<InsightView, InsightTask[]>;
+  const days = Array.from({ length: 7 }, (_, n) => {
+    const date = addCalendarDays(today, n);
+    return { date, tasks: views.WEEK.filter(task => task.dueDate === date) };
+  });
+  const groups = new Map<string, { id: string; name: string; code: string; tasks: InsightTask[]; overdue: number; blocked: number; pending: number }>();
+  for (const task of sorted) {
+    const id = task.projectId || "PERSONAL";
+    const group = groups.get(id) || { id, name: task.projectName || "Private tasks", code: task.projectCode || "Personal", tasks: [], overdue: 0, blocked: 0, pending: 0 };
+    group.tasks.push(task);
+    const i = taskInsight(task, today);
+    if (i.overdue) group.overdue++;
+    if (i.pending) group.pending++;
+    if (task.status === "BLOCKED") group.blocked++;
+    groups.set(id, group);
+  }
+  return { open: sorted, views, days, projects: [...groups.values()] };
+}

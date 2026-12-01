@@ -165,7 +165,10 @@ describe("Phase 11: In-Portal Notifications, WhatsApp, and Escalation", () => {
     const portalNotifications = await NotificationService.listUserNotifications(db, staffUser);
     expect(portalNotifications.length).toBe(1);
     expect(portalNotifications[0].title).toContain("Task overdue");
-    expect(portalNotifications[0].body_text).toContain("Structural Glazing Review");
+    expect(portalNotifications[0].context.title).toBe("Structural Glazing Review");
+    expect(portalNotifications[0].body_text).toContain("days overdue");
+    expect(portalNotifications[0].body_text).toContain(staffUser.name);
+    expect(portalNotifications[0].context.targetUrl).toContain("?taskId=");
 
     const clientNotifications = await NotificationService.listUserNotifications(db, clientUser);
     expect(clientNotifications.length).toBe(1);
