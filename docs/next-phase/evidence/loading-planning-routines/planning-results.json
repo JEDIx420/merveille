@@ -53,6 +53,10 @@
       "passed": true
     },
     {
+      "name": "Timeline preserves requested owner and date without drawing an official schedule",
+      "passed": true
+    },
+    {
       "name": "Planning guide opens the relevant help article",
       "passed": true
     },

@@ -12,6 +12,11 @@ beforeEach(async()=>{db=await setupMigratedTestDb();for(const p of [manager,staf
  await db.prepare("INSERT INTO role_assignments(id,org_id,user_id,role,scope,granted_at) VALUES('planning_admin_role',?,?,'ADMIN','GLOBAL',1)").bind(org,admin.id).run();
  await db.prepare("INSERT INTO projects(id,org_id,code,name,status,manager_user_id,created_at) VALUES(?,?,'PLAN','Fictional planning studio','ACTIVE',?,1)").bind(project,org,manager.id).run();for(const p of [manager,staff,client])await db.prepare("INSERT INTO project_memberships(id,org_id,project_id,user_id,project_role,is_active,assigned_at) VALUES(?,?,?,?,?,1,1)").bind('pm_'+p.id,org,project,p.id,p.role).run();for(const id of ['a','b','c'])await db.prepare("INSERT INTO tasks(id,org_id,project_id,title,status,creator_user_id,assignee_user_id,effective_due_date,created_at) VALUES(?,?,?,?,'TODO',?,?,'2026-12-10',1)").bind(id,org,project,'Fictional task '+id,manager.id,staff.id).run();});
 describe('Manager-controlled dependency planning',()=>{
+ it('preserves the requested owner and date in planning without inventing a confirmed schedule',async()=>{
+  await db.prepare("UPDATE tasks SET status='PENDING_ASSIGNMENT',assignee_user_id=NULL,effective_due_date=NULL,proposed_assignee_user_id=?,proposed_due_date='2026-12-12' WHERE id='b' AND org_id=?").bind(staff.id,org).run();
+  const task=(await getProjectPlanning(db,manager,project)).tasks.find(t=>t.id==='b');
+  expect(task).toMatchObject({status:'PENDING_ASSIGNMENT',assignee_name:null,proposed_assignee_name:staff.name,proposed_due_date:'2026-12-12',effective_due_date:null});
+ });
  it('persists prerequisite links, exposes counts and blocks start/completion until real predecessor completion',async()=>{
   await command('b','ADD_DEPENDENCY',{predecessorId:'a'});const plan=await getProjectPlanning(db,staff,project);expect(plan.tasks.find(t=>t.id==='b').waiting_count).toBe(1);expect(plan.tasks.find(t=>t.id==='a').unblocks_count).toBe(1);expect((await getTask(staff,'b',db)).allowedActions.complete).toBe(false);
   await expect(startTask(staff,'b',db)).rejects.toMatchObject({code:'UNFINISHED_DEPENDENCIES'});await expect(completeTask(staff,'b',{},db)).rejects.toMatchObject({code:'UNFINISHED_DEPENDENCIES'});

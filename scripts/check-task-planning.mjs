@@ -15,6 +15,7 @@ async function pageFor(actor,theme='dark',width=1440){const c=await browser.newC
 try{
  assert.equal((await api('manager','/seed',{})).status,200);
  const seeded=await api('manager','/seed-planning',{});assert.equal(seeded.status,200);const[a,b,c]=seeded.data.tasks;
+ const requested=await api('staff','/api/projects/journey_project/tasks',{title:'Request terrace review',proposedAssigneeId:'journey_manager',proposedDueDate:'2026-12-12'});assert.equal(requested.status,200);
  const manager=await pageFor('manager');
  const tasksURL=base+'/projects/journey_project/tasks';
  await manager.goto(tasksURL);await manager.getByRole('button',{name:'Coordinate sections',exact:true}).click();
@@ -68,6 +69,10 @@ try{
  await dialog.getByRole('button',{name:'Close dialog',exact:true}).click();
  await manager.goto(base+'/projects/journey_project/timeline');await manager.getByRole('heading',{name:'Timeline & dependencies',exact:true}).waitFor();await manager.getByText('Waiting for 1 prerequisite',{exact:true}).first().waitFor();
  check('Timeline shows named bottlenecks and confirmed schedule',await manager.getByRole('heading',{name:'Work that unlocks the next step',exact:true}).isVisible());
+ const requestedRow=manager.locator('article').filter({has:manager.getByRole('button',{name:'Request terrace review',exact:true})});
+ await requestedRow.getByText('Not scheduled',{exact:true}).waitFor();
+ const requestedText=await requestedRow.innerText();
+ check('Timeline preserves requested owner and date without drawing an official schedule',requestedText.includes('Fictional manager · Requested owner')&&requestedText.includes('Requested date 12 Dec 2026')&&await requestedRow.locator('[aria-label="Request terrace review: no confirmed schedule"]').innerText()==='Not scheduled'&&(await plan()).tasks.find(t=>t.id===requested.data.id)?.effective_due_date===null);
  await manager.screenshot({path:out+'/dark-timeline.png',fullPage:true,animations:'disabled'});
  await manager.getByRole('link',{name:'Planning guide',exact:true}).click();await manager.getByRole('heading',{name:'Plan dependencies, milestones and a project timeline',exact:true}).waitFor();
  check('Planning guide opens the relevant help article');

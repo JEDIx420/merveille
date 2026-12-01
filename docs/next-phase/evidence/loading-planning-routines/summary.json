@@ -3,10 +3,10 @@
   "branch": "codex/studio-workspace",
   "sourceCommit": "pending-source-commit",
   "local": {
-    "unitTests": 229,
+    "unitTests": 230,
     "testFiles": 46,
     "workerdGroups": 19,
-    "canonicalBrowserChecks": 205,
+    "canonicalBrowserChecks": 206,
     "delayedLoadingChecks": 58,
     "studioChecks": 282,
     "broaderRenderRecords": 282,
