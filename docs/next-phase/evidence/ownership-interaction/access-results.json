@@ -1,0 +1,62 @@
+[
+  {
+    "origin": "https://studio-merveille-web-staging.rhelo-bible.workers.dev",
+    "path": "/waiting",
+    "status": 302,
+    "accessRedirect": true
+  },
+  {
+    "origin": "https://studio-merveille-web-staging.rhelo-bible.workers.dev",
+    "path": "/profile",
+    "status": 302,
+    "accessRedirect": true
+  },
+  {
+    "origin": "https://studio-merveille-web-staging.rhelo-bible.workers.dev",
+    "path": "/trash",
+    "status": 302,
+    "accessRedirect": true
+  },
+  {
+    "origin": "https://studio-merveille-web-staging.rhelo-bible.workers.dev",
+    "path": "/api/session",
+    "status": 302,
+    "accessRedirect": true
+  },
+  {
+    "origin": "https://studio-merveille-web-staging.rhelo-bible.workers.dev",
+    "path": "/api/tasks/trash",
+    "status": 302,
+    "accessRedirect": true
+  },
+  {
+    "origin": "https://fe5e2ecd-merveille-web-staging.rhelo-bible.workers.dev",
+    "path": "/waiting",
+    "status": 302,
+    "accessRedirect": true
+  },
+  {
+    "origin": "https://fe5e2ecd-merveille-web-staging.rhelo-bible.workers.dev",
+    "path": "/profile",
+    "status": 302,
+    "accessRedirect": true
+  },
+  {
+    "origin": "https://fe5e2ecd-merveille-web-staging.rhelo-bible.workers.dev",
+    "path": "/trash",
+    "status": 302,
+    "accessRedirect": true
+  },
+  {
+    "origin": "https://fe5e2ecd-merveille-web-staging.rhelo-bible.workers.dev",
+    "path": "/api/session",
+    "status": 302,
+    "accessRedirect": true
+  },
+  {
+    "origin": "https://fe5e2ecd-merveille-web-staging.rhelo-bible.workers.dev",
+    "path": "/api/tasks/trash",
+    "status": 302,
+    "accessRedirect": true
+  }
+]

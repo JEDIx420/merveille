@@ -12,7 +12,15 @@
   "typecheck": "passed",
   "workersBuild": "passed",
   "migration": "none",
-  "hosted": "pending updated Preview",
+  "hosted": "passed scoped real signed-in request creation/reload/Trash cleanup and read-only profile/onboarding/display review",
   "liveExecutionEnabled": false,
-  "geminiEnabled": false
+  "geminiEnabled": false,
+  "sourceCommit": "ff4b278",
+  "previewDeployment": "fe5e2ecd-fa5c-4574-a24e-9791e7726240",
+  "preview": "https://studio-merveille-web-staging.rhelo-bible.workers.dev",
+  "privateHttpChecks": 18,
+  "anonymousAccessChecks": 10,
+  "originalUatUnchanged": true,
+  "hostedManagerConfirmation": "not run: real signed-in principal is ADMIN without project MANAGER",
+  "teamAcceptance": "not-started"
 }

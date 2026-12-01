@@ -1,0 +1,20 @@
+{
+  "date": "2026-12-01",
+  "sourceCommit": "ff4b278",
+  "deployment": "fe5e2ecd-fa5c-4574-a24e-9791e7726240",
+  "realInvitedIdentity": true,
+  "observations": {
+    "originalReportedTaskShowsSavedRequestedPersonAndDate": true,
+    "originalTaskDetailsAgreeWithList": true,
+    "newFictionalProjectRequestKeepsPersonDateAndPriorityAfterReload": true,
+    "newRequestReceiptNamesRequestedPersonDateAndPendingConfirmation": true,
+    "bothFictionalTestTasksMovedToRecoverableTrash": true,
+    "originalOperationalTasksUnchanged": true,
+    "profileNameEditorAndPreferencesVisible": true,
+    "projectOnboardingOnlyRequiresNameAndManager": true,
+    "displayGroupsSortDensityVisible": true
+  },
+  "browserToolNote": "Extension date fill changed only DOM value, without React change state. Native keyboard date adjustment verified actual date entry, option rerender, submit and reload. No product patch made for the tool artifact.",
+  "hostedManagerConfirmation": "not run; no real manager grant changed",
+  "teamAcceptance": "not started"
+}

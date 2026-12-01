@@ -1,3 +1,11 @@
+# Ownership and interaction checkpoint — 1 December 2026
+
+Source `ff4b278` on `codex/studio-workspace` is deployed to protected [studio Preview](https://studio-merveille-web-staging.rhelo-bible.workers.dev), deployment `fe5e2ecd-fa5c-4574-a24e-9791e7726240`. Saved requested people/dates now remain visible across work views; managers receive a review queue and prefilled confirmation. Priorities, consolidated Display, collapsible groups, guarded bulk actions, shortcuts and finite shared motion are implemented, with essential owner/status visible on mobile and consistent quiet themes.
+
+190 unit tests, 16 workerd groups, 106 service-backed browser checks, 280 studio checks, 264 broad rendered records and 18 private HTTP checks passed. Real signed-in hosted testing verified original-task fields, fictional request creation and reload, recoverable cleanup, profile, minimal project onboarding and Display. Ten anonymous Access redirects and unchanged original UAT passed. See [research/scope](docs/design/ownership-and-interaction.md) and [evidence](docs/next-phase/evidence/ownership-interaction.md).
+
+**Next exact action:** Separate real manager/recipient team UAT on fictional work. The ADMIN session was not granted manager authority, and hosted manager confirmation was not claimed. Live rules/Gemini, representative Free workload/headroom, monitored backup/populated recovery and company installation remain gated. Older checkpoints below preserve the results and pending checks recorded at their delivery times; the latest scoped hosted review resolves the earlier login-only review handoff.
+
 # Daily workspace — 1 December 2026
 
 Implemented and pushed source `88ac062` on `codex/studio-workspace`, deployed to the protected studio Preview (`e9d3be04-c660-415c-a0ea-c80fd54df662`). Compact project-aware task/subtask creation, direct child completion, recoverable Trash, minimal draft projects, profile editing, owner-private completion effects and quieter feedback are available. See [accepted scope](docs/design/daily-workspace.md) and [verification evidence](docs/next-phase/evidence/daily-workspace.md).

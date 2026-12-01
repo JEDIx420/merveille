@@ -282,7 +282,7 @@
     "branch": "codex/studio-workspace",
     "implementation": "passed",
     "localVerification": "passed: 190 unit tests, 16 workerd groups, 106 service-backed browser checks, 280 studio checks, 264 broader records, Workers build/typecheck",
-    "hostedVerification": "in-progress",
+    "hostedVerification": "passed scoped real invited-identity create/reload/Trash/read-only UI checks; manager confirmation and team acceptance separate",
     "teamAcceptance": "not-started",
     "migration": "none",
     "evidence": [
@@ -291,6 +291,11 @@
       "docs/next-phase/evidence/ownership-interaction/summary.json"
     ],
     "liveExecutionEnabled": false,
-    "geminiEnabled": false
+    "geminiEnabled": false,
+    "sourceCommit": "ff4b278",
+    "previewDeployment": "fe5e2ecd-fa5c-4574-a24e-9791e7726240",
+    "preview": "https://studio-merveille-web-staging.rhelo-bible.workers.dev",
+    "anonymousAccessChecks": 10,
+    "originalUatUnchanged": true
   }
 }
