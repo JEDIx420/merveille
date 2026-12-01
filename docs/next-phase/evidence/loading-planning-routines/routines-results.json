@@ -1,0 +1,115 @@
+{
+  "base": "http://localhost:3021",
+  "bridge": "http://localhost:3035",
+  "checks": 27,
+  "results": [
+    {
+      "name": "Keyless builder keeps scheduled publication unavailable",
+      "passed": true
+    },
+    {
+      "name": "Canonical simulation creates neither a rule nor a private task",
+      "passed": true
+    },
+    {
+      "name": "Save persists the exact private task routine without AI",
+      "passed": true
+    },
+    {
+      "name": "Save never publishes or schedules the rule",
+      "passed": true
+    },
+    {
+      "name": "Saved routine survives a full page reload",
+      "passed": true
+    },
+    {
+      "name": "Reloaded builder retains title and due offset",
+      "passed": true
+    },
+    {
+      "name": "Run now previews the precise count and task before any effect",
+      "passed": true
+    },
+    {
+      "name": "Cancel leaves tasks and activity unchanged",
+      "passed": true
+    },
+    {
+      "name": "A lost response leaves the same preview available for retry",
+      "passed": true
+    },
+    {
+      "name": "Retry reuses the original request key",
+      "passed": true
+    },
+    {
+      "name": "Canonical retry creates exactly one task and one successful receipt",
+      "passed": true
+    },
+    {
+      "name": "Manual task uses the real private owner and open task state",
+      "passed": true
+    },
+    {
+      "name": "Run receipt records manual execution without scheduled activation",
+      "passed": true
+    },
+    {
+      "name": "Result links to the canonical private task",
+      "passed": true
+    },
+    {
+      "name": "Receipt link opens the saved task with its routine context",
+      "passed": true
+    },
+    {
+      "name": "Successful activity survives page reload and names its mode",
+      "passed": true
+    },
+    {
+      "name": "Pause removes Run now while preserving the existing task",
+      "passed": true
+    },
+    {
+      "name": "Paused state persists after reload",
+      "passed": true
+    },
+    {
+      "name": "Canonical paused guard prevents a forged manual execution",
+      "passed": true
+    },
+    {
+      "name": "Explicit resume restores manual use without making a schedule",
+      "passed": true
+    },
+    {
+      "name": "Disconnected Gemini shows the working keyless path",
+      "passed": true
+    },
+    {
+      "name": "Continue without AI opens an editable builder",
+      "passed": true
+    },
+    {
+      "name": "Another member cannot see the private rule or run history",
+      "passed": true
+    },
+    {
+      "name": "Another member cannot open the created private task",
+      "passed": true
+    },
+    {
+      "name": "The keyless journey makes no AI drafting requests",
+      "passed": true
+    },
+    {
+      "name": "Light mobile routines fit the viewport",
+      "passed": true
+    },
+    {
+      "name": "No browser runtime errors",
+      "passed": true
+    }
+  ]
+}

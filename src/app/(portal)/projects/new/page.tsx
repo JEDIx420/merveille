@@ -68,7 +68,7 @@ export default function AddProject() {
       setBusy(false);
     }
   }
-  if (loading) return <LoadingState label="Loading project setup…" />;
+  if (loading) return <LoadingState label="Loading project setup…" variant="form" />;
   if (!principal) return <ErrorState message="Sign in to add a project." />;
   const canIntake =
     admin || principal.intakeAccess || hasCapability(principal, "OWNER");

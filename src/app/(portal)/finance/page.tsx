@@ -1,4 +1,5 @@
 "use client";
+import { LoadingState } from "@/components/ui";
 import { AccountingForms } from "@/features/accounting-forms";
 import { PermissionGate } from "@/components/permission-gate";
 import { cx } from "@/components/utilities";
@@ -189,9 +190,7 @@ export default function FirmFinancePage() {
   if (loading) {
     return (
       <div className={cx(["portal-container", layout.block1].join(" "))}>
-        <p className={cx("text-muted")}>
-          Loading practice financial accounts...
-        </p>
+        <LoadingState label="Loading practice financial accounts…" variant="chart" />
       </div>
     );
   }

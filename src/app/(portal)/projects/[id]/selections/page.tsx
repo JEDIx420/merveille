@@ -1,4 +1,5 @@
 "use client";
+import { LoadingState } from "@/components/ui";
 import { PermissionGate } from "@/components/permission-gate";
 import { ProjectMutation } from "@/components/project-mutation";
 import { cx } from "@/components/utilities";
@@ -357,11 +358,7 @@ export default function SelectionsPage() {
       )}
 
       {loading ? (
-        <div
-          className={cx("py-12 text-center text-stone-400 font-sans text-sm")}
-        >
-          Loading selections and reference library...
-        </div>
+        <LoadingState label="Loading selections and reference library…" variant="cards" />
       ) : activeTab === "SELECTIONS" ? (
         /* Selections Section */
         <div className={cx("space-y-6")}>

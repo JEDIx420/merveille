@@ -11,7 +11,7 @@
   align-items: center;
   gap: 12px;
   color: var(--ui-text-muted);
-  font-size: 12px;
+  font-size: var(--type-caption);
 }
 .summary progress {
   width: 88px;
@@ -42,7 +42,7 @@
 }
 .hint {
   display: block;
-  font-size: 10px;
+  font-size: var(--type-avatar);
   color: var(--ui-text-muted);
   font-weight: 400;
   line-height: 1.4;
@@ -52,13 +52,13 @@
   padding-left: 7px;
 }
 .review {
-  font-size: 11px !important;
+  font-size: var(--type-caption) !important;
   color: var(--ui-link) !important;
   text-align: left;
   padding: 4px 0;
 }
 .priority {
-  font-size: 10px;
+  font-size: var(--type-avatar);
   padding: 2px 6px;
   border-radius: 4px;
   background: var(--ui-surface-subtle);
@@ -90,17 +90,17 @@
   background: var(--ui-surface);
   border: 1px solid var(--ui-focus);
   border-radius: 8px;
-  font-size: 12px;
+  font-size: var(--type-caption);
   box-shadow: 0 4px 18px #0001;
 }
 .bulk button {
-  font-size: 12px;
+  font-size: var(--type-caption);
 }
 .group {
   display: flex;
   gap: 8px;
   align-items: center;
-  font-size: 13px;
+  font-size: var(--type-small);
   font-weight: 600;
   padding: 10px 0;
   text-align: left;
@@ -112,7 +112,7 @@
   transform: rotate(-90deg);
 }
 .group span {
-  font-size: 11px;
+  font-size: var(--type-caption);
   color: var(--ui-text-muted);
 }
 .display {
@@ -122,15 +122,15 @@
 .display label {
   display: grid;
   gap: 5px;
-  font-size: 12px;
+  font-size: var(--type-caption);
 }
 .shortcuts {
-  font-size: 11px;
+  font-size: var(--type-caption);
   color: var(--ui-text-muted);
 }
 .receipt {
   padding: 8px 0;
-  font-size: 12px;
+  font-size: var(--type-caption);
   color: var(--ui-success);
 }
 @media (prefers-reduced-motion: reduce) {
@@ -147,11 +147,11 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  font-size: 12px;
+  font-size: var(--type-caption);
   color: var(--ui-text-muted);
 }
 .selectionBar button {
-  font-size: 12px;
+  font-size: var(--type-caption);
   padding: 4px 0;
   color: var(--ui-text-secondary);
 }

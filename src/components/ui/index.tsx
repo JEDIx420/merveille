@@ -8,6 +8,8 @@ import React, {
   useId,
 } from "react";
 import styles from "./ui.module.css";
+import { Skeleton, type SkeletonVariant } from "./skeleton";
+export { Skeleton, WorkspaceSkeleton } from "./skeleton";
 export { styles as ui };
 export function PageHeader({
   title,
@@ -148,14 +150,12 @@ export function EmptyState({
 }
 export function LoadingState({
   label = "Loading your workspace…",
+  variant = "list",
 }: {
   label?: string;
+  variant?: SkeletonVariant;
 }) {
-  return (
-    <div role="status" aria-live="polite" className={styles.loading}>
-      {label}
-    </div>
-  );
+  return <Skeleton label={label} variant={variant} />;
 }
 export function Dialog({
   title,

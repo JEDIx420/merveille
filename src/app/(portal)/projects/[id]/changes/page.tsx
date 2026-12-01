@@ -1,4 +1,5 @@
 "use client";
+import { LoadingState } from "@/components/ui";
 import { ProjectMutation } from "@/components/project-mutation";
 import { PermissionGate } from "@/components/permission-gate";
 import { cx } from "@/components/utilities";
@@ -434,11 +435,7 @@ export default function ChangesPage() {
       )}
 
       {loading ? (
-        <div
-          className={cx("py-12 text-center text-stone-400 font-sans text-sm")}
-        >
-          Loading change requests...
-        </div>
+        <LoadingState label="Loading change requests…" variant="list" />
       ) : (
         <div className={cx("grid grid-cols-1 lg:grid-cols-3 gap-8")}>
           {/* Left: Change Requests List */}

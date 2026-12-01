@@ -1,3 +1,11 @@
+# Loading, planning and private routines — 1 December 2026
+
+The [current slice](../design/loading-planning-routines.md) adds shared loading skeletons/typography, project Timeline, manager-controlled dependencies/milestones and named dependency bottlenecks. Dependency prerequisites are enforced by canonical commands and the database. Task and Help links explain the next step without adding a required task-creation form.
+
+**My routines → Create rule → Weekly site review → Save draft → Run now** works without Gemini. The confirmation previews up to three private tasks and dates. A successful manual run creates actual private work, opens its canonical task links and records history. Retry the same open preview after a connection failure to reuse its request key. Pause prevents new runs; Edit & resume saves a new DRAFT revision. Limits: twenty manual runs/person and fifty/organization in a rolling day. Manual execution is explicit; no recurring schedule, shared rule, provider or external message is activated.
+
+Unattended scheduling, shared event execution and Gemini retain the separate measured Free-plan/provider/team gates below. [Current evidence](../next-phase/evidence/loading-planning-routines.md) separates local checks, hosted checks and team acceptance. The older rollout checkpoints below are history; their “all live execution unavailable” wording predates private Run now.
+
 # Daily workspace update — 1 December 2026
 
 On the protected studio Preview, Home/My Tasks creation now offers **Project** (Private by default), assignee and due date. Optional details are in **More options**. Selecting a project shares the new task with that team; a nonmanager only proposes assignment/date. Task and subtask completion circles act directly when authorized. Open a task to add assigned subtasks, review child progress or use **Task actions → Move to Trash**. Restore under **Workspace tools → Trash**, also linked from Profile. Specialist cancellation/review rules remain.

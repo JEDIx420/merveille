@@ -19,6 +19,7 @@ import {
   ChevronDown,
   BookOpen,
   CircleHelp,
+  Search,
 } from "lucide-react";
 import { contextualHelp } from "@/shared/help-context";
 import { BRAND_CONFIG } from "@/shared/config";
@@ -27,6 +28,7 @@ import { useSession } from "./session";
 import {
   Button,
   LoadingState,
+  WorkspaceSkeleton,
   ErrorState,
   FeedbackProvider,
   Badge,
@@ -63,7 +65,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
 }
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
-  const { principal, loading, error } = useSession();
+  const { principal, loading, error, refresh } = useSession();
   const [open, setOpen] = useState(false);
   const drawer = useRef<HTMLElement>(null);
   const menu = useRef<HTMLButtonElement>(null);
@@ -98,11 +100,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => document.removeEventListener("keydown", handle);
   }, [open]);
   if (loading)
-    return (
-      <AuthShell>
-        <LoadingState label="Opening your workspace…" />
-      </AuthShell>
-    );
+    return <WorkspaceSkeleton variant={path === "/overview" ? "dashboard" : path === "/notifications" ? "inbox" : path.startsWith("/projects/") ? "project" : "list"} />;
   if (!principal)
     return (
       <AuthShell>
@@ -115,6 +113,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           Continue securely
         </a>
         {error && !/session|Unauthorized/i.test(error) && <p>{error}</p>}
+        {error && <Button secondary onClick={() => void refresh()}>Try loading again</Button>}
       </AuthShell>
     );
   const roles = principal.roles || [];
@@ -187,6 +186,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Link href="/overview" className={styles.identity}>
               <Brand />
             </Link>
+            <button className={styles.mobileSearch} onClick={() => {
+              setOpen(false);
+              window.dispatchEvent(new Event("workspace:search"));
+            }}><Search size={18} aria-hidden="true" />Find anything</button>
             <nav className={styles.nav}>
               {links.slice(0, 4).map(([href, label, Icon]) => (
                 <Link
@@ -337,7 +340,7 @@ export function ProjectShell({
   }, [projectId]);
   if (!principal) return null;
   if (error) return <ErrorState message={error} />;
-  if (!project) return <LoadingState label="Loading project…" />;
+  if (!project) return <LoadingState label="Loading project…" variant="project" />;
   const grant = principal.projectMemberships.find(
     (m) => m.projectId === projectId,
   );
@@ -364,7 +367,7 @@ export function ProjectShell({
     ["snags", "Site issues"],
   ];
   if (internal) sections.splice(1, 0, ["tasks", "Tasks"]);
-  if (internal) sections.splice(2, 0, ["progress", "Progress"]);
+  if (internal) sections.splice(2, 0, ["progress", "Progress"], ["timeline", "Timeline"]);
   if (internal) sections.push(["automations", "Automations"]);
   if (finance) sections.splice(5, 0, ["finance", "Finance"]);
   return (
@@ -415,6 +418,7 @@ export function ProjectShell({
                 "drawings",
                 "updates",
                 "progress",
+                "timeline",
                 "automations",
               ].includes(slug),
             )
@@ -441,6 +445,7 @@ export function ProjectShell({
                       "drawings",
                       "updates",
                       "progress",
+                      "timeline",
                       "automations",
                     ].includes(slug),
                 )

@@ -2,6 +2,13 @@ import { describe, expect, it } from "vitest";
 import { addCalendarDays, buildWorkInsights, taskInsight, type InsightTask } from "@/shared/work-insights";
 const task = (id: string, patch: Partial<InsightTask> = {}): InsightTask => ({ id, scope: "PROJECT", title: id, status: "TODO", projectId: "p1", projectName: "Fictional project", dueDate: null, assigneeName: "Fictional designer", ...patch });
 describe("actionable work briefing", () => {
+  it("names prerequisite decisions and surfaces unlocks separately from reminder states",()=>{
+    const prerequisite=task("Survey",{unblocksCount:2}),waiting=task("Coordinate",{waitingDependencies:1});
+    const report=buildWorkInsights([prerequisite,waiting,task("Closed",{status:"COMPLETED",unblocksCount:3})],"2026-12-01");
+    expect(report.views.DEPENDENCIES.map(t=>t.id).sort()).toEqual(["Coordinate","Survey"]);
+    expect(report.views.ATTENTION).toHaveLength(2);
+    expect(taskInsight(waiting,"2026-12-01")).toMatchObject({action:"Review prerequisites",reason:"Waiting for 1 prerequisite task. Open dependencies to inspect the order of work."});
+  });
   it("does not count requested dates as confirmed overdue work or weekly commitments", () => {
     const request = task("request", { status: "PENDING_ASSIGNMENT", assigneeName: "Unassigned", dueDate: null, proposedDueDate: "2026-11-28", proposedAssigneeName: "Requested designer", proposedAssigneeId: "u2", managerName: "Manager" });
     const report = buildWorkInsights([request], "2026-12-01");

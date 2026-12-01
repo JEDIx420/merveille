@@ -52,8 +52,8 @@ export function ManualWhatsAppShare({
   return (
     <div className="card" style={{ padding: "0.85rem", display: "flex", flexDirection: "column", gap: "0.6rem" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
-        <strong style={{ fontSize: "0.85rem" }}>Prepared WhatsApp Message</strong>
-        <span className="text-muted" style={{ fontSize: "0.75rem" }}>
+        <strong style={{ fontSize: "var(--type-body)" }}>Prepared WhatsApp Message</strong>
+        <span className="text-muted" style={{ fontSize: "var(--type-caption)" }}>
           Copy, choose your project group in WhatsApp Web, and send manually.
         </span>
       </div>
@@ -67,7 +67,7 @@ export function ManualWhatsAppShare({
         style={{
           width: "100%",
           fontFamily: "inherit",
-          fontSize: "0.82rem",
+          fontSize: "var(--type-small)",
           padding: "0.55rem",
           borderRadius: "6px",
           border: "1px solid var(--merveille-border)",
@@ -78,7 +78,7 @@ export function ManualWhatsAppShare({
       />
 
       {clipboardError && (
-        <div style={{ fontSize: "0.78rem", color: "var(--merveille-warning)" }}>
+        <div style={{ fontSize: "var(--type-caption)", color: "var(--merveille-warning)" }}>
           Clipboard permission was denied. Select the text above and copy manually (Ctrl/Cmd+C).
         </div>
       )}
@@ -94,7 +94,7 @@ export function ManualWhatsAppShare({
           target="_blank"
           rel="noopener noreferrer"
           className="btn-secondary"
-          style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem", padding: "0.45rem 0.8rem", fontSize: "0.82rem" }}
+          style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem", padding: "0.45rem 0.8rem", fontSize: "var(--type-small)" }}
         >
           <ExternalLink size={14} aria-hidden="true" />
           <span>Open WhatsApp Web</span>

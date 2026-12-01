@@ -12,9 +12,13 @@ export type InsightTask = AssignmentPresentation & {
   projectCode?: string | null;
   parentTitle?: string | null;
   priority?: string;
+  waitingDependencies?: number;
+  unblocksCount?: number;
+  plannedStartDate?: string | null;
+  isMilestone?: boolean;
   allowedActions?: Record<string, boolean>;
 };
-export type InsightView = "ATTENTION" | "OVERDUE" | "REVIEW" | "WEEK" | "BLOCKED" | "UNSCHEDULED" | "ALL";
+export type InsightView = "ATTENTION" | "OVERDUE" | "REVIEW" | "WEEK" | "BLOCKED" | "UNSCHEDULED" | "DEPENDENCIES" | "ALL";
 const closed = new Set(["COMPLETED", "CANCELLED"]);
 export function addCalendarDays(day: string, count: number) {
   const date = new Date(day + "T12:00:00Z");
@@ -33,6 +37,8 @@ export function taskInsight(task: InsightTask, today: string) {
     ? review
       ? `Confirm ${presentation.person === "No person selected" ? "a person" : presentation.person} and a deadline before work starts.`
       : `Waiting for ${task.managerName || "the project manager"} to confirm ${presentation.person === "No person selected" ? "a person" : presentation.person}.`
+    : task.waitingDependencies
+      ? `Waiting for ${task.waitingDependencies} prerequisite ${task.waitingDependencies === 1 ? "task" : "tasks"}. Open dependencies to inspect the order of work.`
     : task.status === "BLOCKED"
       ? task.blockerReason?.trim()
         ? `Blocked: ${task.blockerReason.replace(/\s+/g, " ").trim()}`
@@ -53,7 +59,7 @@ export function taskInsight(task: InsightTask, today: string) {
     daysLate,
     review,
     reason,
-    action: review ? "Review assignment" : task.status === "BLOCKED" ? "Review blocker" : "Open task",
+    action: review ? "Review assignment" : task.waitingDependencies ? "Review prerequisites" : task.status === "BLOCKED" ? "Review blocker" : "Open task",
     target: review ? "ASSIGN" : undefined,
     description: task.description?.replace(/\s+/g, " ").trim() || null,
   };
@@ -64,12 +70,13 @@ export function buildWorkInsights(tasks: InsightTask[], today: string) {
   const matches = (task: InsightTask, view: InsightView) => {
     const insight = taskInsight(task, today);
     switch (view) {
-      case "ATTENTION": return insight.overdue || insight.pending || task.status === "BLOCKED" || task.dueDate === today;
+      case "ATTENTION": return !!task.waitingDependencies || !!task.unblocksCount || insight.overdue || insight.pending || task.status === "BLOCKED" || task.dueDate === today;
       case "OVERDUE": return insight.overdue;
       case "REVIEW": return insight.pending;
       case "WEEK": return !insight.pending && !!task.dueDate && task.dueDate >= today && task.dueDate <= weekEnd;
       case "BLOCKED": return task.status === "BLOCKED";
       case "UNSCHEDULED": return !insight.pending && !task.dueDate;
+      case "DEPENDENCIES": return !!task.waitingDependencies || !!task.unblocksCount;
       case "ALL": return true;
     }
   };
@@ -82,7 +89,7 @@ export function buildWorkInsights(tasks: InsightTask[], today: string) {
     || (a.dueDate || "9999").localeCompare(b.dueDate || "9999")
     || a.title.localeCompare(b.title));
   const views = Object.fromEntries(
-    (["ATTENTION", "OVERDUE", "REVIEW", "WEEK", "BLOCKED", "UNSCHEDULED", "ALL"] as InsightView[])
+    (["ATTENTION", "OVERDUE", "REVIEW", "WEEK", "BLOCKED", "UNSCHEDULED", "DEPENDENCIES", "ALL"] as InsightView[])
       .map(view => [view, sorted.filter(task => matches(task, view))]),
   ) as Record<InsightView, InsightTask[]>;
   const days = Array.from({ length: 7 }, (_, n) => {

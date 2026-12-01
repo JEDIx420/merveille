@@ -407,7 +407,7 @@ export function LeadsWorkspace() {
             <a
               href="/api/leads?format=csv"
               className="btn-secondary"
-              style={{ padding: "0.45rem 0.8rem", fontSize: "0.85rem" }}
+              style={{ padding: "0.45rem 0.8rem", fontSize: "var(--type-body)" }}
             >
               Export CSV
             </a>
@@ -441,7 +441,7 @@ export function LeadsWorkspace() {
               type="button"
               onClick={() => setFilter(key)}
               className={filter === key ? "btn-primary" : "btn-secondary"}
-              style={{ padding: "0.35rem 0.7rem", fontSize: "0.8rem" }}
+              style={{ padding: "0.35rem 0.7rem", fontSize: "var(--type-small)" }}
             >
               {label}
             </button>
@@ -464,7 +464,7 @@ export function LeadsWorkspace() {
               onChange={(e) => setQuery(e.target.value)}
               style={{ padding: "0.35rem 0.6rem", borderRadius: "6px", border: "1px solid var(--merveille-border)", background: "var(--merveille-surface)", color: "var(--merveille-ink)" }}
             />
-            <button type="submit" className="btn-secondary" style={{ padding: "0.35rem 0.65rem", fontSize: "0.8rem" }}>
+            <button type="submit" className="btn-secondary" style={{ padding: "0.35rem 0.65rem", fontSize: "var(--type-small)" }}>
               Search
             </button>
           </form>
@@ -478,7 +478,7 @@ export function LeadsWorkspace() {
                 aria-selected={view === m}
                 onClick={() => setView(m)}
                 className={view === m ? "btn-primary" : "btn-secondary"}
-                style={{ padding: "0.35rem 0.7rem", fontSize: "0.8rem" }}
+                style={{ padding: "0.35rem 0.7rem", fontSize: "var(--type-small)" }}
               >
                 {m === "LIST" ? "List" : "Board"}
               </button>
@@ -505,16 +505,16 @@ export function LeadsWorkspace() {
                   </Link>
                   <Badge>{lead.lead_stage || "NEW"}</Badge>
                 </div>
-                <p className="text-muted" style={{ fontSize: "0.85rem", marginTop: "0.25rem" }}>
+                <p className="text-muted" style={{ fontSize: "var(--type-body)", marginTop: "0.25rem" }}>
                   {lead.requirements_text || "No requirement note"}
                 </p>
-                <div className="text-muted" style={{ fontSize: "0.78rem", marginTop: "0.25rem" }}>
+                <div className="text-muted" style={{ fontSize: "var(--type-caption)", marginTop: "0.25rem" }}>
                   {[lead.contact_phone, lead.contact_email, lead.owner_name ? `Owner: ${lead.owner_name}` : null]
                     .filter(Boolean)
                     .join(" • ")}
                 </div>
                 {lead.next_action_text && (
-                  <div style={{ fontSize: "0.8rem", marginTop: "0.3rem" }}>
+                  <div style={{ fontSize: "var(--type-small)", marginTop: "0.3rem" }}>
                     Next: <strong>{lead.next_action_text}</strong>
                     {lead.next_due_date ? ` (${formatBusinessDate(lead.next_due_date)}${lead.next_due_time ? ` ${lead.next_due_time}` : ""})` : ""}
                   </div>
@@ -526,7 +526,7 @@ export function LeadsWorkspace() {
                   aria-label={`Stage for ${lead.contact_name}`}
                   value={lead.lead_stage || "NEW"}
                   onChange={(e) => handleStageChange(lead, e.target.value)}
-                  style={{ padding: "0.3rem 0.5rem", fontSize: "0.8rem", borderRadius: "6px", border: "1px solid var(--merveille-border)", background: "var(--merveille-surface)", color: "var(--merveille-ink)" }}
+                  style={{ padding: "0.3rem 0.5rem", fontSize: "var(--type-small)", borderRadius: "6px", border: "1px solid var(--merveille-border)", background: "var(--merveille-surface)", color: "var(--merveille-ink)" }}
                 >
                   {LEAD_STAGES.map((s) => (
                     <option key={s} value={s}>{s}</option>
@@ -535,7 +535,7 @@ export function LeadsWorkspace() {
                 <button
                   type="button"
                   className="btn-secondary"
-                  style={{ padding: "0.3rem 0.6rem", fontSize: "0.78rem" }}
+                  style={{ padding: "0.3rem 0.6rem", fontSize: "var(--type-caption)" }}
                   onClick={() => setFollowupLead(lead)}
                 >
                   Follow-up
@@ -544,13 +544,13 @@ export function LeadsWorkspace() {
                   <button
                     type="button"
                     className="btn-secondary"
-                    style={{ padding: "0.3rem 0.6rem", fontSize: "0.78rem" }}
+                    style={{ padding: "0.3rem 0.6rem", fontSize: "var(--type-caption)" }}
                     onClick={() => handleCompleteFollowup(lead.next_followup_id!)}
                   >
                     Done
                   </button>
                 )}
-                <Link href={`/enquiries/${lead.id}`} className="btn-secondary" style={{ padding: "0.3rem 0.6rem", fontSize: "0.78rem" }}>
+                <Link href={`/enquiries/${lead.id}`} className="btn-secondary" style={{ padding: "0.3rem 0.6rem", fontSize: "var(--type-caption)" }}>
                   Open
                 </Link>
               </div>
@@ -563,12 +563,12 @@ export function LeadsWorkspace() {
             const colLeads = leads.filter((l) => (l.lead_stage || "NEW") === st);
             return (
               <div key={st} className="card" style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
-                <div style={{ fontWeight: 600, fontSize: "0.85rem", display: "flex", justifyContent: "space-between" }}>
+                <div style={{ fontWeight: 600, fontSize: "var(--type-body)", display: "flex", justifyContent: "space-between" }}>
                   <span>{st}</span>
                   <span className="text-muted">{colLeads.length}</span>
                 </div>
                 {colLeads.map((l) => (
-                  <div key={l.id} style={{ padding: "0.55rem", borderRadius: "6px", border: "1px solid var(--merveille-border)", fontSize: "0.82rem" }}>
+                  <div key={l.id} style={{ padding: "0.55rem", borderRadius: "6px", border: "1px solid var(--merveille-border)", fontSize: "var(--type-small)" }}>
                     <Link href={`/enquiries/${l.id}`} style={{ fontWeight: 600 }}>
                       {l.contact_name}
                     </Link>
@@ -588,14 +588,14 @@ export function LeadsWorkspace() {
         <Dialog title="Quick Lead" onClose={() => setShowCreate(false)}>
           <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span className="text-muted" style={{ fontSize: "0.82rem" }}>
+              <span className="text-muted" style={{ fontSize: "var(--type-small)" }}>
                 Only Name & Requirement are required. Voice fills fields for review without auto-saving.
               </span>
 
             </div>
 
             {ambiguousNotes.length > 0 && (
-              <div style={{ fontSize: "0.8rem", color: "var(--merveille-warning)" }}>
+              <div style={{ fontSize: "var(--type-small)", color: "var(--merveille-warning)" }}>
                 Please verify: {ambiguousNotes.join(", ")}
               </div>
             )}
@@ -748,12 +748,12 @@ export function LeadsWorkspace() {
 
             {parsedBook && parsedBook.sheets[0] && (
               <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
-                <div className="text-muted" style={{ fontSize: "0.82rem" }}>
+                <div className="text-muted" style={{ fontSize: "var(--type-small)" }}>
                   Parsed {parsedBook.sheets[0].rows.length} rows from <strong>{importFileName}</strong>. Verify column mapping:
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.4rem" }}>
                   {(["name", "phone", "email", "requirement", "stage", "nextAction", "nextActionDate"] as const).map((field) => (
-                    <label key={field} style={{ fontSize: "0.78rem", display: "flex", flexDirection: "column", gap: "0.2rem" }}>
+                    <label key={field} style={{ fontSize: "var(--type-caption)", display: "flex", flexDirection: "column", gap: "0.2rem" }}>
                       <span>{field}</span>
                       <select
                         value={mapping[field] || ""}
@@ -782,13 +782,13 @@ export function LeadsWorkspace() {
             )}
 
             {previewSummary && !importResult && (
-              <div style={{ fontSize: "0.82rem", padding: "0.5rem", borderRadius: "6px", border: "1px solid var(--merveille-border)" }}>
+              <div style={{ fontSize: "var(--type-small)", padding: "0.5rem", borderRadius: "6px", border: "1px solid var(--merveille-border)" }}>
                 Preview: {previewSummary.newCount ?? 0} new, {previewSummary.duplicateCount ?? 0} duplicates/updates, {previewSummary.invalidCount ?? 0} invalid.
               </div>
             )}
 
             {importResult && (
-              <div style={{ fontSize: "0.85rem", padding: "0.65rem", borderRadius: "6px", border: "1px solid var(--merveille-success)" }}>
+              <div style={{ fontSize: "var(--type-body)", padding: "0.65rem", borderRadius: "6px", border: "1px solid var(--merveille-success)" }}>
                 <div>
                   Imported: {importResult.insertedCount} added, {importResult.updatedCount} updated, {importResult.skippedCount} skipped.
                 </div>

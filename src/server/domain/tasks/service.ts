@@ -1,3 +1,4 @@
+import { assertDependenciesResolved, dependenciesResolvedSQL, unresolvedDependencySQL, blocksTaskSQL } from "./planning";
 import { assertTaskPriority } from "./priority";
 import { creationRequest } from "./creation-request";
 import { taskExtras } from "@/shared/task-creation";
@@ -388,6 +389,8 @@ export async function assignTask(
   const now = Date.now();
   if (!isBusinessDate(input.dueDate))
     throw new AuthorizationError("Choose a valid deadline.", "INVALID_INPUT");
+  if (task.planned_start_date && input.dueDate < task.planned_start_date)
+    throw new AuthorizationError("Move or clear the planned start in Dependencies before choosing an earlier deadline.", "INVALID_INPUT");
   const originalDueDate = task.original_due_date || input.dueDate;
   const newStatus: TaskStatus =
     task.status === "PENDING_ASSIGNMENT" ? "TODO" : task.status;
@@ -495,6 +498,8 @@ export async function changeTaskDeadline(
 
   if (!isBusinessDate(input.dueDate))
     throw new AuthorizationError("Choose a valid deadline.", "INVALID_INPUT");
+  if (task.planned_start_date && input.dueDate < task.planned_start_date)
+    throw new AuthorizationError("Move or clear the planned start in Dependencies before choosing an earlier deadline.", "INVALID_INPUT");
   const now = Date.now();
   const guardId = crypto.randomUUID();
   plan.push(
@@ -628,12 +633,13 @@ export async function startTask(
     }
   }
 
+  await assertDependenciesResolved(db, task);
   const now = Date.now();
   const guardId = crypto.randomUUID();
   plan.push(
     db
       .prepare(
-        `INSERT INTO command_assertions(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM tasks t JOIN projects p ON p.id=t.project_id WHERE t.id=? AND t.org_id=? AND t.revision=? AND p.is_archived=0) THEN 1 ELSE 0 END`,
+        `INSERT INTO command_assertions(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM tasks t JOIN projects p ON p.id=t.project_id WHERE t.id=? AND t.org_id=? AND t.revision=? AND p.is_archived=0 AND ${dependenciesResolvedSQL("t")}) THEN 1 ELSE 0 END`,
       )
       .bind(guardId, task.id, actor.orgId, task.revision),
   );
@@ -717,12 +723,13 @@ export async function completeTask(
     );
   }
 
+  await assertDependenciesResolved(db, task);
   const now = Date.now();
   const guardId = crypto.randomUUID();
   plan.push(
     db
       .prepare(
-        `INSERT INTO command_assertions(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM tasks t JOIN projects p ON p.id=t.project_id WHERE t.id=? AND t.org_id=? AND t.revision=? AND p.is_archived=0) THEN 1 ELSE 0 END`,
+        `INSERT INTO command_assertions(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM tasks t JOIN projects p ON p.id=t.project_id WHERE t.id=? AND t.org_id=? AND t.revision=? AND p.is_archived=0 AND ${dependenciesResolvedSQL("t")}) THEN 1 ELSE 0 END`,
       )
       .bind(guardId, task.id, actor.orgId, task.revision),
   );
@@ -818,6 +825,8 @@ export async function reopenTask(
 
   const now = Date.now();
   const effectiveDueDate = input.newDueDate || task.effective_due_date;
+  if (task.planned_start_date && effectiveDueDate && effectiveDueDate < task.planned_start_date)
+    throw new AuthorizationError("The new deadline cannot precede the saved planned start.", "INVALID_INPUT");
 
   const guardId = crypto.randomUUID();
   plan.push(
@@ -1087,7 +1096,7 @@ export async function getTask(
 ) {
   const task = await queryFirst<any>(
     db,
-    `SELECT t.*, (SELECT manager.display_name FROM projects p JOIN users manager ON manager.id=p.manager_user_id WHERE p.id=t.project_id AND p.org_id=t.org_id) AS manager_name, (SELECT title FROM tasks parent WHERE parent.id=t.parent_task_id AND parent.org_id=t.org_id) AS parent_title,
+    `SELECT t.*, ${unresolvedDependencySQL()} AS unresolved_dependencies, ${blocksTaskSQL()} AS unblocks_count, (SELECT manager.display_name FROM projects p JOIN users manager ON manager.id=p.manager_user_id WHERE p.id=t.project_id AND p.org_id=t.org_id) AS manager_name, (SELECT title FROM tasks parent WHERE parent.id=t.parent_task_id AND parent.org_id=t.org_id) AS parent_title,
             (SELECT labels_json FROM studio_task_labels l WHERE l.task_id=t.id AND l.org_id=t.org_id AND l.task_scope='PROJECT') AS studio_labels,
             c.display_name as creator_name,
             a.display_name as assignee_name,
@@ -1138,7 +1147,7 @@ export async function getTask(
 
   const subtasks = await query(
     db,
-    `SELECT t.*, (SELECT manager.display_name FROM projects p JOIN users manager ON manager.id=p.manager_user_id WHERE p.id=t.project_id AND p.org_id=t.org_id) AS manager_name, (SELECT title FROM tasks parent WHERE parent.id=t.parent_task_id AND parent.org_id=t.org_id) AS parent_title, (SELECT labels_json FROM studio_task_labels l WHERE l.task_id=t.id AND l.org_id=t.org_id AND l.task_scope='PROJECT') AS studio_labels, a.display_name as assignee_name, suggested.display_name as proposed_assignee_name
+    `SELECT t.*, ${unresolvedDependencySQL()} AS unresolved_dependencies, ${blocksTaskSQL()} AS unblocks_count, (SELECT manager.display_name FROM projects p JOIN users manager ON manager.id=p.manager_user_id WHERE p.id=t.project_id AND p.org_id=t.org_id) AS manager_name, (SELECT title FROM tasks parent WHERE parent.id=t.parent_task_id AND parent.org_id=t.org_id) AS parent_title, (SELECT labels_json FROM studio_task_labels l WHERE l.task_id=t.id AND l.org_id=t.org_id AND l.task_scope='PROJECT') AS studio_labels, a.display_name as assignee_name, suggested.display_name as proposed_assignee_name
      FROM tasks t
      LEFT JOIN users a ON a.id = t.assignee_user_id
      LEFT JOIN users suggested ON suggested.id = t.proposed_assignee_user_id
@@ -1196,7 +1205,7 @@ export async function listProjectTasks(
   await assertProjectOrganisation(db, actor, projectId);
 
   let sql = `
-    SELECT t.*,
+    SELECT t.*, ${unresolvedDependencySQL()} AS unresolved_dependencies, ${blocksTaskSQL()} AS unblocks_count,
            (SELECT manager.display_name FROM projects p JOIN users manager ON manager.id=p.manager_user_id WHERE p.id=t.project_id AND p.org_id=t.org_id) AS manager_name,
             (SELECT labels_json FROM studio_task_labels l WHERE l.task_id=t.id AND l.org_id=t.org_id AND l.task_scope='PROJECT') AS studio_labels,
            c.display_name as creator_name,

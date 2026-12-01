@@ -202,7 +202,7 @@ export default function Drawings({
         </button>
       </div>
       {loading ? (
-        <LoadingState label="Loading drawing register…" />
+        <LoadingState label="Loading drawing register…" variant="cards" />
       ) : drawings.length && registerView === "CARDS" ? (
         <div className={studio.drawingGrid}>
           {drawings.map((d) => (

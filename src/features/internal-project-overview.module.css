@@ -19,7 +19,7 @@
   gap: 2rem;
 }
 .block6 {
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   color: var(--ui-text-muted);
   display: flex;
   gap: 0.5rem;
@@ -46,7 +46,7 @@
 }
 .block11 {
   font-family: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   padding: 0.2rem 0.5rem;
   border-radius: 3px;
   background-color: var(--ui-surface-subtle);
@@ -86,7 +86,7 @@
   background-color: rgba(34, 197, 94, 0.15);
   border: 1px solid rgba(34, 197, 94, 0.3);
   color: var(--ui-success);
-  font-size: 0.875rem;
+  font-size: var(--type-body);
 }
 .block21 {
   padding: 0.75rem 1rem;
@@ -94,7 +94,7 @@
   background-color: rgba(220, 38, 38, 0.15);
   border: 1px solid rgba(220, 38, 38, 0.3);
   color: var(--ui-danger);
-  font-size: 0.875rem;
+  font-size: var(--type-body);
 }
 .block22 {
   border-color: rgba(234, 179, 8, 0.3);
@@ -107,17 +107,17 @@
   margin-bottom: 0.25rem;
 }
 .block24 {
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   color: var(--ui-text);
 }
 .block25 {
-  font-size: 1.125rem;
+  font-size: var(--type-section-title);
   font-weight: 600;
   color: var(--ui-text);
   margin-bottom: 0.75rem;
 }
 .block26 {
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   margin-bottom: 1rem;
 }
 .block27 {
@@ -131,18 +131,18 @@
   background-color: var(--ui-divider);
 }
 .block29 {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   color: var(--ui-text-muted);
   margin-bottom: 0.25rem;
 }
 .block30 {
   font-weight: 600;
-  font-size: 1rem;
+  font-size: var(--type-card-title);
   color: var(--ui-text);
 }
 .block31 {
   margin-top: 0.5rem;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
 }
 .block32 {
   padding: 1rem;
@@ -150,18 +150,18 @@
   background-color: var(--ui-divider);
 }
 .block33 {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   color: var(--ui-text-muted);
   margin-bottom: 0.25rem;
 }
 .block34 {
   font-weight: 600;
-  font-size: 1rem;
+  font-size: var(--type-card-title);
   color: var(--ui-text);
 }
 .block35 {
   margin-top: 0.5rem;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
 }
 .block36 {
   display: flex;
@@ -170,16 +170,16 @@
   margin-bottom: 1rem;
 }
 .block37 {
-  font-size: 1.125rem;
+  font-size: var(--type-section-title);
   font-weight: 600;
   color: var(--ui-text);
 }
 .block38 {
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   margin-top: 0.2rem;
 }
 .block39 {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
 }
 .block40 {
   color: var(--ui-action);
@@ -211,13 +211,13 @@
   height: 28px;
   border-radius: 50%;
   font-weight: 600;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
 }
 .block45 {
   font-weight: 600;
 }
 .block46 {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   color: var(--ui-text-muted);
 }
 .block47 {
@@ -227,7 +227,7 @@
 }
 .block48 {
   padding: 0.35rem 0.65rem;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
 }
 .block49 {
   display: grid;
@@ -235,7 +235,7 @@
   gap: 1.5rem;
 }
 .block50 {
-  font-size: 1.125rem;
+  font-size: var(--type-section-title);
   font-weight: 600;
   color: var(--ui-text);
   margin-bottom: 1rem;
@@ -255,24 +255,24 @@
 }
 .block53 {
   font-weight: 500;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   color: var(--ui-text);
 }
 .block54 {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   color: var(--ui-text-muted);
 }
 .block55 {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
 }
 .block56 {
-  font-size: 1.125rem;
+  font-size: var(--type-section-title);
   font-weight: 600;
   color: var(--ui-text);
   margin-bottom: 1rem;
 }
 .block57 {
-  font-size: 0.875rem;
+  font-size: var(--type-body);
 }
 .block58 {
   display: flex;
@@ -286,7 +286,7 @@
   border-radius: 4px;
   background-color: var(--ui-divider);
   border-left: 2px solid var(--ui-action);
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
 }
 .block60 {
   display: flex;
@@ -297,16 +297,16 @@
   color: var(--ui-text);
 }
 .block62 {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   color: var(--ui-text-muted);
 }
 .block63 {
   color: var(--ui-text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
 }
 .block64 {
   color: var(--ui-action);
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   margin-top: 0.2rem;
 }
 .block65 {
@@ -325,13 +325,13 @@
   padding: 1.5rem;
 }
 .block67 {
-  font-size: 1.125rem;
+  font-size: var(--type-section-title);
   font-weight: 600;
   color: var(--ui-text);
   margin-bottom: 0.5rem;
 }
 .block68 {
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   margin-bottom: 1rem;
 }
 .block69 {
@@ -341,7 +341,7 @@
   background-color: var(--ui-surface);
   border: 1px solid var(--ui-control-border);
   color: var(--ui-text);
-  font-size: 16px;
+  font-size: var(--type-card-title);
   margin-bottom: 1rem;
 }
 .block70 {
@@ -365,13 +365,13 @@
   padding: 1.5rem;
 }
 .block73 {
-  font-size: 1.125rem;
+  font-size: var(--type-section-title);
   font-weight: 600;
   color: var(--ui-text);
   margin-bottom: 0.5rem;
 }
 .block74 {
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   margin-bottom: 1rem;
 }
 .block75 {
@@ -381,7 +381,7 @@
   background-color: var(--ui-surface);
   border: 1px solid var(--ui-control-border);
   color: var(--ui-text);
-  font-size: 16px;
+  font-size: var(--type-card-title);
   margin-bottom: 1rem;
 }
 .block76 {

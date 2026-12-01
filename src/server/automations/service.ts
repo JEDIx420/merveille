@@ -68,17 +68,11 @@ export async function listRules(
     )
     .bind(p.orgId, projectId || p.id)
     .all<Rule>();
-  const ids = rows.results.map((r) => r.id);
-  const runs = ids.length
-    ? (
-        await db
-          .prepare(
-            `SELECT * FROM automation_runs WHERE rule_id IN (${ids.map(() => "?").join(",")}) ORDER BY created_at DESC LIMIT 30`,
-          )
-          .bind(...ids)
-          .all()
-      ).results
-    : [];
+  const runs = (await db.prepare(
+    `SELECT ar.* FROM automation_runs ar JOIN automation_rules r ON r.id=ar.rule_id
+     WHERE r.org_id=? AND ${projectId ? "r.project_id=?" : "r.project_id IS NULL AND r.owner_id=?"}
+     ORDER BY ar.created_at DESC LIMIT 30`,
+  ).bind(p.orgId, projectId || p.id).all()).results;
   return {
     rules: rows.results.map((r) => ({
       ...r,
@@ -257,7 +251,7 @@ export async function saveRule(
         revision,
         publish ? revision : old?.published_revision || null,
         publish ? p.id : old?.publisher_id || null,
-        publish ? "ACTIVE" : old?.state || "DRAFT",
+        publish ? "ACTIVE" : !projectId && old?.state === "PAUSED" ? "DRAFT" : old?.state || "DRAFT",
         publish && d.trigger === "WEEKLY"
           ? nextWeekly(d, now)
           : old?.next_run_at || null,

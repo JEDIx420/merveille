@@ -48,7 +48,7 @@ export function FavoriteProjects() {
       {projects.map((p) => (
         <Link
           style={{
-            fontSize: 13,
+            fontSize: "var(--type-small)",
             color: "var(--ui-text-secondary)",
             overflowWrap: "anywhere",
           }}

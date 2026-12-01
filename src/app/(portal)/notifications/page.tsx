@@ -92,7 +92,7 @@ export default function Inbox() {
       </div>
       {feedback && <p role="status" className={styles.feedback}><Check size={16} aria-hidden="true" />{feedback}</p>}
       {error && <ErrorState message={error} retry={load} />}
-      {loading ? <LoadingState label="Loading Inbox…" /> : visible.length ? <div className={styles.list}>{visible.map(n => {
+      {loading ? <LoadingState label="Loading Inbox…" variant="inbox" /> : visible.length ? <div className={styles.list}>{visible.map(n => {
         const c = n.context, target = c?.targetUrl || n.target_url;
         const urgency = c?.urgency || "INFO";
         const label = urgency === "OVERDUE" ? "Overdue" : urgency === "TODAY" ? "Due today" : urgency === "REVIEW" ? "Review needed" : "Update";

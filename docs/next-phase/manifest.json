@@ -12,7 +12,7 @@
     "docs/remediation/manifest.json",
     "docs/implementation/manifest.json"
   ],
-  "status": "Studio workspace and bounded automation drafts implemented and locally verified; protected studio Preview deployed beside unchanged team UAT staging. Live automation execution, actual Gemini verification and existing multi-person UAT/Free CPU/recovery gates remain open. Voice retired.",
+  "status": "Shared skeletons/typography, bounded startup reads, dependency planning and keyless private Run now implemented and locally verified; additive staging migration 0032 applied. Protected studio deployment/browser review in progress. Original UAT and unattended/shared automation/Gemini/team/Free/recovery gates remain separate.",
   "constraints": {
     "cloudflarePlan": "free",
     "paidFallback": false,
@@ -317,5 +317,23 @@
     "previewDeployment": "98295576-02aa-4204-9251-6a3284c14f19",
     "preview": "https://studio-merveille-web-staging.rhelo-bible.workers.dev",
     "originalUatUnchanged": true
+  },
+  "loadingPlanningRoutines": {
+    "date": "2026-12-01",
+    "branch": "codex/studio-workspace",
+    "implementation": "passed",
+    "localVerification": "passed: 229 unit tests, 19 workerd groups, 200 canonical browser checks, 58 delayed loading checks, 282 studio checks, 282 broader records, 20 private HTTP checks, Workers build/typecheck/handoff",
+    "hostedVerification": "in-progress",
+    "teamAcceptance": "not-run",
+    "evidence": [
+      "docs/design/loading-planning-routines.md",
+      "docs/next-phase/evidence/loading-planning-routines.md",
+      "docs/next-phase/evidence/loading-planning-routines/summary.json"
+    ],
+    "migration": "0032_task_planning.sql applied to staging after private export",
+    "privateRunNow": true,
+    "scheduledSharedExecutionEnabled": false,
+    "geminiEnabled": false,
+    "preview": "https://studio-merveille-web-staging.rhelo-bible.workers.dev"
   }
 }

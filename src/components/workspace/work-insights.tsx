@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, CalendarDays, CircleHelp, Flag, ListFilter, RefreshCw, Search, X } from "lucide-react";
+import { ArrowUpRight, CalendarDays, CircleHelp, Diamond, GitBranch, Flag, ListFilter, RefreshCw, Search, X } from "lucide-react";
 import { useSession } from "@/components/session";
 import { hasCapability } from "@/server/auth/principal";
 import { Button, EmptyState, ErrorState, LoadingState, PageHeader, readResponse } from "@/components/ui";
@@ -17,11 +17,12 @@ const lenses: { id: InsightView; label: string }[] = [
   { id: "REVIEW", label: "Assignment requests" },
   { id: "WEEK", label: "Next 7 days" },
   { id: "BLOCKED", label: "Blocked" },
+  { id: "DEPENDENCIES", label: "Dependencies" },
   { id: "UNSCHEDULED", label: "No deadline" },
   { id: "ALL", label: "All open work" },
 ];
 function useBriefing() {
-  const { principal } = useSession();
+  const { principal, readWorkspace } = useSession();
   const [tasks, setTasks] = useState<InsightTask[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -32,13 +33,12 @@ function useBriefing() {
     if (!internal) { setLoading(false); return; }
     const controller = new AbortController();
     setLoading(true);
-    fetch("/api/my-tasks?scope=MY_WORK", { signal: controller.signal })
-      .then(readResponse)
+    readWorkspace("/api/my-tasks?scope=MY_WORK", controller.signal)
       .then(data => { if (!controller.signal.aborted) { setTasks(data.items || []); setError(""); } })
       .catch(e => { if (!controller.signal.aborted) setError(e.message); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [principal?.id, internal, refresh]);
+  }, [principal?.id, internal, refresh, readWorkspace]);
   useEffect(() => {
     const update = () => setRefresh(n => n + 1);
     window.addEventListener("workspace:changed", update);
@@ -59,6 +59,8 @@ function InsightRow({ task, today }: { task: InsightTask; today: string }) {
         <span>{insight.person}{insight.pending && insight.person !== "No person selected" ? " · requested" : ""}</span>
         <span className={insight.overdue ? styles.late : undefined}>{insight.date ? `${insight.dateRequested ? "Requested " : "Due "}${formatBusinessDate(insight.date)}` : "No confirmed date"}</span>
         <span className={styles.status}>{insight.status}</span>
+        {task.isMilestone && <span className={styles.priority}><Diamond size={12} aria-hidden="true"/>Milestone</span>}
+        {!!task.unblocksCount && <span className={styles.priority}>Unblocks {task.unblocksCount} {task.unblocksCount === 1 ? "task" : "tasks"}</span>}
         {["HIGH", "URGENT"].includes(task.priority || "") && <span className={styles.priority}><Flag size={12} aria-hidden="true" />{task.priority === "URGENT" ? "Urgent" : "High priority"}</span>}
       </div>
     </div>
@@ -86,7 +88,7 @@ export function WorkBriefing({ compact = false }: { compact?: boolean }) {
   if (!internal && !loading) return compact ? null : <div className={styles.page}><EmptyState title="Your project workspace" description="Your available projects and decisions are in Projects." /><Link href="/projects">Open Projects</Link></div>;
   if (compact) return <section className={styles.brief} aria-label="Your work briefing">
     <div className={styles.briefHeading}><div><h2>Your work briefing</h2><p>Know what needs a next step.</p></div><Link href="/insights">Open Work insights<ArrowUpRight size={16} aria-hidden="true" /></Link></div>
-    {error ? <ErrorState message={error} retry={reload} /> : loading ? <LoadingState label="Preparing your briefing…" /> : <>
+    {error ? <ErrorState message={error} retry={reload} /> : loading ? <LoadingState label="Preparing your briefing…" variant="list" /> : <>
       <div className={styles.briefLinks}>
         <Link href="/insights?view=OVERDUE"><span className={styles.late}>{model.views.OVERDUE.length}</span> overdue</Link>
         <Link href="/insights?view=REVIEW"><span>{model.views.REVIEW.length}</span> assignment requests</Link>
@@ -99,8 +101,9 @@ export function WorkBriefing({ compact = false }: { compact?: boolean }) {
     <PageHeader title="Work insights" description="The work, the context and the next step." actions={<div className={styles.headerActions}><Link href="/help?article=work-insights"><CircleHelp size={16} aria-hidden="true" />How this works</Link><Button secondary onClick={reload} disabled={loading}><RefreshCw size={15} aria-hidden="true" />Refresh</Button></div>} />
     <p className={styles.scope}>Your private tasks and project work you own, create or follow, including assignment requests waiting for you. Project summaries below cover this work, not the whole team.</p>
     {error && <ErrorState message={error} retry={reload} />}
-    {loading ? <LoadingState label="Preparing your work insights…" /> : !error && <>
+    {loading ? <LoadingState label="Preparing your work insights…" variant="dashboard" /> : !error && <>
       <div className={styles.lenses} aria-label="Work insight views">{lenses.map(item => <button key={item.id} aria-pressed={lens === item.id && !day} onClick={() => { setLens(item.id); setDay(""); }}><span>{item.label}</span><span className={styles.count}>{model.views[item.id].length}</span></button>)}</div>
+      {model.open.some(t => t.unblocksCount) && <section className={styles.unlocks} aria-label="Dependency bottlenecks"><div><GitBranch size={18} aria-hidden="true"/><h2>Work that unlocks progress</h2></div><p>These tasks in your work are holding dependent project work. Finishing a prerequisite clears its dependency; other approvals and assignments still apply.</p>{model.open.filter(t=>t.unblocksCount).sort((a,b)=>(b.unblocksCount||0)-(a.unblocksCount||0)).slice(0,4).map(t=><div key={t.id}><InsightRow task={t} today={today}/>{t.projectId&&<Link href={`/projects/${t.projectId}/timeline`}>Inspect the project timeline<ArrowUpRight size={14} aria-hidden="true"/></Link>}</div>)}</section>}
       <div className={styles.layout}>
         <section className={styles.work} aria-label="Actionable work">
           <div className={styles.workHeading}><h2>{day ? `Due ${formatBusinessDate(day)}` : lenses.find(item => item.id === lens)?.label}</h2><span>{filtered.length} {filtered.length === 1 ? "task" : "tasks"}</span></div>

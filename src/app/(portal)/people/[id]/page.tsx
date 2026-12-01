@@ -149,7 +149,7 @@ export default function Person({
     return error ? (
       <ErrorState message={error} retry={load} />
     ) : (
-      <LoadingState label="Loading account permissions…" />
+      <LoadingState label="Loading account permissions…" variant="form" />
     );
   return (
     <div className={ui.page}>

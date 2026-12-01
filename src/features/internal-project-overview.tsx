@@ -1,4 +1,5 @@
 "use client";
+import { LoadingState } from "@/components/ui";
 import Link from "next/link";
 import { PermissionGate } from "@/components/permission-gate";
 import { cx } from "@/components/utilities";
@@ -195,9 +196,7 @@ export default function ProjectOverviewPage({
 
   if (loading) {
     return (
-      <div className={cx(["card text-muted", layout.block1].join(" "))}>
-        Loading project details and timeline...
-      </div>
+      <LoadingState label="Loading project details and timeline…" variant="chart" />
     );
   }
 

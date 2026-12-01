@@ -17,12 +17,12 @@
 .block4 {
   color: var(--ui-action);
   text-decoration: none;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   margin-bottom: 0.5rem;
   display: inline-block;
 }
 .block5 {
-  font-size: 1.75rem;
+  font-size: var(--type-page-title);
   font-weight: 600;
 }
 .block6 {
@@ -35,7 +35,7 @@
 }
 .block8 {
   padding: 0.6rem 1.2rem;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
 }
 .block9 {
   padding: 1.25rem;
@@ -48,13 +48,13 @@
   gap: 1.5rem;
 }
 .block10 {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   font-weight: 600;
   color: var(--ui-text-muted);
   text-transform: none;
 }
 .block11 {
-  font-size: 1.125rem;
+  font-size: var(--type-section-title);
   font-weight: 600;
   margin-top: 0.25rem;
 }
@@ -65,24 +65,24 @@
   color: var(--ui-danger);
 }
 .block14 {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   font-weight: 600;
   color: var(--ui-text-muted);
   text-transform: none;
 }
 .block15 {
-  font-size: 1.125rem;
+  font-size: var(--type-section-title);
   font-weight: 600;
   margin-top: 0.25rem;
 }
 .block16 {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   font-weight: 600;
   color: var(--ui-text-muted);
   text-transform: none;
 }
 .block17 {
-  font-size: 1.125rem;
+  font-size: var(--type-section-title);
   font-weight: 600;
   margin-top: 0.25rem;
 }
@@ -147,12 +147,12 @@
   margin-bottom: 1rem;
 }
 .block29 {
-  font-size: 1.25rem;
+  font-size: var(--type-dialog-title);
   font-weight: 600;
   margin: 0;
 }
 .block30 {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   margin-top: 0.25rem;
 }
 .block31 {
@@ -163,18 +163,18 @@
 .block32 {
   padding: 0.25rem 0.5rem;
   border-radius: 4px;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   font-weight: 600;
 }
 .block33 {
   padding: 0.35rem 0.75rem;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   cursor: pointer;
 }
 .block34 {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   margin-top: 1rem;
 }
 .block35 {
@@ -208,7 +208,7 @@
   padding: 0.75rem 0;
   text-align: right;
   font-weight: 700;
-  font-size: 1rem;
+  font-size: var(--type-card-title);
 }
 .block43 {
   display: flex;
@@ -227,25 +227,25 @@
   margin-bottom: 1rem;
 }
 .block46 {
-  font-size: 1.125rem;
+  font-size: var(--type-section-title);
   font-weight: 600;
   margin: 0;
 }
 .block47 {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   color: var(--ui-text-muted);
   margin-top: 0.25rem;
 }
 .block48 {
   padding: 0.25rem 0.5rem;
   border-radius: 4px;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   font-weight: 600;
 }
 .block49 {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
 }
 .block50 {
   border-bottom: 1px solid var(--ui-divider);
@@ -290,7 +290,7 @@
 }
 .block61 {
   padding: 0.5rem 1rem;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   cursor: pointer;
 }
 .block62 {
@@ -311,12 +311,12 @@
   margin-bottom: 0.75rem;
 }
 .block65 {
-  font-size: 1.125rem;
+  font-size: var(--type-section-title);
   font-weight: 600;
   margin: 0;
 }
 .block66 {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   margin-top: 0.25rem;
 }
 .block67 {
@@ -327,20 +327,20 @@
 .block68 {
   padding: 0.25rem 0.5rem;
   border-radius: 4px;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   font-weight: 600;
 }
 .block69 {
   padding: 0.25rem 0.5rem;
   border-radius: 4px;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   font-weight: 600;
 }
 .block70 {
   display: flex;
   gap: 2rem;
   margin-top: 1rem;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
 }
 .block71 {
   color: var(--ui-success);
@@ -356,7 +356,7 @@
 }
 .block74 {
   padding: 0.4rem 0.8rem;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   background-color: var(--ui-action);
   color: var(--ui-on-action);
   border: none;
@@ -365,7 +365,7 @@
 }
 .block75 {
   padding: 0.4rem 0.8rem;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   background-color: var(--ui-action);
   color: var(--ui-on-action);
   border: none;
@@ -379,7 +379,7 @@
 }
 .block77 {
   padding: 0.5rem 1rem;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   cursor: pointer;
 }
 .block78 {
@@ -400,25 +400,25 @@
   margin-bottom: 0.75rem;
 }
 .block81 {
-  font-size: 1.125rem;
+  font-size: var(--type-section-title);
   font-weight: 600;
   margin: 0;
 }
 .block82 {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   margin-top: 0.25rem;
 }
 .block83 {
   padding: 0.25rem 0.5rem;
   border-radius: 4px;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   font-weight: 600;
 }
 .block84 {
   display: flex;
   gap: 2rem;
   margin-top: 1rem;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
 }
 .block85 {
   color: var(--ui-success);
@@ -434,7 +434,7 @@
 }
 .block88 {
   padding: 0.4rem 0.8rem;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   background-color: var(--ui-action);
   color: var(--ui-on-action);
   border: none;
@@ -443,7 +443,7 @@
 }
 .block89 {
   padding: 0.4rem 0.8rem;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   background-color: var(--ui-action);
   color: var(--ui-on-action);
   border: none;
@@ -467,7 +467,7 @@
   max-width: 500px;
 }
 .block92 {
-  font-size: 1.25rem;
+  font-size: var(--type-dialog-title);
   font-weight: 600;
   margin-bottom: 1rem;
 }
@@ -476,7 +476,7 @@
 }
 .block94 {
   display: block;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   font-weight: 500;
   margin-bottom: 0.25rem;
 }
@@ -491,7 +491,7 @@
 }
 .block97 {
   display: block;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   font-weight: 500;
   margin-bottom: 0.25rem;
 }
@@ -506,7 +506,7 @@
 }
 .block100 {
   display: block;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   font-weight: 500;
   margin-bottom: 0.25rem;
 }
@@ -554,7 +554,7 @@
   max-width: 500px;
 }
 .block107 {
-  font-size: 1.25rem;
+  font-size: var(--type-dialog-title);
   font-weight: 600;
   margin-bottom: 1rem;
 }
@@ -563,7 +563,7 @@
 }
 .block109 {
   display: block;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   font-weight: 500;
   margin-bottom: 0.25rem;
 }
@@ -578,7 +578,7 @@
 }
 .block112 {
   display: block;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   font-weight: 500;
   margin-bottom: 0.25rem;
 }
@@ -593,7 +593,7 @@
 }
 .block115 {
   display: block;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   font-weight: 500;
   margin-bottom: 0.25rem;
 }
@@ -641,7 +641,7 @@
   max-width: 500px;
 }
 .block122 {
-  font-size: 1.25rem;
+  font-size: var(--type-dialog-title);
   font-weight: 600;
   margin-bottom: 1rem;
 }
@@ -650,7 +650,7 @@
 }
 .block124 {
   display: block;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   font-weight: 500;
   margin-bottom: 0.25rem;
 }
@@ -665,7 +665,7 @@
 }
 .block127 {
   display: block;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   font-weight: 500;
   margin-bottom: 0.25rem;
 }

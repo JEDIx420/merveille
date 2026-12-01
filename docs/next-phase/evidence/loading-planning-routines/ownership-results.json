@@ -1,0 +1,231 @@
+{
+  "backend": "canonical services in disposable local workerd/D1",
+  "results": [
+    {
+      "name": "ADMIN request preserves selected person, date and High priority in canonical D1",
+      "passed": true
+    },
+    {
+      "name": "Creator row shows requested person and date without generic Unassigned",
+      "passed": true
+    },
+    {
+      "name": "Creation receipt explains manager confirmation",
+      "passed": true
+    },
+    {
+      "name": "Consecutive task creation retains selected person",
+      "passed": true
+    },
+    {
+      "name": "Requested ownership survives a browser reload",
+      "passed": true
+    },
+    {
+      "name": "Ordinary task rows hide bulk-selection checkboxes until Select tasks is chosen",
+      "passed": true
+    },
+    {
+      "name": "Requested recipient sees incoming work in My work",
+      "passed": true
+    },
+    {
+      "name": "Incoming request cannot be completed before manager confirmation",
+      "passed": true
+    },
+    {
+      "name": "Requested recipient does not receive official Assigned scope early",
+      "passed": true
+    },
+    {
+      "name": "ADMIN-only account cannot silently confirm its own assignment request",
+      "passed": true
+    },
+    {
+      "name": "Manager Review queue includes work proposed by somebody else",
+      "passed": true
+    },
+    {
+      "name": "Manager review is prefilled with the originally requested person and date",
+      "passed": true
+    },
+    {
+      "name": "Manager confirmation produces official assignment without discarding priority",
+      "passed": true
+    },
+    {
+      "name": "Creator sees official ownership after reload",
+      "passed": true
+    },
+    {
+      "name": "Official assignee can complete the task after confirmation",
+      "passed": true
+    },
+    {
+      "name": "Priority filtering narrows the visible canonical work",
+      "passed": true
+    },
+    {
+      "name": "Display sorts Urgent ahead of High and Low",
+      "passed": true
+    },
+    {
+      "name": "Groups collapse without changing task state",
+      "passed": true
+    },
+    {
+      "name": "Filtering away a selected task clears selection and cannot bulk-complete hidden work",
+      "passed": true
+    },
+    {
+      "name": "Multi-select completes both owned private tasks through guarded services",
+      "passed": true
+    },
+    {
+      "name": "Multi-select Trash removes both owned tasks from active work",
+      "passed": true
+    },
+    {
+      "name": "Bulk-removed tasks restore with their original completed state",
+      "passed": true
+    },
+    {
+      "name": "N focuses task creation when outside an editor",
+      "passed": true
+    },
+    {
+      "name": "N stays literal while typing in search",
+      "passed": true
+    },
+    {
+      "name": "Slash focuses task search outside editors",
+      "passed": true
+    },
+    {
+      "name": "full interface motion matches its persisted preference",
+      "passed": true,
+      "evidence": {
+        "transitionMs": [
+          150,
+          150
+        ]
+      }
+    },
+    {
+      "name": "reduced interface motion matches its persisted preference",
+      "passed": true,
+      "evidence": {
+        "transitionMs": [
+          0
+        ]
+      }
+    },
+    {
+      "name": "off interface motion matches its persisted preference",
+      "passed": true,
+      "evidence": {
+        "transitionMs": [
+          0
+        ]
+      }
+    },
+    {
+      "name": "Device reduced motion overrides Full visual effects",
+      "passed": true
+    },
+    {
+      "name": "dark final canvas uses the intended theme",
+      "passed": true,
+      "evidence": {
+        "canvasColor": "rgb(17, 19, 23)"
+      }
+    },
+    {
+      "name": "dark heading and inherited text use readable theme colors at 1440",
+      "passed": true,
+      "evidence": {
+        "html": "rgb(242, 244, 248)",
+        "body": "rgb(242, 244, 248)",
+        "heading": "rgb(242, 244, 248)"
+      }
+    },
+    {
+      "name": "dark ownership workspace at 1440 has no page overflow",
+      "passed": true
+    },
+    {
+      "name": "dark final canvas uses the intended theme",
+      "passed": true,
+      "evidence": {
+        "canvasColor": "rgb(17, 19, 23)"
+      }
+    },
+    {
+      "name": "dark heading and inherited text use readable theme colors at 390",
+      "passed": true,
+      "evidence": {
+        "html": "rgb(242, 244, 248)",
+        "body": "rgb(242, 244, 248)",
+        "heading": "rgb(242, 244, 248)"
+      }
+    },
+    {
+      "name": "dark mobile rows retain visible person and task state",
+      "passed": true
+    },
+    {
+      "name": "dark ownership workspace at 390 has no page overflow",
+      "passed": true
+    },
+    {
+      "name": "light final canvas uses the intended theme",
+      "passed": true,
+      "evidence": {
+        "canvasColor": "rgb(247, 248, 250)"
+      }
+    },
+    {
+      "name": "light heading and inherited text use readable theme colors at 1440",
+      "passed": true,
+      "evidence": {
+        "html": "rgb(16, 24, 40)",
+        "body": "rgb(16, 24, 40)",
+        "heading": "rgb(16, 24, 40)"
+      }
+    },
+    {
+      "name": "light ownership workspace at 1440 has no page overflow",
+      "passed": true
+    },
+    {
+      "name": "light final canvas uses the intended theme",
+      "passed": true,
+      "evidence": {
+        "canvasColor": "rgb(247, 248, 250)"
+      }
+    },
+    {
+      "name": "light heading and inherited text use readable theme colors at 390",
+      "passed": true,
+      "evidence": {
+        "html": "rgb(16, 24, 40)",
+        "body": "rgb(16, 24, 40)",
+        "heading": "rgb(16, 24, 40)"
+      }
+    },
+    {
+      "name": "light mobile rows retain visible person and task state",
+      "passed": true
+    },
+    {
+      "name": "light ownership workspace at 390 has no page overflow",
+      "passed": true
+    },
+    {
+      "name": "No browser JavaScript errors across ownership journeys",
+      "passed": true,
+      "evidence": []
+    }
+  ],
+  "errors": []
+}

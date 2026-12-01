@@ -1,11 +1,12 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Button,
   Field,
   Dialog,
   readResponse,
   LoadingState,
+  PageHeader,
 } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { hasCapability } from "@/server/auth/principal";
@@ -16,6 +17,10 @@ import {
   labels,
 } from "@/shared/studio/definitions";
 import styles from "./workspace.module.css";
+import routine from "./automations.module.css";
+import { Play, Workflow, Check, Clock3 } from "lucide-react";
+import { TaskLink } from "./task-panel";
+import { businessDateISO, formatBusinessDate, formatBusinessTimestamp } from "@/shared/config";
 export function Automations({ projectId }: { projectId?: string }) {
   const { principal } = useSession();
   const manager = !projectId || hasCapability(principal, "MANAGER", projectId);
@@ -33,6 +38,28 @@ export function Automations({ projectId }: { projectId?: string }) {
     [mode, setMode] = useState("TEMPLATE"),
     [prompt, setPrompt] = useState(""),
     [generic, setGeneric] = useState(false);
+  const [runTarget, setRunTarget] = useState<any>(null), [runReceipt, setRunReceipt] = useState<any>(null);
+  const manualRequest = useRef("");
+  const submittingManual = useRef(false);
+  const manualReady = (row: any) => !projectId && row.state !== "PAUSED" && row.definition.trigger === "WEEKLY" && row.definition.actions.every((a: any) => a.type === "CREATE_TASK" && (!a.assigneeId || a.assigneeId === principal?.id));
+  function prepareRun(row: any) {
+    manualRequest.current = crypto.randomUUID();
+    setRunTarget(row); setError("");
+  }
+  async function runNow() {
+    if (!runTarget || submittingManual.current) return;
+    submittingManual.current = true; setBusy(true); setError("");
+    try {
+      const receipt = await readResponse(await fetch("/api/automations", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({operation:"run_now",id:runTarget.id,expectedRevision:runTarget.revision,requestKey:manualRequest.current}),
+      }));
+      setRunReceipt(receipt); setRunTarget(null); manualRequest.current = "";
+      window.dispatchEvent(new Event("workspace:changed"));
+      await load();
+    } catch(e: any) { setError(e.message); }
+    finally { submittingManual.current=false; setBusy(false); }
+  }
   async function load() {
     try {
       setData(
@@ -132,17 +159,12 @@ export function Automations({ projectId }: { projectId?: string }) {
   }
   return (
     <section className={styles.workspace}>
-      <div className={styles.toolbar}>
-        <div>
-          <h1>Automations</h1>
-          <p className={styles.muted}>
-            {projectId
-              ? "Small rules that keep project work moving."
-              : "Your private task routines."}
-          </p>
-        </div>
-        <Button onClick={() => edit()}>Create rule</Button>
+      <PageHeader title="Automations" description={projectId ? "Build repeatable project workflows with the team." : "Turn repeatable work into a routine you can use today."} actions={<Button onClick={() => edit()}>Create rule</Button>} />
+      <div className={routine.intro}>
+        <Workflow size={23} aria-hidden="true" />
+        <div><strong>No AI key needed</strong><p>{projectId ? "Choose a template, bind the right person and test the rule against current project work." : "Choose a template, save your private routine, then use Run now to create its tasks. It takes one deliberate click when you need it."}</p></div>
       </div>
+      {runReceipt && <section className={routine.receipt} aria-label="Manual routine result" role="status"><strong><Check size={17} aria-hidden="true" />{runReceipt.tasks.length} private {runReceipt.tasks.length===1?"task created":"tasks created"}</strong><p>{runReceipt.notice}</p><div>{runReceipt.tasks.map((t:any)=><TaskLink key={t.id} href={`/waiting?personalTaskId=${encodeURIComponent(t.id)}`}>{t.title} · {formatBusinessDate(t.dueDate)}</TaskLink>)}</div><button type="button" onClick={()=>setRunReceipt(null)}>Dismiss result</button></section>}
       {error && !open && (
         <p role="alert" className={styles.error}>
           {error}
@@ -150,8 +172,7 @@ export function Automations({ projectId }: { projectId?: string }) {
       )}
       {data && !data.executionEnabled && (
         <p className={styles.notice}>
-          Draft and test your rules here. Live execution is awaiting Free-plan
-          verification.
+          {projectId ? "Project rules can be saved and tested. Scheduled execution remains off until the runtime and team checks are complete." : "Manual Run now is available for private weekly task routines. Background schedules and event-triggered rules remain off until their rollout checks are complete."}
         </p>
       )}
       {!data && !error ? (
@@ -161,7 +182,7 @@ export function Automations({ projectId }: { projectId?: string }) {
           {data.rules.map((r: any) => (
             <article className={styles.ruleCard} key={r.id}>
               <div>
-                <h3>{r.name}</h3>
+                <div className={routine.cardHeading}><h3>{r.name}</h3><span className={routine.badge}>{r.state === "PAUSED" ? "Paused" : manualReady(r) ? "Ready to run manually" : r.state === "ACTIVE" ? "Scheduled" : "Draft"}</span></div>
                 <p>
                   {r.state === "ACTIVE" && r.published_revision !== r.revision
                     ? `Live: ${r.liveSentence}`
@@ -172,6 +193,7 @@ export function Automations({ projectId }: { projectId?: string }) {
                     <p className={styles.muted}>Draft: {r.sentence}</p>
                   )}
                 <small className={styles.muted}>
+                  {manualReady(r) ? "Run now creates private tasks; it does not enable the weekly schedule. " : ""}
                   {r.state.toLowerCase()} · draft v{r.revision}
                   {r.published_revision
                     ? ` · live v${r.published_revision}`
@@ -182,10 +204,11 @@ export function Automations({ projectId }: { projectId?: string }) {
                 </small>
               </div>
               <div className={styles.inline}>
+                {manualReady(r) && <Button disabled={busy} onClick={()=>prepareRun(r)}><Play size={14} aria-hidden="true" />Run now</Button>}
                 <Button secondary onClick={() => edit(r)}>
-                  Edit
+                  {r.state === "PAUSED" && !projectId ? "Edit & resume" : "Edit"}
                 </Button>
-                {manager && r.state === "ACTIVE" && (
+                {manager && (r.state === "ACTIVE" || (!projectId && r.state === "DRAFT")) && (
                   <Button
                     secondary
                     disabled={busy}
@@ -203,8 +226,7 @@ export function Automations({ projectId }: { projectId?: string }) {
           <div>
             <h2>Start with one useful routine</h2>
             <p className={styles.muted}>
-              Reminders, recurring site reviews and coordination handoffs. You
-              decide what runs.
+              {projectId ? "Start with a reminder or coordination handoff. Your manager controls scheduled publication." : "Save a site-review routine and create its private tasks with Run now. Templates and the builder work without AI."}
             </p>
           </div>
         </div>
@@ -220,14 +242,15 @@ export function Automations({ projectId }: { projectId?: string }) {
                 </strong>
                 <p>{r.detail}</p>
                 <small>
-                  {new Date(r.created_at).toLocaleString("en-IN")} ·{" "}
-                  {r.status.toLowerCase()}
+                  {formatBusinessTimestamp(r.created_at)} · {r.source_key?.startsWith("manual:") ? "Run now · " : ""}
+                  {({OK:"Completed",BLOCKED:"Blocked",FAILED:"Needs attention",PENDING:"Queued"} as Record<string,string>)[r.status] || r.status.toLowerCase()}
                 </small>
               </div>
             </div>
           ))}
         </div>
       )}
+      {runTarget && <Dialog title="Create private tasks now?" onClose={()=>{if(!busy)setRunTarget(null);}}><div className={routine.preview}><p>This runs <strong>{runTarget.name}</strong> once for you. It creates {runTarget.definition.actions.length} private {runTarget.definition.actions.length===1?"task":"tasks"} and leaves the weekly schedule off.</p><ol>{runTarget.definition.actions.map((a:any,i:number)=>{const d=new Date(`${businessDateISO()}T12:00:00Z`);d.setUTCDate(d.getUTCDate()+a.dueDays);return <li key={i}><strong>{a.title}</strong><span>Due {formatBusinessDate(d)}</span></li>;})}</ol>{error&&<p role="alert" className={styles.error}>{error}</p>}<div className={styles.inline}><Button disabled={busy} onClick={runNow}>{busy?"Creating tasks…":"Create private tasks"}</Button><Button secondary disabled={busy} onClick={()=>setRunTarget(null)}>Cancel</Button></div></div></Dialog>}
       {open && (
         <Dialog
           title={editing ? "Edit rule" : "Create a rule"}
@@ -269,7 +292,7 @@ export function Automations({ projectId }: { projectId?: string }) {
                 ))}
               </div>
             )}
-            {mode === "AI" ? (
+            {mode === "AI" && !data?.aiDraftingEnabled ? <div className={routine.aiOptional}><Clock3 size={21} aria-hidden="true" /><h2>AI drafting is optional</h2><p>Gemini is not connected yet. Templates and the builder create real saved rules today. Private weekly task routines can also be run manually.</p><Button onClick={()=>setMode("BUILD")}>Continue without AI</Button></div> : mode === "AI" ? (
               <>
                 <p className={styles.muted}>
                   Describe a generic workflow. Do not include actual names,
@@ -585,7 +608,7 @@ export function Automations({ projectId }: { projectId?: string }) {
                     disabled={busy || !name.trim()}
                     onClick={() => command("save")}
                   >
-                    Save draft
+                    {editing?.state === "PAUSED" && !projectId ? "Save & resume manual use" : "Save draft"}
                   </Button>
                   {manager && (
                     <Button
@@ -600,7 +623,7 @@ export function Automations({ projectId }: { projectId?: string }) {
                   {projectId
                     ? "Project managers publish routine actions. Approvals and publication remain human decisions."
                     : "Only your private tasks and reminders are affected."}{" "}
-                  Schedules are checked every 15 minutes.
+                  {data?.executionEnabled ? "Schedules are checked every 15 minutes." : "Saving a draft never starts a background schedule."}
                 </p>
               </>
             ) : null}

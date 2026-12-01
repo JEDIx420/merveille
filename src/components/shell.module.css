@@ -30,13 +30,13 @@
   border-radius: 4px;
 }
 .identity strong {
-  font-size: 14px;
+  font-size: var(--type-body);
   line-height: 20px;
   font-weight: 600;
 }
 .identity small {
   display: block;
-  font-size: 11px;
+  font-size: var(--type-caption);
   color: var(--ui-text-muted);
 }
 .nav {
@@ -54,7 +54,7 @@
   color: var(--ui-text-secondary);
   border-radius: 8px;
   text-decoration: none;
-  font-size: 14px;
+  font-size: var(--type-body);
   font-weight: 500;
 }
 .nav a:hover {
@@ -72,7 +72,7 @@
   margin-top: auto;
   padding: 20px;
   border-top: 1px solid var(--ui-divider);
-  font-size: 13px;
+  font-size: var(--type-small);
   overflow-wrap: anywhere;
 }
 .account strong {
@@ -100,7 +100,7 @@
   flex-wrap: wrap;
 }
 .topbar p {
-  font-size: 13px;
+  font-size: var(--type-small);
   color: var(--ui-text-muted);
 }
 .topbar a {
@@ -108,7 +108,7 @@
   align-items: center;
   gap: 8px;
   color: var(--ui-text-secondary);
-  font-size: 13px;
+  font-size: var(--type-small);
   text-decoration: none;
   min-height: 44px;
 }
@@ -144,7 +144,7 @@
   border-radius: 4px;
 }
 .authHeader strong {
-  font-size: 15px;
+  font-size: var(--type-body);
 }
 .authBody {
   width: min(480px, calc(100% - 32px));
@@ -155,7 +155,7 @@
   border-radius: 12px;
 }
 .authBody h1 {
-  font-size: 28px;
+  font-size: var(--type-stat);
   line-height: 36px;
   letter-spacing: -0.5px;
 }
@@ -174,11 +174,11 @@
   margin-bottom: 20px;
 }
 .projectIdentity h2 {
-  font-size: 18px;
+  font-size: var(--type-section-title);
   margin: 4px 0;
 }
 .projectCode {
-  font-size: 13px;
+  font-size: var(--type-small);
   color: var(--ui-text-muted);
 }
 .projectNav {
@@ -191,7 +191,7 @@
 .projectNav a {
   white-space: nowrap;
   padding: 12px 0;
-  font-size: 14px;
+  font-size: var(--type-body);
   text-decoration: none;
   color: var(--ui-text-secondary);
   border-bottom: 2px solid transparent;
@@ -208,7 +208,7 @@
   border: 1px solid var(--ui-warning-border);
   border-radius: 8px;
   margin-bottom: 16px;
-  font-size: 14px;
+  font-size: var(--type-body);
 }
 .projectSelect {
   max-width: 280px;
@@ -262,7 +262,7 @@
     gap: 10px;
     text-decoration: none;
     color: var(--ui-text);
-    font-size: 14px;
+    font-size: var(--type-body);
     font-weight: 600;
   }
   .mobileBrand img {
@@ -314,7 +314,7 @@
     gap: 20px;
   }
   .projectIdentity h2 {
-    font-size: 18px;
+    font-size: var(--type-section-title);
   }
 }
 
@@ -332,10 +332,10 @@
 .account span {
   display: block;
   color: var(--ui-text-muted);
-  font-size: 12px;
+  font-size: var(--type-caption);
 }
 .account a {
-  font-size: 12px;
+  font-size: var(--type-caption);
   text-decoration: none;
 }
 .account a:hover {
@@ -359,7 +359,9 @@
   gap: 8px;
   align-items: center;
 }
+.mobileSearch { display:none; }
 @media (max-width: 1023px) {
+  .mobileSearch { display:flex; align-items:center; gap:10px; margin:16px 20px 4px; min-height:44px; padding:10px 14px; width:calc(100% - 40px); border:1px solid var(--ui-divider); border-radius:var(--ui-radius-control); background:var(--ui-surface-subtle); color:var(--ui-text); font-size:var(--type-body); }
   .body > .topbar {
     display: none;
   }
@@ -437,7 +439,7 @@
   cursor: pointer;
   color: var(--ui-text-muted);
   list-style: none;
-  font-size: 12px;
+  font-size: var(--type-caption);
   padding: 8px;
   border-radius: 6px;
 }
@@ -471,7 +473,7 @@
   }
 }
 .trashLink {
-  font-size: 12px;
+  font-size: var(--type-caption);
   color: var(--ui-text-muted);
   padding: 6px 22px;
   text-decoration: none;
@@ -577,7 +579,7 @@
   padding:8px 4px;
   color:var(--ui-text-secondary);
   text-decoration:none;
-  font-size:12px;
+  font-size: var(--type-caption);
 }
 .helpLink:hover,.helpLink[aria-current="page"] { color:var(--ui-text); }
 .helpLink[aria-current="page"] { font-weight:600; }

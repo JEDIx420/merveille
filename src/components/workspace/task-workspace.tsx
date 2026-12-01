@@ -72,7 +72,7 @@ export function TaskWorkspace({
   const [selected, setSelected] = useState<string[]>([]);
   const [selecting, setSelecting] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
-  const { principal } = useSession();
+  const { principal, readWorkspace } = useSession();
   const [items, setItems] = useState<Item[]>([]),
     [members, setMembers] = useState<any[]>([]),
     [participants, setParticipants] = useState<any[]>([]);
@@ -151,14 +151,12 @@ export function TaskWorkspace({
   async function load() {
     const seq = ++requestSeq.current;
     try {
-      const d = await readResponse(
-        await fetch(
+      const d = await readWorkspace(
           projectId
             ? `/api/projects/${projectId}/tasks`
             : team
               ? `/api/my-tasks?teamUserId=${encodeURIComponent(team)}`
               : `/api/my-tasks?scope=${workScope}`,
-        ),
       );
       if (seq !== requestSeq.current) return;
       setItems(
@@ -189,7 +187,7 @@ export function TaskWorkspace({
       if (!team) setMembers(d.teamMembers || []);
       setError("");
     } catch (e: any) {
-      setError(e.message);
+      if (seq === requestSeq.current) setError(e.message);
     } finally {
       if (seq === requestSeq.current) setLoading(false);
     }
@@ -199,8 +197,11 @@ export function TaskWorkspace({
     load();
     const changed = () => load();
     window.addEventListener("workspace:changed", changed);
-    return () => window.removeEventListener("workspace:changed", changed);
-  }, [projectId, team, workScope]);
+    return () => {
+      requestSeq.current++;
+      window.removeEventListener("workspace:changed", changed);
+    };
+  }, [projectId, team, workScope, readWorkspace]);
   useEffect(() => {
     if (!compact)
       fetch("/api/workspace")

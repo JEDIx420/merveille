@@ -1,3 +1,7 @@
+import { getProjectPlanning, updateTaskPlanning } from "../../src/server/domain/tasks/planning";
+import { listRules, saveRule } from "../../src/server/automations/service";
+import { runPersonalRoutineNow } from "../../src/server/automations/manual";
+import { DashboardService } from "../../src/server/domain/dashboard/service";
 import { NotificationService } from "../../src/server/notifications/service";
 import { businessDateISO } from "../../src/shared/config";
 import { personalDetail } from "../../src/server/workspace/service";
@@ -67,6 +71,28 @@ export default {
     const u = new URL(path, "http://localhost"),
       route = u.pathname;
     try {
+      if (route === "/seed-routines") {
+        // Repeatable fictional routines only; this bridge refuses non-local requests.
+        const fixtureRules = "SELECT id FROM automation_rules WHERE project_id IS NULL AND owner_id IN ('journey_manager','journey_staff')";
+        await db.batch([
+          db.prepare(`DELETE FROM automation_effects WHERE run_id IN (SELECT id FROM automation_runs WHERE rule_id IN (${fixtureRules}))`),
+          db.prepare(`DELETE FROM automation_runs WHERE rule_id IN (${fixtureRules})`),
+          db.prepare(`DELETE FROM automation_notification_sources WHERE rule_id IN (${fixtureRules})`),
+          db.prepare(`DELETE FROM automation_publications WHERE rule_id IN (${fixtureRules})`),
+          db.prepare(`DELETE FROM automation_rules WHERE id IN (${fixtureRules})`),
+        ]);
+        return Response.json({ ok: true });
+      }
+      if (route === "/seed-planning") {
+        const specs=[['Measure courtyard','Confirm the actual dimensions before coordination.','2026-12-04'],['Coordinate sections','Resolve the sections after the survey is complete.','2026-12-08'],['Issue GFC milestone','Publish the coordinated construction issue.','2026-12-10']];
+        const tasks=[];
+        for(const [title,description,due] of specs)tasks.push(await createTask(person("manager"),{projectId,title,description,proposedAssigneeId:"journey_staff",proposedDueDate:due},db));
+        await updateTaskPlanning(db,person("manager"),projectId,{taskId:tasks[1].id,expectedRevision:1,action:'ADD_DEPENDENCY',predecessorId:tasks[0].id});
+        await updateTaskPlanning(db,person("manager"),projectId,{taskId:tasks[2].id,expectedRevision:1,action:'ADD_DEPENDENCY',predecessorId:tasks[1].id});
+        await updateTaskPlanning(db,person("manager"),projectId,{taskId:tasks[1].id,expectedRevision:2,action:'SET_PLAN',startDate:'2026-12-05',isMilestone:false});
+        await updateTaskPlanning(db,person("manager"),projectId,{taskId:tasks[2].id,expectedRevision:2,action:'SET_PLAN',startDate:null,isMilestone:true});
+        return Response.json({tasks});
+      }
       if (route === "/seed-inbox") {
         await db.prepare("UPDATE users SET display_name='Fictional staff' WHERE id='journey_staff'").run();
         const today = businessDateISO();
@@ -79,6 +105,7 @@ export default {
         return Response.json({taskId:task.id,due});
       }
       if (route === "/seed") {
+        await db.prepare("DELETE FROM task_dependencies WHERE org_id=? AND project_id=?").bind(org,projectId).run();
         await db.prepare("DELETE FROM personal_celebration_events").run();
         await db.prepare("DELETE FROM task_creation_requests").run();
         await db.prepare("DELETE FROM appearance_preferences").run();
@@ -181,6 +208,8 @@ export default {
               .all()
           ).results,
         };
+      else if (route === "/api/automations")
+        d = method === "POST" ? body.operation === "run_now" ? await runPersonalRoutineNow(db,p,body) : await saveRule(db,p,body,false) : {...(await listRules(db,p,u.searchParams.get("projectId"))),executionEnabled:false,manualRoutinesEnabled:true,aiDraftingEnabled:false};
       else if (route === "/api/notifications")
         d = method === "POST" ? {result:await NotificationService.markNotificationRead(db,p,body.notificationId)} : {notifications:await NotificationService.listUserNotifications(db,p)};
       else if (route === "/api/tasks/trash")
@@ -213,6 +242,8 @@ export default {
             .all()
             .then((x) => x.results),
         };
+      else if (route === `/api/projects/${projectId}/client-overview`)
+        d = await DashboardService.getClientProjectOverview(db, p, projectId);
       else if (route === `/api/projects/${projectId}`)
         d = {
           project: await db
@@ -221,6 +252,8 @@ export default {
             .first(),
           stages: [],
         };
+      else if (route === `/api/projects/${projectId}/planning`)
+        d=method==='POST'?await updateTaskPlanning(db,p,projectId,body):await getProjectPlanning(db,p,projectId);
       else if (route.endsWith("/participants")) {
         if (!canReadInternalNotes(p, projectId)) throw new Error("Forbidden");
         d = {

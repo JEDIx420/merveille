@@ -1,3 +1,4 @@
+import { unresolvedDependencySQL, blocksTaskSQL } from "./planning";
 import { assertTaskPriority } from "./priority";
 import { creationRequest } from "./creation-request";
 import { taskExtras } from "@/shared/task-creation";
@@ -460,7 +461,7 @@ export async function getMyTasksUnified(
 ) {
   const projectTasks = await query<any>(
     db,
-    `SELECT DISTINCT t.*, (SELECT title FROM tasks parent WHERE parent.id=t.parent_task_id AND parent.org_id=t.org_id) AS parent_title, (SELECT labels_json FROM studio_task_labels l WHERE l.task_id=t.id AND l.org_id=t.org_id AND l.task_scope='PROJECT') AS studio_labels, p.name as project_name, p.code as project_code, u.display_name as assignee_name, suggested.display_name as proposed_assignee_name, manager.display_name as manager_name
+    `SELECT DISTINCT t.*, ${unresolvedDependencySQL()} AS unresolved_dependencies, ${blocksTaskSQL()} AS unblocks_count, (SELECT title FROM tasks parent WHERE parent.id=t.parent_task_id AND parent.org_id=t.org_id) AS parent_title, (SELECT labels_json FROM studio_task_labels l WHERE l.task_id=t.id AND l.org_id=t.org_id AND l.task_scope='PROJECT') AS studio_labels, p.name as project_name, p.code as project_code, u.display_name as assignee_name, suggested.display_name as proposed_assignee_name, manager.display_name as manager_name
      FROM tasks t
      JOIN projects p ON p.id = t.project_id
 
@@ -503,6 +504,10 @@ export async function getMyTasksUnified(
       parentTitle: t.parent_title,
       title: t.title,
       description: t.description?.slice(0, 360) || null,
+      waitingDependencies: t.unresolved_dependencies || 0,
+      unblocksCount: t.unblocks_count || 0,
+      plannedStartDate: t.planned_start_date || null,
+      isMilestone: !!t.is_milestone,
       blockerReason: t.status === "BLOCKED" ? t.blocker_reason?.slice(0, 360) || null : null,
       status: t.status,
       priority: t.priority,
@@ -582,7 +587,7 @@ export async function getTeamMemberProjectTasks(
 
   const rows = await query<any>(
     db,
-    `SELECT DISTINCT t.*, (SELECT title FROM tasks parent WHERE parent.id=t.parent_task_id AND parent.org_id=t.org_id) AS parent_title, (SELECT labels_json FROM studio_task_labels l WHERE l.task_id=t.id AND l.org_id=t.org_id AND l.task_scope='PROJECT') AS studio_labels, p.name as project_name, p.code as project_code, u.display_name as assignee_name, suggested.display_name as proposed_assignee_name, manager.display_name as manager_name
+    `SELECT DISTINCT t.*, ${unresolvedDependencySQL()} AS unresolved_dependencies, ${blocksTaskSQL()} AS unblocks_count, (SELECT title FROM tasks parent WHERE parent.id=t.parent_task_id AND parent.org_id=t.org_id) AS parent_title, (SELECT labels_json FROM studio_task_labels l WHERE l.task_id=t.id AND l.org_id=t.org_id AND l.task_scope='PROJECT') AS studio_labels, p.name as project_name, p.code as project_code, u.display_name as assignee_name, suggested.display_name as proposed_assignee_name, manager.display_name as manager_name
      FROM tasks t
      JOIN projects p ON p.id = t.project_id
      JOIN project_memberships target_pm ON target_pm.project_id = t.project_id AND target_pm.user_id = ? AND target_pm.is_active = 1
@@ -610,6 +615,10 @@ export async function getTeamMemberProjectTasks(
       title: t.title,
       status: t.status,
       priority: t.priority,
+      waitingDependencies: t.unresolved_dependencies || 0,
+      unblocksCount: t.unblocks_count || 0,
+      plannedStartDate: t.planned_start_date,
+      isMilestone: !!t.is_milestone,
       dueDate: t.effective_due_date,
       isOverdue: computeIsOverdue(t),
       labels: JSON.parse(t.studio_labels || "[]"),

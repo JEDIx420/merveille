@@ -24,7 +24,7 @@ export function TaskComposer({
   const [receipt, setReceipt] = useState("");
   const [priority, setPriority] = useState("MEDIUM");
   const contextProject = useRef(projectId || "");
-  const { principal } = useSession();
+  const { principal, readWorkspace } = useSession();
   const [project, setProject] = useState(projectId || ""),
     [projects, setProjects] = useState<any[]>([]);
   const [people, setPeople] = useState<any[]>([]),
@@ -57,12 +57,13 @@ export function TaskComposer({
   }, [title, description, checklist, due, template, selectedLabels, onDirty]);
   const manager = !!project && hasCapability(principal, "MANAGER", project);
   useEffect(() => {
-    if (!projectId && !parentTaskId)
-      fetch("/api/my-tasks")
-        .then(readResponse)
+    const controller = new AbortController();
+    if (principal && !projectId && !parentTaskId)
+      readWorkspace("/api/my-tasks?scope=MY_WORK", controller.signal)
         .then((d) => setProjects(d.internalProjects || []))
-        .catch((e) => setError(e.message));
-  }, [projectId, parentTaskId]);
+        .catch((e) => { if (!controller.signal.aborted) setError(e.message); });
+    return () => controller.abort();
+  }, [projectId, parentTaskId, readWorkspace]);
   useEffect(() => {
     let cancelled = false;
     setPeople([]);
@@ -170,7 +171,7 @@ export function TaskComposer({
         <p
           role="status"
           style={{
-            fontSize: 12,
+            fontSize: "var(--type-caption)",
             color: "var(--ui-success)",
             margin: "0 0 8px",
           }}

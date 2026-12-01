@@ -1,6 +1,6 @@
 import { UserPrincipal, UserRole } from "./principal";
 import { validateAccessJwt, AccessJwtPayload } from "./jwt";
-import { query, queryFirst } from "../db";
+import { queryFirst } from "../db";
 export interface ResolvedAuth {
   principal: UserPrincipal | null;
   status: "AUTHENTICATED" | "UNAUTHENTICATED" | "DISABLED" | "UNREGISTERED";
@@ -67,24 +67,18 @@ export async function loadPrincipalById(
     [id],
   );
   if (!org) return { principal: null, status: "DISABLED" };
-  const granted = await query<{ role: UserRole }>(
-    db,
-    "SELECT role FROM role_assignments WHERE user_id=? AND org_id=? AND revoked_at IS NULL AND scope='GLOBAL'",
-    [id, org.org_id],
-  );
-  const intake = await queryFirst<any>(
-    db,
-    "SELECT id FROM role_assignments WHERE user_id=? AND org_id=? AND scope='INTAKE' AND revoked_at IS NULL",
-    [id, org.org_id],
-  );
+  // Read the current grants together in one D1 round trip; never cache a principal.
+  const [grantRows, intakeRows, membershipRows] = await db.batch([
+    db.prepare("SELECT role FROM role_assignments WHERE user_id=? AND org_id=? AND revoked_at IS NULL AND scope='GLOBAL'").bind(id, org.org_id),
+    db.prepare("SELECT id FROM role_assignments WHERE user_id=? AND org_id=? AND scope='INTAKE' AND revoked_at IS NULL").bind(id, org.org_id),
+    db.prepare("SELECT m.*,p.main_client_user_id FROM project_memberships m JOIN projects p ON p.id=m.project_id AND p.org_id=m.org_id WHERE m.user_id=? AND m.org_id=? AND m.is_active=1").bind(id, org.org_id),
+  ]);
+  const granted = (grantRows.results || []) as { role: UserRole }[];
+  const intake = (intakeRows.results || [])[0];
   const roles = granted.map((r) =>
     r.role === "STAFF" ? "TEAM_MEMBER" : r.role,
   ) as UserRole[];
-  const members = await query<any>(
-    db,
-    "SELECT m.*,p.main_client_user_id FROM project_memberships m JOIN projects p ON p.id=m.project_id AND p.org_id=m.org_id WHERE m.user_id=? AND m.org_id=? AND m.is_active=1",
-    [id, org.org_id],
-  );
+  const members = (membershipRows.results || []) as any[];
   const grouped = new Map<string, any>();
   for (const m of members) {
     const current = grouped.get(m.project_id) ?? {

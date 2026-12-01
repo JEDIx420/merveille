@@ -1,4 +1,5 @@
 "use client";
+import { LoadingState } from "@/components/ui";
 import { ProjectMutation } from "@/components/project-mutation";
 import { cx } from "@/components/utilities";
 import { Dialog, readResponse } from "@/components/ui";
@@ -179,7 +180,7 @@ export default function PermitsPage() {
   if (loading) {
     return (
       <div className={cx(["portal-container", layout.block1].join(" "))}>
-        <p className={cx("text-muted")}>Loading K-SMART permit records...</p>
+        <LoadingState label="Loading K-SMART permit records…" variant="list" />
       </div>
     );
   }

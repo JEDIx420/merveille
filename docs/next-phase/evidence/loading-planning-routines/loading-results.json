@@ -1,0 +1,237 @@
+{
+  "results": [
+    {
+      "name": "dark-1440-full: anonymous startup shows the workspace scaffold",
+      "passed": true
+    },
+    {
+      "name": "dark-1440-full: startup contains no cached identity or interactive permission controls",
+      "passed": true
+    },
+    {
+      "name": "dark-1440-full: startup has one accessible loading announcement",
+      "passed": true
+    },
+    {
+      "name": "dark-1440-full: session scaffold fits the viewport",
+      "passed": true
+    },
+    {
+      "name": "dark-1440-full: loading motion honors the actual preference",
+      "passed": true
+    },
+    {
+      "name": "dark-1440-full: Home keeps structure while list data waits",
+      "passed": true
+    },
+    {
+      "name": "dark-1440-full: Home consumers share one concurrent MY_WORK network read",
+      "passed": true
+    },
+    {
+      "name": "dark-1440-full: project cards use the shared loading language",
+      "passed": true
+    },
+    {
+      "name": "dark-1440-full: the chart reserves a chart scaffold before its values arrive",
+      "passed": true
+    },
+    {
+      "name": "dark-1440-full: real content replaces every scaffold",
+      "passed": true
+    },
+    {
+      "name": "dark-1440-full: Home completes with one shared MY_WORK request",
+      "passed": true
+    },
+    {
+      "name": "dark-1440-full: loaded Home stays within the viewport",
+      "passed": true
+    },
+    {
+      "name": "dark-1440-full: page and body type use the shared Inter hierarchy",
+      "passed": true
+    },
+    {
+      "name": "dark-1440-full: initial search has a skeleton without stale results",
+      "passed": true
+    },
+    {
+      "name": "dark-1440-full: initial search replaces scaffolding with permitted results",
+      "passed": true
+    },
+    {
+      "name": "dark-1440-full: reopened search has a skeleton without stale results",
+      "passed": true
+    },
+    {
+      "name": "dark-1440-full: reopened search replaces scaffolding with permitted results",
+      "passed": true
+    },
+    {
+      "name": "light-390-off: anonymous startup shows the workspace scaffold",
+      "passed": true
+    },
+    {
+      "name": "light-390-off: startup contains no cached identity or interactive permission controls",
+      "passed": true
+    },
+    {
+      "name": "light-390-off: startup has one accessible loading announcement",
+      "passed": true
+    },
+    {
+      "name": "light-390-off: session scaffold fits the viewport",
+      "passed": true
+    },
+    {
+      "name": "light-390-off: loading motion honors the actual preference",
+      "passed": true
+    },
+    {
+      "name": "light-390-off: Home keeps structure while list data waits",
+      "passed": true
+    },
+    {
+      "name": "light-390-off: Home consumers share one concurrent MY_WORK network read",
+      "passed": true
+    },
+    {
+      "name": "light-390-off: project cards use the shared loading language",
+      "passed": true
+    },
+    {
+      "name": "light-390-off: the chart reserves a chart scaffold before its values arrive",
+      "passed": true
+    },
+    {
+      "name": "light-390-off: real content replaces every scaffold",
+      "passed": true
+    },
+    {
+      "name": "light-390-off: Home completes with one shared MY_WORK request",
+      "passed": true
+    },
+    {
+      "name": "light-390-off: loaded Home stays within the viewport",
+      "passed": true
+    },
+    {
+      "name": "light-390-off: page and body type use the shared Inter hierarchy",
+      "passed": true
+    },
+    {
+      "name": "light-390-off: visible mobile text controls remain at least sixteen pixels",
+      "passed": true
+    },
+    {
+      "name": "light-390-off: the native date control stays inside its mobile layout cell",
+      "passed": true
+    },
+    {
+      "name": "light-390-off: initial search has a skeleton without stale results",
+      "passed": true
+    },
+    {
+      "name": "light-390-off: initial search replaces scaffolding with permitted results",
+      "passed": true
+    },
+    {
+      "name": "light-390-off: reopened search has a skeleton without stale results",
+      "passed": true
+    },
+    {
+      "name": "light-390-off: reopened search replaces scaffolding with permitted results",
+      "passed": true
+    },
+    {
+      "name": "dark-390-reduce: anonymous startup shows the workspace scaffold",
+      "passed": true
+    },
+    {
+      "name": "dark-390-reduce: startup contains no cached identity or interactive permission controls",
+      "passed": true
+    },
+    {
+      "name": "dark-390-reduce: startup has one accessible loading announcement",
+      "passed": true
+    },
+    {
+      "name": "dark-390-reduce: session scaffold fits the viewport",
+      "passed": true
+    },
+    {
+      "name": "dark-390-reduce: loading motion honors the actual preference",
+      "passed": true
+    },
+    {
+      "name": "dark-390-reduce: Home keeps structure while list data waits",
+      "passed": true
+    },
+    {
+      "name": "dark-390-reduce: Home consumers share one concurrent MY_WORK network read",
+      "passed": true
+    },
+    {
+      "name": "dark-390-reduce: project cards use the shared loading language",
+      "passed": true
+    },
+    {
+      "name": "dark-390-reduce: the chart reserves a chart scaffold before its values arrive",
+      "passed": true
+    },
+    {
+      "name": "dark-390-reduce: real content replaces every scaffold",
+      "passed": true
+    },
+    {
+      "name": "dark-390-reduce: Home completes with one shared MY_WORK request",
+      "passed": true
+    },
+    {
+      "name": "dark-390-reduce: loaded Home stays within the viewport",
+      "passed": true
+    },
+    {
+      "name": "dark-390-reduce: page and body type use the shared Inter hierarchy",
+      "passed": true
+    },
+    {
+      "name": "dark-390-reduce: visible mobile text controls remain at least sixteen pixels",
+      "passed": true
+    },
+    {
+      "name": "dark-390-reduce: the native date control stays inside its mobile layout cell",
+      "passed": true
+    },
+    {
+      "name": "dark-390-reduce: initial search has a skeleton without stale results",
+      "passed": true
+    },
+    {
+      "name": "dark-390-reduce: initial search replaces scaffolding with permitted results",
+      "passed": true
+    },
+    {
+      "name": "dark-390-reduce: reopened search has a skeleton without stale results",
+      "passed": true
+    },
+    {
+      "name": "dark-390-reduce: reopened search replaces scaffolding with permitted results",
+      "passed": true
+    },
+    {
+      "name": "An unresponsive session becomes a bounded retry state",
+      "passed": true
+    },
+    {
+      "name": "Retry reloads the real session and reaches working content",
+      "passed": true
+    },
+    {
+      "name": "No browser JavaScript errors during delayed, reduced-motion or retry journeys",
+      "passed": true
+    }
+  ],
+  "errors": []
+}

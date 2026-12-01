@@ -24,7 +24,10 @@
     "test:studio:browser": "node scripts/check-studio-workspace.mjs",
     "test:task:browser": "node scripts/check-task-journey.mjs",
     "test:daily:browser": "node scripts/check-daily-workspace.mjs",
-    "test:ownership:browser": "node scripts/check-ownership-workspace.mjs"
+    "test:ownership:browser": "node scripts/check-ownership-workspace.mjs",
+    "test:keyless:browser": "node scripts/check-keyless-routines.mjs",
+    "test:loading:browser": "node scripts/check-loading-startup.mjs",
+    "test:planning:browser": "node scripts/check-task-planning.mjs"
   },
   "dependencies": {
     "@dnd-kit/react": "0.5.3",

@@ -82,7 +82,7 @@ export default function Home() {
           <Link href="/projects">All projects</Link>
         </div>
         {loading ? (
-          <LoadingState label="Loading projects…" />
+          <LoadingState label="Loading projects…" variant="cards" />
         ) : !projects.length ? (
           <EmptyState
             title="Your projects will appear here"

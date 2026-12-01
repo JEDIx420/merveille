@@ -276,6 +276,7 @@ await page.route("**/api/**", async (route) => {
     };
   if(url.pathname.endsWith("/progress")) d={total:0,completed:0,open:0,overdue:0,percent:0,weeks:[],historyAvailable:false};
   if (url.pathname === "/api/dashboard/waiting") d = { items: waiting };
+  if (url.pathname === "/api/projects/prj_review/planning") d={tasks:[],dependencies:[],canManage:false,archived:false,truncated:false};
   if (url.pathname === "/api/projects/prj_review")
     d = {
       project:
@@ -431,6 +432,7 @@ for (const size of process.env.BROWSER_SCOPE === "actions"
     "/people/review_manager",
     "/projects/prj_review/overview",
     "/projects/prj_review/tasks",
+    "/projects/prj_review/timeline",
     "/projects/prj_review/drawings",
     "/projects/prj_review/documents",
     "/projects/prj_review/updates",

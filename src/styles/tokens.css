@@ -81,3 +81,20 @@
  --studio-teal:#a1dfcd; --studio-teal-bg:#233e37;
  --studio-coral:#f5b7ab; --studio-coral-bg:#472f2d;
 }
+
+/* One semantic type scale across current and retained specialist screens. */
+:root {
+ --type-page-title:24px;
+ --type-section-title:18px;
+ --type-card-title:16px;
+ --type-dialog-title:20px;
+ --type-body:14px;
+ --type-control:14px;
+ --type-small:13px;
+ --type-caption:12px;
+ --type-stat:28px;
+ --type-avatar:10px;
+ --type-input-mobile:16px;
+ --ui-skeleton:#e7eaf0;
+}
+:root[data-theme="dark"] { --ui-skeleton:#2c323c; }

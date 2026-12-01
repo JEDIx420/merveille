@@ -40,7 +40,7 @@ function ClientHome({ projectId }: { projectId: string }) {
     load();
   }, [projectId]);
   if (error) return <ErrorState message={error} retry={load} />;
-  if (!data) return <LoadingState label="Loading project progress…" />;
+  if (!data) return <LoadingState label="Loading project progress…" variant="chart" />;
   const latest = data.publishedUpdates?.[0];
   const drawing = data.releasedDrawings?.[0];
   const billing = data.billingSummary;

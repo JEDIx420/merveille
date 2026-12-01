@@ -6,7 +6,7 @@
   gap: 1.5rem;
 }
 .block2 {
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   color: var(--ui-text-muted);
   display: flex;
   gap: 0.5rem;
@@ -27,7 +27,7 @@
   background-color: rgba(220, 38, 38, 0.15);
   border: 1px solid rgba(220, 38, 38, 0.3);
   color: var(--ui-danger);
-  font-size: 0.875rem;
+  font-size: var(--type-body);
 }
 .block7 {
   display: flex;
@@ -36,7 +36,7 @@
 }
 .block8 {
   display: block;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   font-weight: 500;
   margin-bottom: 0.35rem;
 }
@@ -47,7 +47,7 @@
   background-color: var(--ui-surface);
   border: 1px solid var(--ui-control-border);
   color: var(--ui-text);
-  font-size: 16px;
+  font-size: var(--type-card-title);
 }
 .block10 {
   display: grid;
@@ -56,7 +56,7 @@
 }
 .block11 {
   display: block;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   font-weight: 500;
   margin-bottom: 0.35rem;
 }
@@ -67,11 +67,11 @@
   background-color: var(--ui-surface);
   border: 1px solid var(--ui-control-border);
   color: var(--ui-text);
-  font-size: 16px;
+  font-size: var(--type-card-title);
 }
 .block13 {
   display: block;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   font-weight: 500;
   margin-bottom: 0.35rem;
 }
@@ -82,11 +82,11 @@
   background-color: var(--ui-surface);
   border: 1px solid var(--ui-control-border);
   color: var(--ui-text);
-  font-size: 16px;
+  font-size: var(--type-card-title);
 }
 .block15 {
   display: block;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   font-weight: 500;
   margin-bottom: 0.35rem;
 }
@@ -97,11 +97,11 @@
   background-color: var(--ui-surface);
   border: 1px solid var(--ui-control-border);
   color: var(--ui-text);
-  font-size: 16px;
+  font-size: var(--type-card-title);
 }
 .block17 {
   display: block;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   font-weight: 500;
   margin-bottom: 0.35rem;
 }
@@ -112,7 +112,7 @@
   background-color: var(--ui-surface);
   border: 1px solid var(--ui-control-border);
   color: var(--ui-text);
-  font-size: 16px;
+  font-size: var(--type-card-title);
 }
 .block19 {
   display: flex;

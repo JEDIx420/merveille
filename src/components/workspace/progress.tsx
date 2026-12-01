@@ -28,7 +28,7 @@ export function ProjectProgress({
     return () => window.removeEventListener("workspace:changed", load);
   }, [projectId]);
   if (error) return <ErrorState message={error} retry={load} />;
-  if (!data) return <LoadingState label="Loading progress…" />;
+  if (!data) return <LoadingState label="Loading progress…" variant="chart" />;
   const max = Math.max(1, ...data.weeks.map((w: any) => w.count));
   return (
     <section className={styles.workspace} aria-label="Project progress">

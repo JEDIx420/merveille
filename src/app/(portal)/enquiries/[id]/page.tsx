@@ -1,4 +1,5 @@
 "use client";
+import { LoadingState } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { hasCapability } from "@/server/auth/principal";
 import { cx } from "@/components/utilities";
@@ -201,9 +202,7 @@ export default function EnquiryDetailPage({
 
   if (loading) {
     return (
-      <div className={cx(["card text-muted", layout.block1].join(" "))}>
-        Loading enquiry details...
-      </div>
+      <LoadingState label="Loading enquiry details…" variant="list" />
     );
   }
 

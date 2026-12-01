@@ -1,0 +1,47 @@
+{
+  "date": "2026-12-01",
+  "branch": "codex/studio-workspace",
+  "sourceCommit": "pending-source-commit",
+  "local": {
+    "unitTests": 229,
+    "testFiles": 46,
+    "workerdGroups": 19,
+    "canonicalBrowserChecks": 200,
+    "delayedLoadingChecks": 58,
+    "studioChecks": 282,
+    "broaderRenderRecords": 282,
+    "privateHttpChecks": 20,
+    "workerBuild": "passed",
+    "typecheck": "passed",
+    "handoff": "passed",
+    "javascriptErrors": 0
+  },
+  "startupBaseline": {
+    "warmHomeReadyMs": 4220,
+    "method": "Connected real Chrome reload until task and weekly-progress content visible; includes browser automation overhead",
+    "minuteLongDelayReproduced": false,
+    "coldLoadOrCWV": false
+  },
+  "migration": {
+    "name": "0032_task_planning.sql",
+    "environment": "staging",
+    "status": "applied",
+    "privateExportBytes": 132354,
+    "privateExportSha256": "b2577e44916e52f41a94cad12a6ad7b91e7e70ffdf9a0badd6ecd718b478435f"
+  },
+  "hosted": {
+    "status": "pending-deployment-and-real-browser-checks",
+    "preview": "https://studio-merveille-web-staging.rhelo-bible.workers.dev",
+    "originalUatVersion": "364b339c-36d3-4b6f-8362-1516e9cd2d19",
+    "scheduledSharedAutomation": false,
+    "gemini": false
+  },
+  "teamAcceptance": "not-run",
+  "remainingGates": [
+    "Real multi-person manager/recipient/client/consultant UAT",
+    "Representative Cloudflare Free CPU/account capacity",
+    "Unattended/shared automation activation",
+    "Gemini key and verified free-model allowance",
+    "Monitored backups, populated remote recovery and company installation"
+  ]
+}

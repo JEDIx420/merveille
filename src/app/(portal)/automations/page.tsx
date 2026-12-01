@@ -63,8 +63,9 @@ export default function AutomationHub() {
         <div>
           <strong>Start with a template or build your own</strong>
           <p>
-            Choose where your rule belongs. Test it before publishing. Live
-            execution and AI drafting remain unavailable in this Preview.
+            No AI key is needed to create rules. Save a private weekly task routine
+            and use Run now to create its tasks. Shared rules and event-driven
+            background schedules can be drafted and tested before activation.
           </p>
         </div>
       </div>
@@ -72,7 +73,7 @@ export default function AutomationHub() {
         <UserRound size={20} aria-hidden="true" />
         <div>
           <h2>My routines</h2>
-          <p>Private rules for your own tasks and reminders.</p>
+          <p>Private task routines you can save and run manually.</p>
         </div>
         <ChevronRight size={18} aria-hidden="true" />
       </Link>
@@ -82,7 +83,7 @@ export default function AutomationHub() {
         manager.
       </p>
       {loading ? (
-        <LoadingState label="Loading project scopes…" />
+        <LoadingState label="Loading project scopes…" variant="cards" />
       ) : error ? (
         <ErrorState message={error} retry={load} />
       ) : permitted.length ? (

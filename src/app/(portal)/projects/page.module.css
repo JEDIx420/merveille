@@ -39,7 +39,7 @@
   background-color: var(--ui-surface);
   border: 1px solid var(--ui-control-border);
   color: var(--ui-text);
-  font-size: 14px;
+  font-size: var(--type-body);
 }
 .block8 {
   padding: 0.5rem 1rem;
@@ -56,13 +56,13 @@
   background-color: var(--ui-surface);
   border: 1px solid var(--ui-control-border);
   color: var(--ui-text);
-  font-size: 14px;
+  font-size: var(--type-body);
 }
 .block11 {
   display: flex;
   align-items: center;
   gap: 0.35rem;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   color: var(--ui-text-secondary);
   cursor: pointer;
 }
@@ -72,7 +72,7 @@
   background-color: rgba(220, 38, 38, 0.15);
   border: 1px solid rgba(220, 38, 38, 0.3);
   color: var(--ui-danger);
-  font-size: 0.875rem;
+  font-size: var(--type-body);
 }
 .block13 {
   text-align: center;
@@ -83,12 +83,12 @@
   padding: 3rem;
 }
 .block15 {
-  font-size: 1.125rem;
+  font-size: var(--type-section-title);
   margin-bottom: 0.5rem;
   color: var(--ui-text);
 }
 .block16 {
-  font-size: 0.875rem;
+  font-size: var(--type-body);
 }
 .block17 {
   display: grid;
@@ -116,7 +116,7 @@
 }
 .block20 {
   font-family: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   padding: 0.2rem 0.4rem;
   border-radius: 3px;
   background-color: var(--ui-surface-subtle);
@@ -124,13 +124,13 @@
   letter-spacing: normal;
 }
 .block21 {
-  font-size: 1.125rem;
+  font-size: var(--type-section-title);
   font-weight: 600;
   color: var(--ui-text);
   margin-bottom: 0.25rem;
 }
 .block22 {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   color: var(--ui-text-muted);
   margin-bottom: 1rem;
 }
@@ -138,7 +138,7 @@
   padding: 0.5rem 0.75rem;
   border-radius: 8px;
   background-color: var(--ui-divider);
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   margin-bottom: 1rem;
 }
 .block24 {
@@ -147,7 +147,7 @@
 .block25 {
   border-top: 1px solid var(--ui-divider);
   padding-top: 0.75rem;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   display: flex;
   flex-direction: column;
   gap: 0.35rem;

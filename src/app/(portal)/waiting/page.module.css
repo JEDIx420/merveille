@@ -15,7 +15,7 @@
 }
 .block4 {
   padding: 0.4rem 0.8rem;
-  font-size: 0.85rem;
+  font-size: var(--type-body);
 }
 .block5 {
   display: flex;
@@ -31,11 +31,11 @@
 }
 .block7 {
   padding: 0.35rem 0.75rem;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
 }
 .block8 {
   padding: 0.4rem 0.8rem;
-  font-size: 0.85rem;
+  font-size: var(--type-body);
   border-radius: var(--ui-radius-control);
   border: 1px solid var(--ui-divider);
   background-color: var(--ui-surface);
@@ -57,7 +57,7 @@
   padding: 36px 24px;
 }
 .block13 {
-  font-size: 18px;
+  font-size: var(--type-section-title);
   color: var(--ui-text);
   margin-bottom: 0.5rem;
 }
@@ -95,40 +95,40 @@
   flex-wrap: wrap;
 }
 .block20 {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   padding: 0.15rem 0.45rem;
 }
 .block21 {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   background-color: var(--ui-surface);
   color: var(--ui-text);
   border: 1px solid var(--ui-divider);
 }
 .block22 {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   font-weight: 600;
   color: var(--ui-text);
 }
 .block23 {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   color: var(--ui-text-muted);
 }
 .block24 {
-  font-size: 1rem;
+  font-size: var(--type-card-title);
   font-weight: 600;
   color: var(--ui-text);
 }
 .block25 {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   color: var(--ui-text-muted);
 }
 .block26 {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
 }
 .block27 {
   padding: 0.5rem 1rem;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
 }
 
 .block6 { padding: 4px; background: var(--ui-surface-subtle); border-radius: 10px; width: fit-content; gap: 4px; }

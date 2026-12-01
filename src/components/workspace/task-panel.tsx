@@ -15,6 +15,9 @@ import styles from "./workspace.module.css";
 import flow from "./task-flow.module.css";
 import { TaskComposer } from "./task-composer";
 import { StudioTaskControls } from "./studio-controls";
+import { TaskPlanningPanel } from "./task-planning";
+import { useSession } from "@/components/session";
+import { canReadInternalNotes } from "@/server/auth/policy";
 export type TaskRef = {
   id: string;
   scope: "PROJECT" | "PERSONAL";
@@ -107,6 +110,7 @@ function TaskPanel({
     [project, setProject] = useState("");
   const panel = useTaskPanel();
   const [childDirty, setChildDirty] = useState(false);
+  const { principal } = useSession();
   const feedback = useFeedback();
   async function requestClose() {
     if (
@@ -279,7 +283,7 @@ function TaskPanel({
             }}
           />
         ) : (
-          <LoadingState label="Opening task…" />
+          <LoadingState label="Opening task…" variant="detail" />
         )
       ) : (
         <div className={styles.detail}>
@@ -394,6 +398,9 @@ function TaskPanel({
               <dd>{t.priority?.toLowerCase()}</dd>
             </div>
           </dl>
+          {!personal && canReadInternalNotes(principal, t.project_id) && (
+            <TaskPlanningPanel projectId={t.project_id} taskId={t.id} onChanged={load} />
+          )}
           {error && (
             <div role="alert" className={styles.error}>
               {error}

@@ -304,7 +304,7 @@ export default function Projects() {
       )}
       {error && <ErrorState message={error} retry={load} />}
       {loading ? (
-        <LoadingState label="Loading projects…" />
+        <LoadingState label="Loading projects…" variant="cards" />
       ) : view === "BOARD" ? (
         <>
           <p className={styles.boardHint}>

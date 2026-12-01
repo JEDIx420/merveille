@@ -1,4 +1,5 @@
 "use client";
+import { LoadingState } from "@/components/ui";
 import { ProjectMutation } from "@/components/project-mutation";
 import { useProject } from "@/components/project-context";
 import { useSession } from "@/components/session";
@@ -381,9 +382,7 @@ export default function ProjectFinancePage() {
   if (loading) {
     return (
       <div className={cx(["portal-container", layout.block1].join(" "))}>
-        <p className={cx("text-muted")}>
-          Loading commercial finance records...
-        </p>
+        <LoadingState label="Loading commercial finance records…" variant="list" />
       </div>
     );
   }

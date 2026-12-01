@@ -1,0 +1,25 @@
+{
+  "ok": true,
+  "runtime": "workerd",
+  "passed": [
+    "Concurrent exact-identity bootstrap acceptance yields one initial accepted ADMIN",
+    "Second bootstrap fails after temporary setup input is removed",
+    "Explicit second-admin invitation and concurrent removals preserve one accepted administrator",
+    "workspace preferences, private details, revision guards and scoped progress in actual D1",
+    "studio: saved views private; staff draft/manager publication; Free gate; concurrent weekly idempotency; system audit; checklist replay",
+    "studio: completion matching, label condition, generated-task loop prevention, notification revocation, immutable publication, revoked manager blocked",
+    "Inbox: current task title/summary/owner and exact target, grouped read without task mutation, stale deadline suppression; 60 distinct obligations within 10 D1 read invocations in workerd",
+    "Manual routines: no-AI save/reload, concurrent idempotent private task effects/history, foreign-owner refusal, no scheduled activation and pause in real D1",
+    "Manager task planning in actual D1: persistent prerequisites, finish-to-start database guard, milestone deadline preservation and atomic concurrent cycle prevention",
+    "Existing-project creation and retry are atomic in workerd; activation still requires commercial gates",
+    "D1 financial batch rollback preserved invoice, journal and sequence",
+    "Invoice replay retains one number and balanced source journal",
+    "D1 celebration confirmation rolls back atomically, excludes reported payments, and claims once concurrently",
+    "Concurrent D1 allocations cannot overspend a confirmed receipt",
+    "D1 failed drawing release preserved previous version and pointer",
+    "Drawing release and replay commit one release audit",
+    "D1 restore quarantines seed accounts and consumes bootstrap before failing R2 copy",
+    "Independent R2 bytes, complete financial history and quarantined memberships restored in workerd",
+    "Restored automation publications/history retained while active rules are paused before object copying"
+  ]
+}

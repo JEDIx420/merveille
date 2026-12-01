@@ -732,19 +732,19 @@
   gap: 32px;
 }
 .u219 {
-  font-size: 24px;
+  font-size: var(--type-page-title);
   line-height: 32px;
 }
 .u220 {
-  font-size: 28px;
+  font-size: var(--type-stat);
   line-height: 36px;
   font-weight: 600;
 }
 .u221 {
-  font-size: 13px;
+  font-size: var(--type-small);
 }
 .u222 {
-  font-size: 13px;
+  font-size: var(--type-small);
 }
 .u223 {
   color: var(--ui-warning);
@@ -753,7 +753,7 @@
   color: var(--ui-warning);
 }
 .u225 {
-  font-size: 15px;
+  font-size: var(--type-body);
   line-height: 23px;
 }
 .u226 {
@@ -778,7 +778,7 @@
   color: var(--ui-text);
 }
 .u233 {
-  font-size: 18px;
+  font-size: var(--type-section-title);
   line-height: 26px;
 }
 .u234 {
@@ -803,7 +803,7 @@
   color: var(--ui-danger);
 }
 .u241 {
-  font-size: 14px;
+  font-size: var(--type-body);
   line-height: 20px;
 }
 .u242 {
@@ -831,11 +831,11 @@
   color: var(--ui-on-action);
 }
 .u250 {
-  font-size: 20px;
+  font-size: var(--type-dialog-title);
   line-height: 28px;
 }
 .u251 {
-  font-size: 13px;
+  font-size: var(--type-small);
   line-height: 18px;
 }
 .u252 {

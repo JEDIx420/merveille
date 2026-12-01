@@ -96,8 +96,8 @@ export function ExternalClearancePanel({ projectId }: { projectId: string }) {
     <section className="card" style={{ marginBottom: "1rem", display: "flex", flexDirection: "column", gap: "0.75rem" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
         <div>
-          <h2 style={{ fontSize: "1rem", fontWeight: 600 }}>External Commercial Clearance</h2>
-          <p className="text-muted" style={{ fontSize: "0.82rem" }}>
+          <h2 style={{ fontSize: "var(--type-section-title)", fontWeight: 600 }}>External Commercial Clearance</h2>
+          <p className="text-muted" style={{ fontSize: "var(--type-small)" }}>
             Billing &amp; payments are managed outside the portal. Historical records remain read-only; project activation and extra-work authorization require ADMIN-confirmed clearance tied to the accepted scope version.
           </p>
         </div>
@@ -105,7 +105,7 @@ export function ExternalClearancePanel({ projectId }: { projectId: string }) {
       </div>
 
       {error && (
-        <div role="alert" style={{ color: "var(--merveille-danger)", fontSize: "0.85rem" }}>
+        <div role="alert" style={{ color: "var(--merveille-danger)", fontSize: "var(--type-body)" }}>
           {error}
         </div>
       )}
@@ -113,7 +113,7 @@ export function ExternalClearancePanel({ projectId }: { projectId: string }) {
       {clearances.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
           {clearances.map((c) => (
-            <div key={c.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem", padding: "0.45rem 0.65rem", borderRadius: "6px", border: "1px solid var(--merveille-border)", fontSize: "0.82rem" }}>
+            <div key={c.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem", padding: "0.45rem 0.65rem", borderRadius: "6px", border: "1px solid var(--merveille-border)", fontSize: "var(--type-small)" }}>
               <div>
                 <strong>{c.entity_type}</strong> ({c.entity_id}) V{c.version_number} • {c.clearance_type} • Ref: <code>{c.external_reference}</code>
               </div>
@@ -121,10 +121,10 @@ export function ExternalClearancePanel({ projectId }: { projectId: string }) {
                 <Badge>{c.status}</Badge>
                 {isAdmin && c.status === "CONFIRMED" && (
                   <>
-                    <button type="button" className="btn-secondary" style={{ padding: "0.2rem 0.5rem", fontSize: "0.75rem" }} onClick={() => handleStatusAction(c.id, "CORRECTED")}>
+                    <button type="button" className="btn-secondary" style={{ padding: "0.2rem 0.5rem", fontSize: "var(--type-caption)" }} onClick={() => handleStatusAction(c.id, "CORRECTED")}>
                       Mark Corrected
                     </button>
-                    <button type="button" className="btn-secondary" style={{ padding: "0.2rem 0.5rem", fontSize: "0.75rem" }} onClick={() => handleStatusAction(c.id, "REVOKED")}>
+                    <button type="button" className="btn-secondary" style={{ padding: "0.2rem 0.5rem", fontSize: "var(--type-caption)" }} onClick={() => handleStatusAction(c.id, "REVOKED")}>
                       Revoke
                     </button>
                   </>

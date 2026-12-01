@@ -17,4 +17,4 @@ const config={
 };
 await fs.mkdir(".private",{recursive:true});
 await fs.writeFile(".private/studio-preview.wrangler.jsonc",JSON.stringify(config,null,2));
-console.log("Generated preview-only configuration using the existing staging resources; automation execution and Gemini are disabled.");
+console.log("Generated preview-only configuration using the existing staging resources; scheduled/shared automation and Gemini are disabled. Explicit private Run now remains available.");

@@ -1,4 +1,5 @@
 "use client";
+import { LoadingState } from "@/components/ui";
 import { PermissionGate } from "@/components/permission-gate";
 import { cx } from "@/components/utilities";
 import { Dialog, readResponse, PageHeader, ui } from "@/components/ui";
@@ -291,11 +292,7 @@ export default function ArchivePage() {
           </div>
 
           {loading ? (
-            <div
-              className={cx("p-8 text-center text-sm text-muted-foreground")}
-            >
-              Loading archive registry...
-            </div>
+            <LoadingState label="Loading archive registry…" variant="list" />
           ) : filteredProjects.length === 0 ? (
             <div
               className={cx(

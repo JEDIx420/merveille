@@ -1,4 +1,5 @@
 "use client";
+import { LoadingState } from "@/components/ui";
 import { ProjectMutation } from "@/components/project-mutation";
 import { cx } from "@/components/utilities";
 import { Dialog, readResponse } from "@/components/ui";
@@ -217,7 +218,7 @@ export default function UpdatesPage() {
   if (loading) {
     return (
       <div className={cx(["portal-container", layout.block1].join(" "))}>
-        <p className={cx("text-muted")}>Loading progress updates...</p>
+        <LoadingState label="Loading progress updates…" variant="list" />
       </div>
     );
   }

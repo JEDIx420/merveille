@@ -15,7 +15,7 @@
   background: var(--ui-surface) !important;
   color: var(--ui-text);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--type-small);
   line-height: 20px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -37,7 +37,7 @@
   border-radius: 8px;
   background: var(--ui-surface);
   color: var(--ui-text);
-  font-size: 13px;
+  font-size: var(--type-small);
   white-space: nowrap;
 }
 .trigger:hover,
@@ -63,7 +63,7 @@
   animation: reveal 140ms ease-out;
 }
 .popover label {
-  font-size: 13px;
+  font-size: var(--type-small);
 }
 .popover label > .select {
   display: flex;
@@ -73,7 +73,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 13px;
+  font-size: var(--type-small);
 }
 .heading button {
   display: grid;
@@ -106,7 +106,7 @@
     min-height: 44px !important;
   }
   .select select {
-    font-size: 16px;
+    font-size: var(--type-card-title);
   }
   .heading button {
     width: 44px;

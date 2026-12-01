@@ -1,0 +1,81 @@
+{
+  "results": [
+    {
+      "name": "Task panel names the actual prerequisite and explains why completion is unavailable",
+      "passed": true
+    },
+    {
+      "name": "Manager adds and removes real dependency links through browser controls",
+      "passed": true
+    },
+    {
+      "name": "Planned start and prerequisite persist across a full browser reload",
+      "passed": true
+    },
+    {
+      "name": "Blocked completion circle is disabled",
+      "passed": true
+    },
+    {
+      "name": "Canonical completion refuses unfinished prerequisite",
+      "passed": true
+    },
+    {
+      "name": "A cyclic browser edit shows a useful error and commits no extra edge",
+      "passed": true
+    },
+    {
+      "name": "Milestone browser edits preserve the official manager deadline",
+      "passed": true
+    },
+    {
+      "name": "Timeline shows named bottlenecks and confirmed schedule",
+      "passed": true
+    },
+    {
+      "name": "Planning guide opens the relevant help article",
+      "passed": true
+    },
+    {
+      "name": "Work insights exposes concrete unlocks beyond reminder counts",
+      "passed": true
+    },
+    {
+      "name": "Staff sees named prerequisites without manager edit controls",
+      "passed": true
+    },
+    {
+      "name": "Staff cannot complete a dependent task prematurely",
+      "passed": true
+    },
+    {
+      "name": "Actual predecessor completion unlocks the dependent circle without opening a task dialog",
+      "passed": true
+    },
+    {
+      "name": "Dependent completion persists in canonical D1",
+      "passed": true
+    },
+    {
+      "name": "Client cannot read internal planning",
+      "passed": true
+    },
+    {
+      "name": "Direct client timeline navigation reveals no internal task names",
+      "passed": true
+    },
+    {
+      "name": "dark mobile timeline fits without horizontal overflow",
+      "passed": true
+    },
+    {
+      "name": "light mobile timeline fits without horizontal overflow",
+      "passed": true
+    },
+    {
+      "name": "Planning journey has no uncaught browser errors",
+      "passed": true
+    }
+  ],
+  "errors": []
+}

@@ -1,3 +1,11 @@
+# Loading, planning and private routines — 1 December 2026
+
+The [latest slice](docs/design/loading-planning-routines.md) is implemented and locally verified on `codex/studio-workspace`. Uniform skeletons/typography, critical loading request improvements, real task dependency Timeline/milestones, actionable bottlenecks and keyless private Run now are complete. Browser review repaired date sizing, milestone clipping, hidden mobile search and client search result loss. Migration 0032 applied after a private export; original UAT code and jobs were unchanged.
+
+229 tests, 19 workerd groups, 200 canonical browser checks, 58 delayed loading checks, 282 studio checks, 282 broader rendered records, twenty private HTTP checks and build/typecheck/handoff passed. [Detailed evidence](docs/next-phase/evidence/loading-planning-routines.md) separates local results from hosted and team acceptance.
+
+**Next exact action:** Deploy this compiled source to protected studio Preview, run real invited-identity loading/search/Timeline and a fictional private routine create/run/reload/cleanup journey, then record Access coverage and unchanged original UAT. Unattended/shared automation and Gemini remain gated; private Run now is explicit user task creation.
+
 # Actionable Inbox, insights and Help — 1 December 2026
 
 Source `9a28c1b` is deployed to protected [studio Preview](https://studio-merveille-web-staging.rhelo-bible.workers.dev/notifications), deployment `98295576-02aa-4204-9251-6a3284c14f19`. Inbox now resolves current source title/context/owner/date/next step, combines repeated reminders and opens exact tasks. Work insights and the Home briefing add named action lenses, confirmed deadline outlook and scoped project drilldowns. Help & guides adds 37 searchable practical guides with contextual navigation; onboarding copy now matches external clearance.

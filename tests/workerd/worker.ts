@@ -1,3 +1,5 @@
+import { planningDrill } from "./planning-drill";
+import { manualRoutineDrill } from "./manual-routine-drill";
 import { inboxDrill } from "./inbox-drill";
 import {studioDrill} from "./studio-drill";
 import {preferences,savePreferences,projectProgress,personalDetail} from '../../src/server/workspace/service';
@@ -124,6 +126,8 @@ export default {
       passed.push('workspace preferences, private details, revision guards and scoped progress in actual D1');
       await studioDrill(env.DB,manager,staff,project,passed);
       await inboxDrill(env.DB,admin,manager,staff,project,passed);
+      await manualRoutineDrill(env.DB,staff,manager,passed);
+      await planningDrill(env.DB,manager,staff,project,passed);
       const existingInput = {requestKey: "workerd-onboard", code: "WORKERD-EX", name: "Fictional ongoing project", siteLocation: "Fictional site", stage: "Site Execution & Supervision", managerUserId:manager.id, teamUserIds:[staff.id], handoverNotes:"Existing site work; approvals to reconcile", commercialNotes:"Original agreement and advances require reconciliation"};
       const onboarded = await onboardExistingProject(admin,existingInput,env.DB);
       check((await onboardExistingProject(admin,existingInput,env.DB)).projectId === onboarded.projectId,"Onboarding replay duplicated project");

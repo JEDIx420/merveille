@@ -1,4 +1,5 @@
 "use client";
+import { LoadingState } from "@/components/ui";
 import { ProjectMutation } from "@/components/project-mutation";
 import { useProject } from "@/components/project-context";
 import { useSession } from "@/components/session";
@@ -450,9 +451,7 @@ export default function ProjectDocumentsPage({
 
       {/* Files List & Previews */}
       {loading ? (
-        <div className={cx(["card text-muted", layout.block29].join(" "))}>
-          Loading project files...
-        </div>
+        <LoadingState label="Loading project files…" variant="cards" />
       ) : error ? null : files.length === 0 ? (
         <div className={cx(["card text-muted", layout.block30].join(" "))}>
           No files matching this category.

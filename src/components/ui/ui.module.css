@@ -12,7 +12,7 @@
   flex-wrap: wrap;
 }
 .heading {
-  font-size: 24px;
+  font-size: var(--type-page-title);
   line-height: 32px;
   letter-spacing: -0.6px;
   font-weight: 600;
@@ -22,7 +22,7 @@
   color: var(--ui-text-secondary);
   margin-top: 6px;
   max-width: 64ch;
-  font-size: 14px;
+  font-size: var(--type-body);
 }
 .panel {
   background: var(--ui-surface);
@@ -32,7 +32,7 @@
   min-width: 0;
 }
 .panel > h2 {
-  font-size: 18px;
+  font-size: var(--type-section-title);
   line-height: 26px;
   margin: 0 0 16px;
 }
@@ -46,7 +46,7 @@
   border-radius: 8px;
   padding: 10px 16px;
   font-weight: 500;
-  font-size: 14px;
+  font-size: var(--type-body);
   text-decoration: none;
   background: var(--ui-action);
   color: var(--ui-on-action);
@@ -77,11 +77,11 @@
   gap: 8px;
 }
 .field > span {
-  font-size: 14px;
+  font-size: var(--type-body);
   font-weight: 500;
 }
 .help {
-  font-size: 13px;
+  font-size: var(--type-small);
   color: var(--ui-text-muted);
 }
 .badge {
@@ -90,7 +90,7 @@
   border-radius: 6px;
   padding: 3px 8px;
   line-height: 18px;
-  font-size: 12px;
+  font-size: var(--type-caption);
   font-weight: 500;
   background: var(--ui-surface-subtle);
   color: var(--ui-text-secondary);
@@ -128,7 +128,7 @@
 }
 .empty h3 {
   color: var(--ui-text);
-  font-size: 16px;
+  font-size: var(--type-card-title);
   margin: 0 0 8px;
 }
 .empty p {
@@ -156,7 +156,7 @@
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 14px;
+  font-size: var(--type-body);
 }
 .table th {
   color: var(--ui-text-muted);
@@ -192,11 +192,11 @@
 .row p {
   color: var(--ui-text-secondary);
   margin: 4px 0;
-  font-size: 14px;
+  font-size: var(--type-body);
 }
 .meta {
   color: var(--ui-text-muted);
-  font-size: 13px;
+  font-size: var(--type-small);
 }
 .actions {
   display: flex;
@@ -222,12 +222,12 @@
   padding-top: 24px;
 }
 .summary dt {
-  font-size: 13px;
+  font-size: var(--type-small);
   color: var(--ui-text-muted);
 }
 .summary dd {
   margin: 8px 0 0;
-  font-size: 22px;
+  font-size: var(--type-dialog-title);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -255,7 +255,7 @@
 }
 .dialogHeader h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--type-section-title);
 }
 .dialogBody {
   padding: 24px;
@@ -308,7 +308,7 @@
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  font-size: 14px;
+  font-size: var(--type-body);
 }
 .checkbox input {
   min-height: 20px;
@@ -323,7 +323,7 @@
   gap: 8px;
 }
 .priorityTitle h2 {
-  font-size: 16px;
+  font-size: var(--type-card-title);
   margin: 0;
 }
 .priorityList {
@@ -338,13 +338,13 @@
 }
 .priorityLink strong {
   display: block;
-  font-size: 14px;
+  font-size: var(--type-body);
 }
 .priorityLink span {
   display: block;
   margin-top: 6px;
   color: var(--ui-text-muted);
-  font-size: 13px;
+  font-size: var(--type-small);
 }
 .priorityLink:hover strong {
   color: var(--ui-link);
@@ -359,7 +359,7 @@
 }
 @media (max-width: 600px) {
   .heading {
-    font-size: 24px;
+    font-size: var(--type-page-title);
     line-height: 32px;
   }
   .panel {
@@ -417,13 +417,13 @@
 }
 
 .sectionHeading {
-  font-size: 18px;
+  font-size: var(--type-section-title);
   line-height: 26px;
   font-weight: 600;
   margin: 0;
 }
 .field > label {
-  font-size: 14px;
+  font-size: var(--type-body);
   font-weight: 500;
 }
 /* Long architectural filenames must not push the download control out of view. */
@@ -440,17 +440,17 @@
 .table tbody tr:hover { background: var(--ui-surface-subtle); }
 .dialog[open] { animation: dialogEnter 180ms cubic-bezier(.2,.8,.2,1); }
 .dialogHeader { position: sticky; top: 0; background: var(--ui-surface); z-index: 1; }
-.checkbox { min-height: 40px; gap: 10px; padding: 6px 0; font-size: 14px; line-height: 1.5; }
+.checkbox { min-height: 40px; gap: 10px; padding: 6px 0; font-size: var(--type-body); line-height: 1.5; }
 .checkbox input { margin: 2px 0 0; }
 .form fieldset > p { margin: 0 0 12px; }
-.successNotice { margin: 12px 0; padding: 10px 14px; border-radius: 8px; background: var(--ui-success-bg); color: var(--ui-success); font-size: 13px; }
+.successNotice { margin: 12px 0; padding: 10px 14px; border-radius: 8px; background: var(--ui-success-bg); color: var(--ui-success); font-size: var(--type-small); }
 .sectionToolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
 .sectionToolbar h2 { margin: 0; }
 @keyframes dialogEnter { from { opacity: 0; transform: translateY(8px) scale(.99); } to { opacity: 1; transform: none; } }
 
 .priorityList > .empty { padding: 24px 0 8px; text-align: left; }
-.priorityList > .empty h3 { font-size: 14px; font-weight: 500; }
-.priorityList > .empty p { font-size: 13px; margin: 0; }
+.priorityList > .empty h3 { font-size: var(--type-body); font-weight: 500; }
+.priorityList > .empty p { font-size: var(--type-small); margin: 0; }
 
 .sideDialog { margin: 0 0 0 auto; height: 100dvh; max-height:100dvh; max-width:min(620px,100vw); border-radius:0; border-right:0; }
 .sideDialog[open] { animation: panelIn 180ms ease-out; }

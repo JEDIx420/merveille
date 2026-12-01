@@ -1,4 +1,26 @@
-import { createRemoteJWKSet, jwtVerify } from "jose";
+import { createRemoteJWKSet, jwtVerify, jwksCache, type JWKSCacheInput } from "jose";
+
+// Only trusted public certificate data is reusable across requests. Resolvers,
+// pending network I/O, JWTs and authorization results stay request-local.
+const publicCertificates = new Map<string, JWKSCacheInput>();
+function accessKeys(issuer: string) {
+  const saved = publicCertificates.get(issuer);
+  const snapshot: JWKSCacheInput = saved ? { ...saved } : {};
+  const keys = createRemoteJWKSet(new URL(`${issuer}/cdn-cgi/access/certs`), {
+    [jwksCache]: snapshot,
+    timeoutDuration: 5000,
+    cooldownDuration: 30000,
+    cacheMaxAge: 600000,
+  });
+  return { keys, remember: () => {
+    if (!snapshot.jwks || !snapshot.uat) return;
+    if (!publicCertificates.has(issuer) && publicCertificates.size >= 4)
+      publicCertificates.delete(publicCertificates.keys().next().value!);
+    const previous = publicCertificates.get(issuer);
+    if (!previous?.uat || snapshot.uat >= previous.uat)
+      publicCertificates.set(issuer, snapshot);
+  } };
+}
 export interface AccessJwtPayload {
   aud: string[];
   email: string;
@@ -28,14 +50,14 @@ export async function validateAccessJwt(
     )
       throw new Error("Identity provider setup is incomplete.");
     if (!jwt) throw new Error("Sign in with your invited email account.");
-    const keys = createRemoteJWKSet(new URL(`${issuer}/cdn-cgi/access/certs`));
-    const { payload } = await jwtVerify(jwt, keys, {
+    const certificates = accessKeys(issuer);
+    const { payload } = await jwtVerify(jwt, certificates.keys, {
       issuer,
       audience: env.ACCESS_AUDIENCE,
       algorithms: ["RS256"],
       requiredClaims: ["sub", "email", "exp", "iat", "iss", "aud"],
       clockTolerance: 30,
-    });
+    }).finally(certificates.remember);
     if (
       typeof payload.iat !== "number" ||
       payload.iat > Math.floor(Date.now() / 1000) + 30 ||

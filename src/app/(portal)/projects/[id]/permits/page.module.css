@@ -12,12 +12,12 @@
 .block4 {
   color: var(--ui-action);
   text-decoration: none;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   margin-bottom: 0.5rem;
   display: inline-block;
 }
 .block5 {
-  font-size: 1.75rem;
+  font-size: var(--type-page-title);
   font-weight: 600;
 }
 .block6 {
@@ -32,7 +32,7 @@
 }
 .block8 {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   color: var(--ui-link);
   line-height: 1.5;
 }
@@ -63,24 +63,24 @@
   align-items: flex-start;
 }
 .block13 {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   font-weight: 600;
   color: var(--ui-action);
   text-transform: none;
   letter-spacing: normal;
 }
 .block14 {
-  font-size: 1.25rem;
+  font-size: var(--type-dialog-title);
   font-weight: 600;
   margin: 0.25rem 0 0 0;
 }
 .block15 {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   margin-top: 0.25rem;
 }
 .block16 {
   padding: 0.4rem 0.8rem;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   cursor: pointer;
 }
 .block17 {
@@ -96,12 +96,12 @@
   margin-bottom: 0.75rem;
 }
 .block19 {
-  font-size: 1.125rem;
+  font-size: var(--type-section-title);
   font-weight: 600;
   color: var(--ui-text);
 }
 .block20 {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   color: var(--ui-success);
   font-weight: 600;
   background-color: var(--ui-success-bg);
@@ -109,17 +109,17 @@
   border-radius: 4px;
 }
 .block21 {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   color: var(--ui-text-secondary);
   margin: 0.25rem 0;
 }
 .block22 {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   color: var(--ui-text-secondary);
   margin: 0.25rem 0;
 }
 .block23 {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   margin-top: 0.5rem;
 }
 .block24 {
@@ -131,7 +131,7 @@
   border-top: 1px solid var(--ui-divider);
 }
 .block26 {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   font-weight: 600;
   color: var(--ui-text-muted);
   text-transform: none;
@@ -147,10 +147,10 @@
   background-color: var(--ui-surface);
   border: 1px solid var(--ui-control-border);
   border-radius: 4px;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
 }
 .block29 {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   color: var(--ui-text-muted);
   margin-top: 1rem;
   font-style: italic;
@@ -162,7 +162,7 @@
   border-radius: 6px;
 }
 .block31 {
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   margin: 0;
 }
 .block32 {
@@ -171,13 +171,13 @@
   gap: 1rem;
 }
 .block33 {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   font-weight: 600;
   color: var(--ui-text-muted);
   text-transform: none;
 }
 .block34 {
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   margin: 0;
 }
 .block35 {
@@ -196,16 +196,16 @@
 }
 .block37 {
   font-weight: 600;
-  font-size: 0.9375rem;
+  font-size: var(--type-body);
 }
 .block38 {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   font-weight: 600;
   padding: 0.15rem 0.4rem;
   border-radius: 4px;
 }
 .block39 {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   color: var(--ui-text-muted);
   margin: 0;
 }
@@ -213,7 +213,7 @@
   padding: 0.5rem;
   background-color: var(--ui-surface);
   border-radius: 4px;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   border: 1px solid var(--ui-divider);
 }
 .block41 {
@@ -223,7 +223,7 @@
   margin-top: 0.25rem;
 }
 .block42 {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   padding: 0.2rem 0.5rem;
   border-radius: 4px;
 }
@@ -235,12 +235,12 @@
 }
 .block44 {
   padding: 0.25rem 0.5rem;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   cursor: pointer;
 }
 .block45 {
   padding: 0.25rem 0.5rem;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   background-color: var(--ui-action);
   color: var(--ui-on-action);
   border: none;
@@ -249,7 +249,7 @@
 }
 .block46 {
   padding: 0.25rem 0.5rem;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   background-color: var(--ui-action);
   color: var(--ui-on-action);
   border: none;
@@ -273,7 +273,7 @@
   max-width: 550px;
 }
 .block49 {
-  font-size: 1.25rem;
+  font-size: var(--type-dialog-title);
   font-weight: 600;
   margin-bottom: 1rem;
 }
@@ -282,7 +282,7 @@
 }
 .block51 {
   display: block;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   font-weight: 500;
   margin-bottom: 0.25rem;
 }
@@ -300,7 +300,7 @@
 }
 .block54 {
   display: block;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   font-weight: 500;
   margin-bottom: 0.25rem;
 }
@@ -312,7 +312,7 @@
 }
 .block56 {
   display: block;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   font-weight: 500;
   margin-bottom: 0.25rem;
 }
@@ -327,7 +327,7 @@
 }
 .block59 {
   display: block;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   font-weight: 500;
   margin-bottom: 0.25rem;
 }
@@ -342,7 +342,7 @@
 }
 .block62 {
   display: block;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   font-weight: 500;
   margin-bottom: 0.25rem;
 }
@@ -357,7 +357,7 @@
 }
 .block65 {
   display: block;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   font-weight: 500;
   margin-bottom: 0.25rem;
 }

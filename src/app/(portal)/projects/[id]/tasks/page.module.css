@@ -4,7 +4,7 @@
   gap: 2rem;
 }
 .block2 {
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   color: var(--ui-text-muted);
   display: flex;
   gap: 0.5rem;
@@ -36,7 +36,7 @@
   background-color: rgba(34, 197, 94, 0.15);
   border: 1px solid rgba(34, 197, 94, 0.3);
   color: var(--ui-success);
-  font-size: 0.875rem;
+  font-size: var(--type-body);
 }
 .block9 {
   padding: 0.75rem 1rem;
@@ -44,7 +44,7 @@
   background-color: rgba(220, 38, 38, 0.15);
   border: 1px solid rgba(220, 38, 38, 0.3);
   color: var(--ui-danger);
-  font-size: 0.875rem;
+  font-size: var(--type-body);
 }
 .block10 {
   display: flex;
@@ -56,7 +56,7 @@
   padding: 0.4rem 0.8rem;
   border-radius: 4px;
   border: none;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   font-weight: 500;
   cursor: pointer;
 }
@@ -92,13 +92,13 @@
   margin-bottom: 0.35rem;
 }
 .block18 {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   padding: 0.15rem 0.4rem;
   border-radius: 3px;
   font-weight: 600;
 }
 .block19 {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   padding: 0.15rem 0.4rem;
   border-radius: 3px;
   background-color: rgba(239, 68, 68, 0.2);
@@ -106,20 +106,20 @@
   font-weight: 700;
 }
 .block20 {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   padding: 0.15rem 0.4rem;
   border-radius: 3px;
   background-color: rgba(234, 179, 8, 0.2);
   color: var(--ui-warning);
 }
 .block21 {
-  font-size: 1.0625rem;
+  font-size: var(--type-card-title);
   font-weight: 600;
   color: var(--ui-text);
   margin-bottom: 0.25rem;
 }
 .block22 {
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   color: var(--ui-text);
   margin-bottom: 0.75rem;
   line-height: 1.4;
@@ -127,7 +127,7 @@
 .block23 {
   display: flex;
   gap: 1.25rem;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   color: var(--ui-text-muted);
   flex-wrap: wrap;
 }
@@ -145,19 +145,19 @@
 }
 .block27 {
   padding: 0.35rem 0.75rem;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
 }
 .block28 {
   padding: 0.35rem 0.75rem;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
 }
 .block29 {
   padding: 0.35rem 0.75rem;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
 }
 .block30 {
   padding: 0.35rem 0.75rem;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
 }
 .block31 {
   position: fixed;
@@ -175,13 +175,13 @@
   padding: 1.5rem;
 }
 .block33 {
-  font-size: 1.125rem;
+  font-size: var(--type-section-title);
   font-weight: 600;
   color: var(--ui-text);
   margin-bottom: 0.5rem;
 }
 .block34 {
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   margin-bottom: 1rem;
 }
 .block35 {
@@ -191,7 +191,7 @@
 }
 .block36 {
   display: block;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   margin-bottom: 0.25rem;
 }
 .block37 {
@@ -201,11 +201,11 @@
   background-color: var(--ui-surface);
   border: 1px solid var(--ui-control-border);
   color: var(--ui-text);
-  font-size: 16px;
+  font-size: var(--type-card-title);
 }
 .block38 {
   display: block;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   margin-bottom: 0.25rem;
 }
 .block39 {
@@ -215,7 +215,7 @@
   background-color: var(--ui-surface);
   border: 1px solid var(--ui-control-border);
   color: var(--ui-text);
-  font-size: 16px;
+  font-size: var(--type-card-title);
 }
 .block40 {
   display: grid;
@@ -224,7 +224,7 @@
 }
 .block41 {
   display: block;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   margin-bottom: 0.25rem;
 }
 .block42 {
@@ -234,11 +234,11 @@
   background-color: var(--ui-surface);
   border: 1px solid var(--ui-control-border);
   color: var(--ui-text);
-  font-size: 16px;
+  font-size: var(--type-card-title);
 }
 .block43 {
   display: block;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   margin-bottom: 0.25rem;
 }
 .block44 {
@@ -248,7 +248,7 @@
   background-color: var(--ui-surface);
   border: 1px solid var(--ui-control-border);
   color: var(--ui-text);
-  font-size: 16px;
+  font-size: var(--type-card-title);
 }
 .block45 {
   display: flex;
@@ -272,13 +272,13 @@
   padding: 1.5rem;
 }
 .block48 {
-  font-size: 1.125rem;
+  font-size: var(--type-section-title);
   font-weight: 600;
   color: var(--ui-text);
   margin-bottom: 0.5rem;
 }
 .block49 {
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   margin-bottom: 1rem;
 }
 .block50 {
@@ -288,7 +288,7 @@
 }
 .block51 {
   display: block;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   margin-bottom: 0.25rem;
 }
 .block52 {
@@ -298,11 +298,11 @@
   background-color: var(--ui-surface);
   border: 1px solid var(--ui-control-border);
   color: var(--ui-text);
-  font-size: 16px;
+  font-size: var(--type-card-title);
 }
 .block53 {
   display: block;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   margin-bottom: 0.25rem;
 }
 .block54 {
@@ -312,11 +312,11 @@
   background-color: var(--ui-surface);
   border: 1px solid var(--ui-control-border);
   color: var(--ui-text);
-  font-size: 16px;
+  font-size: var(--type-card-title);
 }
 .block55 {
   display: block;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   margin-bottom: 0.25rem;
 }
 .block56 {
@@ -326,7 +326,7 @@
   background-color: var(--ui-surface);
   border: 1px solid var(--ui-control-border);
   color: var(--ui-text);
-  font-size: 16px;
+  font-size: var(--type-card-title);
 }
 .block57 {
   display: flex;
@@ -350,13 +350,13 @@
   padding: 1.5rem;
 }
 .block60 {
-  font-size: 1.125rem;
+  font-size: var(--type-section-title);
   font-weight: 600;
   color: var(--ui-text);
   margin-bottom: 0.5rem;
 }
 .block61 {
-  font-size: 0.875rem;
+  font-size: var(--type-body);
   margin-bottom: 1rem;
 }
 .block62 {
@@ -366,7 +366,7 @@
 }
 .block63 {
   display: block;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   margin-bottom: 0.25rem;
 }
 .block64 {
@@ -376,11 +376,11 @@
   background-color: var(--ui-surface);
   border: 1px solid var(--ui-control-border);
   color: var(--ui-text);
-  font-size: 16px;
+  font-size: var(--type-card-title);
 }
 .block65 {
   display: block;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   margin-bottom: 0.25rem;
 }
 .block66 {
@@ -390,11 +390,11 @@
   background-color: var(--ui-surface);
   border: 1px solid var(--ui-control-border);
   color: var(--ui-text);
-  font-size: 16px;
+  font-size: var(--type-card-title);
 }
 .block67 {
   display: block;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   margin-bottom: 0.25rem;
 }
 .block68 {
@@ -404,7 +404,7 @@
   background-color: var(--ui-surface);
   border: 1px solid var(--ui-control-border);
   color: var(--ui-text);
-  font-size: 16px;
+  font-size: var(--type-card-title);
 }
 .block69 {
   display: flex;

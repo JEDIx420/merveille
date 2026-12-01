@@ -1,4 +1,5 @@
 "use client";
+import { LoadingState } from "@/components/ui";
 import { cx } from "@/components/utilities";
 import { readResponse } from "@/components/ui";
 import layout from "./page.module.css";
@@ -120,7 +121,7 @@ export default function PerformancePage() {
       </section>
 
       {loading ? (
-        <div className={cx(layout.block15)}>Loading performance metrics...</div>
+        <LoadingState label="Loading performance metrics…" variant="chart" />
       ) : error ? (
         <div className={cx(["card", layout.block16].join(" "))}>
           <p className={cx(layout.block17)}>{error}</p>

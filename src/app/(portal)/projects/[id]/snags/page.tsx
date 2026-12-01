@@ -1,4 +1,5 @@
 "use client";
+import { LoadingState } from "@/components/ui";
 import { ProjectMutation } from "@/components/project-mutation";
 import { PermissionGate } from "@/components/permission-gate";
 import { cx } from "@/components/utilities";
@@ -439,11 +440,7 @@ export default function SnagsPage() {
       </div>
 
       {loading ? (
-        <div
-          className={cx("py-12 text-center text-stone-400 font-sans text-sm")}
-        >
-          Loading site snags...
-        </div>
+        <LoadingState label="Loading site snags…" variant="list" />
       ) : (
         <div className={cx("grid grid-cols-1 lg:grid-cols-3 gap-8")}>
           {/* Left: Issues List */}

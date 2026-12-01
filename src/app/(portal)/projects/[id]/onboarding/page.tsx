@@ -29,7 +29,7 @@ export default function Onboarding({
     load();
   }, [id]);
   if (error) return <ErrorState message={error} retry={load} />;
-  if (!data) return <LoadingState label="Loading project setup…" />;
+  if (!data) return <LoadingState label="Loading project setup…" variant="form" />;
   if (!data.onboarding && !data.draftSetup)
     return (
       <ErrorState message="No existing-project onboarding record is available to this account." />

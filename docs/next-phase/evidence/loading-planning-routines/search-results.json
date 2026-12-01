@@ -1,0 +1,37 @@
+{
+  "results": [
+    {
+      "name": "client: permitted project results remain usable",
+      "passed": true
+    },
+    {
+      "name": "Client project search skips the internal task endpoint",
+      "passed": true
+    },
+    {
+      "name": "Client search does not promise internal project tasks",
+      "passed": true
+    },
+    {
+      "name": "client: search closes without navigation or mutation",
+      "passed": true
+    },
+    {
+      "name": "staff: permitted project results remain usable",
+      "passed": true
+    },
+    {
+      "name": "Failed task search preserves available projects and explains the partial result",
+      "passed": true
+    },
+    {
+      "name": "staff: search closes without navigation or mutation",
+      "passed": true
+    },
+    {
+      "name": "Search boundary checks have no JavaScript errors",
+      "passed": true
+    }
+  ],
+  "errors": []
+}

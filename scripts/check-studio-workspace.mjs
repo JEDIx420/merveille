@@ -139,6 +139,7 @@ try {
         d = { theme, celebrations: "off" };
       else if (path === "/api/celebrations") d = { events: [] };
       else if (path === "/api/projects") d = { projects: portfolio };
+      else if (path === `/api/projects/${p.id}/planning`) d = { tasks: [], dependencies: [], canManage: false, archived: false, truncated: false };
       else if (path === `/api/projects/${p.id}`) d = { project: p, stages: [] };
       else if (path === "/api/studio") {
         if (b.settings) studioViews = b.settings.views;
@@ -162,7 +163,7 @@ try {
                 sentence: "Every Monday, create a site review.",
               },
             ];
-          d = { rules: ruleRows, runs: [], executionEnabled: true };
+          d = { rules: ruleRows, runs: [], executionEnabled: true, aiDraftingEnabled: false };
         }
       } else if (path === "/api/automation-drafts")
         return r.fulfill({
@@ -763,24 +764,24 @@ try {
       .getByRole("button", { name: "Describe a rule", exact: true })
       .click();
     await page
-      .getByLabel("Text sent to Gemini", { exact: true })
-      .fill("Create a weekly site review task");
+      .getByRole("heading", { name: "AI drafting is optional", exact: true })
+      .waitFor();
     await check(
-      "AI waits for generic-only confirmation",
+      "disconnected Gemini explains keyless creation",
       await page
-        .getByRole("button", { name: "Generate draft", exact: true })
-        .isDisabled(),
+        .getByRole("button", { name: "Continue without AI", exact: true })
+        .isVisible(),
     );
-    await page.getByLabel(/I reviewed this text/).check();
+    await check(
+      "disconnected Gemini does not offer a failing provider request",
+      (await page.getByLabel("Text sent to Gemini", { exact: true }).count()) === 0 &&
+        (await page.getByRole("button", { name: "Generate draft", exact: true }).count()) === 0,
+    );
     await page
-      .getByRole("button", { name: "Generate draft", exact: true })
-      .click();
-    await page.getByRole("alert").first().waitFor();
-    await page
-      .getByRole("button", { name: "Build a rule", exact: true })
+      .getByRole("button", { name: "Continue without AI", exact: true })
       .click();
     await check(
-      "AI outage preserves manual builder",
+      "keyless continuation opens the manual builder",
       await page.getByLabel("Rule name", { exact: true }).isVisible(),
     );
     await page.screenshot({
@@ -794,6 +795,7 @@ try {
     await page
       .getByLabel("Find projects and tasks", { exact: true })
       .fill("courtyard");
+    await page.getByRole("button", { name: /Coordinate courtyard/ }).first().waitFor();
     await check(
       "quick search uses authorized project/task results",
       (await page
