@@ -303,7 +303,7 @@
     "branch": "codex/studio-workspace",
     "implementation": "passed",
     "localVerification": "passed: 206 unit tests, 17 workerd groups, 146 service-backed browser checks, 280 studio checks, 276 broader records, 20 private HTTP checks, Workers build/typecheck",
-    "hostedVerification": "pending updated protected Preview",
+    "hostedVerification": "passed scoped real invited-identity read-only Inbox, task panel, Help search, Home and insights; 12 Access redirects; original UAT unchanged",
     "teamAcceptance": "not-started",
     "migration": "none",
     "evidence": [
@@ -312,6 +312,10 @@
       "docs/next-phase/evidence/inbox-insights-help/summary.json"
     ],
     "liveExecutionEnabled": false,
-    "geminiEnabled": false
+    "geminiEnabled": false,
+    "sourceCommit": "9a28c1b",
+    "previewDeployment": "98295576-02aa-4204-9251-6a3284c14f19",
+    "preview": "https://studio-merveille-web-staging.rhelo-bible.workers.dev",
+    "originalUatUnchanged": true
   }
 }

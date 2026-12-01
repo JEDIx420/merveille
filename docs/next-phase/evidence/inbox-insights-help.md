@@ -26,6 +26,14 @@ Rendered review found and repaired Help index text overlap (flex compression) an
 - The busy-Inbox workerd case verifies 60 distinct obligations within 10 read invocations. Request-local reads do not carry revoked access across requests.
 - Rendered review and executable assertions repaired Help flex compression/text overlap, mobile input text below 16px and header overflow at 200% zoom. No actual hosted customer screenshots are stored here.
 
+## Hosted checkpoint
+
+Source `9a28c1b` is deployed to the protected [studio Preview](https://studio-merveille-web-staging.rhelo-bible.workers.dev/notifications), deployment `98295576-02aa-4204-9251-6a3284c14f19` ([unique deployment](https://98295576-merveille-web-staging.rhelo-bible.workers.dev)). No migration was required.
+
+[Real invited-identity browser review](inbox-insights-help/hosted-results.json) verified the reported historical reminder now names the actual task, owner and deadline with a grounded overdue next step. Five repeats were grouped into one item. Open task reached the correct canonical panel and matched its source. Contextual Help opened the intended article; searching and selecting a practical guide worked, with all 37 guides visible. Work insights and the Home briefing named the current requested work and responsible manager. The hosted checks were read-only: no task, access grant or Inbox read flag was changed.
+
+[Twelve anonymous Access redirects](inbox-insights-help/access-results.json) passed across alias and unique deployment for Inbox, Help, insights and their private APIs. The original UAT version `364b339c-36d3-4b6f-8362-1516e9cd2d19` remains at 100%. Jobs, paid plans, Access policy/recipients and storage bindings were unchanged. Gemini and live automation remain disabled.
+
 ## Remaining gates
 
 Real multi-person manager/recipient/client/consultant UAT remains separate from these developer checks. Representative Free CPU/account capacity, monitored backups, populated recovery and company installation remain open. This slice does not activate live rules/Gemini or claim complete paid-Asana feature parity.

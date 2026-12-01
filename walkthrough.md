@@ -1,3 +1,11 @@
+# Actionable Inbox, insights and Help — 1 December 2026
+
+Source `9a28c1b` is deployed to protected [studio Preview](https://studio-merveille-web-staging.rhelo-bible.workers.dev/notifications), deployment `98295576-02aa-4204-9251-6a3284c14f19`. Inbox now resolves current source title/context/owner/date/next step, combines repeated reminders and opens exact tasks. Work insights and the Home briefing add named action lenses, confirmed deadline outlook and scoped project drilldowns. Help & guides adds 37 searchable practical guides with contextual navigation; onboarding copy now matches external clearance.
+
+206 tests, 17 workerd/D1 groups, 146 service-backed browser checks, 280 studio checks, 276 broad rendered records, 20 private HTTP checks, typecheck/build and handoff checks passed. Actual screenshots exposed and repaired Help overlap, undersized mobile inputs and header zoom overflow. Scoped real invited-identity hosted read-only review verified the reported reminder/task panel, Help search and Home/insights; 12 anonymous Access redirects and unchanged original UAT passed. [Audit and feature scope](docs/design/inbox-insights-and-help.md); [detailed evidence](docs/next-phase/evidence/inbox-insights-help.md).
+
+**Next exact action:** Team reviews the live studio Inbox, Work insights and Help with its distinct real invited identities and fictional UAT work. No hosted task or Inbox read flag was modified for developer review. Multi-person acceptance, representative Free CPU/account capacity, monitored backups/populated recovery and company installation remain separate; live rules/Gemini stay disabled. No migration, paid plan, jobs update or access expansion.
+
 # Ownership and interaction checkpoint — 1 December 2026
 
 Source `ff4b278` on `codex/studio-workspace` is deployed to protected [studio Preview](https://studio-merveille-web-staging.rhelo-bible.workers.dev), deployment `fe5e2ecd-fa5c-4574-a24e-9791e7726240`. Saved requested people/dates now remain visible across work views; managers receive a review queue and prefilled confirmation. Priorities, consolidated Display, collapsible groups, guarded bulk actions, shortcuts and finite shared motion are implemented, with essential owner/status visible on mobile and consistent quiet themes.

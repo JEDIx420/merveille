@@ -1,0 +1,23 @@
+{
+  "date": "2026-12-01",
+  "sourceCommit": "9a28c1b",
+  "previewDeployment": "98295576-02aa-4204-9251-6a3284c14f19",
+  "realInvitedIdentity": true,
+  "readOnly": true,
+  "checks": {
+    "historicalAdminReminderShowsActualTaskOwnerDateAndNextStep": true,
+    "fiveRepeatedRemindersGroupedIntoOneSourceItem": true,
+    "exactTaskPanelOpenedFromInboxAndMatchedOwnerDeadline": true,
+    "contextualHelpArticleOpenedFromInbox": true,
+    "helpSearchAndGuideSelectionWorked": true,
+    "all37HelpGuidesVisible": true,
+    "insightsNamedCurrentAssignmentRequestsAndAuthorityNextSteps": true,
+    "homeBriefingShowsNamedCurrentWork": true,
+    "noTaskOrInboxReadStateChanged": true
+  },
+  "anonymousAccessChecks": 12,
+  "originalUatUnchanged": true,
+  "managerRecipientTeamAcceptance": "not run",
+  "liveAutomationEnabled": false,
+  "geminiEnabled": false
+}

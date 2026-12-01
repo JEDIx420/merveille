@@ -3,7 +3,7 @@
   "branch": "codex/studio-workspace",
   "implementation": "complete",
   "localVerification": "passed",
-  "hostedVerification": "pending updated protected Preview",
+  "hostedVerification": "passed scoped real invited-identity read-only Inbox, exact task panel, Help search and Home/insights review",
   "teamAcceptance": "not-started",
   "migration": "none",
   "liveExecutionEnabled": false,
@@ -24,5 +24,10 @@
   "typecheck": "passed",
   "workersBuild": "passed",
   "totalServiceBrowserChecks": 146,
-  "broaderRenderChecks": "passed: 276 records, no overflow, unreadable controls, unhealthy views, button contrast failures or JavaScript errors"
+  "broaderRenderChecks": "passed: 276 records, no overflow, unreadable controls, unhealthy views, button contrast failures or JavaScript errors",
+  "sourceCommit": "9a28c1b",
+  "previewDeployment": "98295576-02aa-4204-9251-6a3284c14f19",
+  "preview": "https://studio-merveille-web-staging.rhelo-bible.workers.dev",
+  "anonymousAccessChecks": 12,
+  "originalUatUnchanged": true
 }
