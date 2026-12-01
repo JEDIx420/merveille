@@ -26,6 +26,19 @@
   "handoff": "passed",
   "teamAcceptance": "not-started",
   "providerActivation": false,
-  "remoteMigration": "pending",
-  "previewDeployment": "pending"
+  "remoteMigration": "0031 applied; no migrations pending",
+  "previewDeployment": "e9d3be04-c660-415c-a0ea-c80fd54df662",
+  "sourceCommit": "88ac062",
+  "preview": "https://studio-merveille-web-staging.rhelo-bible.workers.dev",
+  "hostedAccessChecks": 10,
+  "hostedSignedIn": "pending: browser Access session expired; fresh email-code login required",
+  "originalUatVersion": "364b339c-36d3-4b6f-8362-1516e9cd2d19",
+  "originalUatUnchanged": true,
+  "backup": {
+    "kind": "private D1 export before migration",
+    "bytes": 118815,
+    "mode": "0600",
+    "r2RecoveryGateUnchanged": true
+  },
+  "jobsUnchanged": true
 }

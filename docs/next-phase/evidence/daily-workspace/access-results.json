@@ -1,0 +1,52 @@
+[
+  {
+    "url": "https://studio-merveille-web-staging.rhelo-bible.workers.dev/waiting",
+    "status": 302,
+    "accessHost": "plain-dream-04be.cloudflareaccess.com"
+  },
+  {
+    "url": "https://studio-merveille-web-staging.rhelo-bible.workers.dev/profile",
+    "status": 302,
+    "accessHost": "plain-dream-04be.cloudflareaccess.com"
+  },
+  {
+    "url": "https://studio-merveille-web-staging.rhelo-bible.workers.dev/trash",
+    "status": 302,
+    "accessHost": "plain-dream-04be.cloudflareaccess.com"
+  },
+  {
+    "url": "https://studio-merveille-web-staging.rhelo-bible.workers.dev/api/tasks/trash",
+    "status": 302,
+    "accessHost": "plain-dream-04be.cloudflareaccess.com"
+  },
+  {
+    "url": "https://studio-merveille-web-staging.rhelo-bible.workers.dev/api/session",
+    "status": 302,
+    "accessHost": "plain-dream-04be.cloudflareaccess.com"
+  },
+  {
+    "url": "https://e9d3be04-merveille-web-staging.rhelo-bible.workers.dev/waiting",
+    "status": 302,
+    "accessHost": "plain-dream-04be.cloudflareaccess.com"
+  },
+  {
+    "url": "https://e9d3be04-merveille-web-staging.rhelo-bible.workers.dev/profile",
+    "status": 302,
+    "accessHost": "plain-dream-04be.cloudflareaccess.com"
+  },
+  {
+    "url": "https://e9d3be04-merveille-web-staging.rhelo-bible.workers.dev/trash",
+    "status": 302,
+    "accessHost": "plain-dream-04be.cloudflareaccess.com"
+  },
+  {
+    "url": "https://e9d3be04-merveille-web-staging.rhelo-bible.workers.dev/api/tasks/trash",
+    "status": 302,
+    "accessHost": "plain-dream-04be.cloudflareaccess.com"
+  },
+  {
+    "url": "https://e9d3be04-merveille-web-staging.rhelo-bible.workers.dev/api/session",
+    "status": 302,
+    "accessHost": "plain-dream-04be.cloudflareaccess.com"
+  }
+]

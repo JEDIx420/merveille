@@ -262,15 +262,19 @@
     "branch": "codex/studio-workspace",
     "implementation": "passed",
     "localVerification": "passed: 181 unit tests, 16 workerd groups, 62 service-backed browser checks, 280 studio checks, 264 broader records, typecheck/Workers build/private HTTP/handoff",
-    "hostedVerification": "not-started",
+    "hostedVerification": "partial: migration 0031 and ten Access checks passed; original UAT unchanged; signed-in recheck awaits fresh Access email-code login",
     "teamAcceptance": "not-started",
     "migration": "0031_daily_workspace.sql",
     "sharedStagingData": true,
     "evidence": [
       "docs/design/daily-workspace.md",
-      "docs/next-phase/evidence/daily-workspace.md"
+      "docs/next-phase/evidence/daily-workspace.md",
+      "docs/next-phase/evidence/daily-workspace/verification-summary.json"
     ],
     "liveExecutionEnabled": false,
-    "geminiEnabled": false
+    "geminiEnabled": false,
+    "sourceCommit": "88ac062",
+    "previewDeployment": "e9d3be04-c660-415c-a0ea-c80fd54df662",
+    "preview": "https://studio-merveille-web-staging.rhelo-bible.workers.dev"
   }
 }

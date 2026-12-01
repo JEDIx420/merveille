@@ -1,3 +1,11 @@
+# Daily workspace — 1 December 2026
+
+Implemented and pushed source `88ac062` on `codex/studio-workspace`, deployed to the protected studio Preview (`e9d3be04-c660-415c-a0ea-c80fd54df662`). Compact project-aware task/subtask creation, direct child completion, recoverable Trash, minimal draft projects, profile editing, owner-private completion effects and quieter feedback are available. See [accepted scope](docs/design/daily-workspace.md) and [verification evidence](docs/next-phase/evidence/daily-workspace.md).
+
+181 unit tests/36 files, 16 workerd groups/31 migrations, 62 canonical-service browser checks, 280 studio checks and 264 broad rendered records passed, plus build/typecheck/private HTTP/handoff. Real completion → claim → animated pixels and Off/Reduced paths were tested. Migration 0031 applied after a private SQL export; ten anonymous Access checks and original UAT deployment comparison passed.
+
+**Next exact action:** Complete the fresh Cloudflare Access email-code login in the studio Preview browser tab, then resume signed-in hosted read-only checks of My Tasks project selection, optional fields, profile, Trash and Add Project. This hosted check remains pending; no real hosted business records were changed. Team UAT still uses real invited identities and fictional work. Live automations/Gemini remain disabled, jobs unchanged; Free runtime/headroom, monitored backup/populated recovery and company installation gates remain separate.
+
 # Task usability checkpoint — 30 November 2026
 
 Implemented the visible task composer, separately persisted assignment/date suggestions, creator-inclusive My work scopes and direct eligible completion with failure rollback. Labels and checklist are separate. Actual browser journeys call canonical services in disposable workerd/D1; existing studio and broader UI checks also pass. Migration 0030 was applied to shared staging after a private export; source `b9fd86e` is live on protected Preview `10c608d1-0073-4ede-b00a-f4dc42a2c866`, with signed-in creator-task/composer review and eight Access checks passed. Hosted status is tracked in [current evidence](docs/next-phase/evidence/task-usability.md). Original team UAT, manager authority and automation/Gemini gates remain unchanged.
