@@ -411,7 +411,7 @@ try {
     );
     const hb = await handle.boundingBox(),
       db = await page
-        .getByRole("region", { name: "In progress", exact: true })
+        .getByRole("region", { name: /^In progress · / })
         .boundingBox();
     await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2);
     await page.mouse.down();
@@ -708,12 +708,8 @@ try {
     await page.getByRole("link", { name: "Permits", exact: true }).waitFor();
     await check("specialist routes retained under More");
     await page.goto(base + "/projects/simple_project/tasks");
-    await page
-      .getByLabel("Group tasks", { exact: true })
-      .selectOption("STATUS");
-    await page
-      .getByRole("button", { name: "View options", exact: true })
-      .click();
+    await page.getByRole("button",{name:"Display",exact:true}).click();
+    await page.getByLabel("Group tasks", {exact:true}).selectOption("STATUS");
     await page
       .getByLabel("Task density", { exact: true })
       .selectOption("COMPACT");

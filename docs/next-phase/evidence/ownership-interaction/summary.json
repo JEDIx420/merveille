@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-01",
+  "branch": "codex/studio-workspace",
+  "unitTests": 190,
+  "unitFiles": 38,
+  "workerdGroups": 16,
+  "newServiceBrowserChecks": 44,
+  "taskRegressionChecks": 32,
+  "dailyRegressionChecks": 30,
+  "studioChecks": 280,
+  "broaderRenderedRecords": 264,
+  "typecheck": "passed",
+  "workersBuild": "passed",
+  "migration": "none",
+  "hosted": "pending updated Preview",
+  "liveExecutionEnabled": false,
+  "geminiEnabled": false
+}

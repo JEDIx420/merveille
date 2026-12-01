@@ -12,6 +12,8 @@ import { useAppearance } from "@/components/experience/provider";
 import { Avatar } from "./studio-controls";
 import { formatBusinessDate } from "@/shared/config";
 import styles from "./workspace.module.css";
+import flow from "./task-flow.module.css";
+import { taskPresentation } from "@/shared/task-presentation";
 export function StudioBoard({
   items,
   columns,
@@ -49,7 +51,7 @@ export function StudioBoard({
           <Column
             key={key}
             id={key}
-            label={label}
+            label={`${label} · ${items.filter((t) => t.status === key && (!t.parentTaskId || !items.some((p) => p.id === t.parentTaskId))).length}`}
             disabled={!drag || !canMove(drag, key)}
           >
             {items
@@ -159,14 +161,38 @@ function Card({
       {t.projectName && (
         <small className={styles.projectChip}>{t.projectName}</small>
       )}
+      {t.priority && t.priority !== "MEDIUM" && (
+        <span className={flow.priority} data-priority={t.priority}>
+          {t.priority.toLowerCase()}
+        </span>
+      )}
       <div className={styles.cardMeta}>
         <span className={styles.muted}>
-          {t.dueDate ? formatBusinessDate(t.dueDate) : "No due date"}
+          {taskPresentation(t).date
+            ? formatBusinessDate(taskPresentation(t).date!)
+            : "No due date"}
+          {taskPresentation(t).dateRequested && (
+            <small className={flow.hint}>Requested date</small>
+          )}
         </span>
-        <span title={t.assigneeName || "Unassigned"}>
-          <Avatar name={t.assigneeName || "Unassigned"} />
+        <span className={flow.identity} title={taskPresentation(t).person}>
+          <Avatar name={taskPresentation(t).person} />
+          <span>
+            {taskPresentation(t).person}
+            {taskPresentation(t).requested && (
+              <small className={flow.hint}>Awaiting manager</small>
+            )}
+          </span>
         </span>
       </div>
+      {taskPresentation(t).requested && t.allowedActions?.assign && (
+        <button
+          className={flow.review}
+          onClick={() => open({ ...t, target: "ASSIGN" })}
+        >
+          Review assignment
+        </button>
+      )}
       {!!childrenTasks?.length && (
         <div className={styles.boardChildren}>
           <small>

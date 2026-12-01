@@ -276,5 +276,21 @@
     "sourceCommit": "88ac062",
     "previewDeployment": "e9d3be04-c660-415c-a0ea-c80fd54df662",
     "preview": "https://studio-merveille-web-staging.rhelo-bible.workers.dev"
+  },
+  "ownershipInteraction": {
+    "acceptedDate": "2026-12-01",
+    "branch": "codex/studio-workspace",
+    "implementation": "passed",
+    "localVerification": "passed: 190 unit tests, 16 workerd groups, 106 service-backed browser checks, 280 studio checks, 264 broader records, Workers build/typecheck",
+    "hostedVerification": "in-progress",
+    "teamAcceptance": "not-started",
+    "migration": "none",
+    "evidence": [
+      "docs/design/ownership-and-interaction.md",
+      "docs/next-phase/evidence/ownership-interaction.md",
+      "docs/next-phase/evidence/ownership-interaction/summary.json"
+    ],
+    "liveExecutionEnabled": false,
+    "geminiEnabled": false
   }
 }

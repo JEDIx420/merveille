@@ -5,12 +5,15 @@ import {
   LoadingState,
   EmptyState,
   readResponse,
+  useFeedback,
 } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { hasCapability } from "@/server/auth/principal";
 import { useTaskPanel, TaskRef } from "./task-panel";
 import { businessDateISO, formatBusinessDate } from "@/shared/config";
 import styles from "./workspace.module.css";
+import flow from "./task-flow.module.css";
+import { taskPresentation, priorityOrder } from "@/shared/task-presentation";
 import { motion, MotionConfig, useReducedMotion } from "motion/react";
 import {
   List,
@@ -34,6 +37,11 @@ type Item = TaskRef & {
   projectName?: string;
   projectCode?: string;
   status: string;
+  priority?: string;
+  proposedAssigneeId?: string;
+  proposedAssigneeName?: string;
+  proposedDueDate?: string;
+  managerName?: string;
   dueDate: string | null;
   assigneeName?: string;
   revision: number;
@@ -58,6 +66,12 @@ export function TaskWorkspace({
   readOnly?: boolean;
 }) {
   const panel = useTaskPanel();
+  const feedback = useFeedback();
+  const [priorityFilter, setPriorityFilter] = useState("");
+  const [collapsed, setCollapsed] = useState<string[]>([]);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [selecting, setSelecting] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
   const { principal } = useSession();
   const [items, setItems] = useState<Item[]>([]),
     [members, setMembers] = useState<any[]>([]),
@@ -108,6 +122,7 @@ export function TaskWorkspace({
           projectFilter,
           assigneeFilter,
           workScope,
+          priorityFilter,
         },
       ];
       await readResponse(
@@ -156,6 +171,11 @@ export function TaskWorkspace({
               parentTitle: t.parent_title,
               projectId,
               status: t.status,
+              priority: t.priority,
+              proposedAssigneeId: t.proposed_assignee_user_id,
+              proposedAssigneeName: t.proposed_assignee_name,
+              proposedDueDate: t.proposed_due_date,
+              managerName: t.manager_name,
               dueDate: t.effective_due_date,
               isOverdue: t.isOverdue,
               assigneeName: t.assignee_name || "Unassigned",
@@ -224,6 +244,16 @@ export function TaskWorkspace({
   }, [projectId]);
   const today = businessDateISO();
   const filtered = items.filter((t) => {
+    if (
+      filter === "REVIEW" &&
+      (t.status !== "PENDING_ASSIGNMENT" || !t.allowedActions?.assign)
+    )
+      return false;
+    if (
+      filter === "TODAY" &&
+      (t.dueDate !== today || ["COMPLETED", "CANCELLED"].includes(t.status))
+    )
+      return false;
     const complete = t.status === "COMPLETED",
       cancel = t.status === "CANCELLED";
     if (filter === "COMPLETED" && !complete) return false;
@@ -237,19 +267,25 @@ export function TaskWorkspace({
     )
       return false;
     return (
+      (!priorityFilter || t.priority === priorityFilter) &&
       (!labelFilter || t.labels?.includes(labelFilter)) &&
       (!projectFilter || t.projectId === projectFilter) &&
-      (!assigneeFilter || t.assigneeName === assigneeFilter) &&
+      (!assigneeFilter || taskPresentation(t).person === assigneeFilter) &&
       (!search ||
-        `${t.title} ${t.projectName || ""} ${t.assigneeName || ""}`
+        `${t.title} ${t.projectName || ""} ${taskPresentation(t).person}`
           .toLowerCase()
           .includes(search.toLowerCase()))
     );
   });
   filtered.sort((a, b) =>
-    sort === "TITLE"
-      ? a.title.localeCompare(b.title)
-      : (a.dueDate || "9999").localeCompare(b.dueDate || "9999"),
+    sort === "PRIORITY"
+      ? (priorityOrder[a.priority || "MEDIUM"] ?? priorityOrder.MEDIUM) -
+        (priorityOrder[b.priority || "MEDIUM"] ?? priorityOrder.MEDIUM)
+      : sort === "TITLE"
+        ? a.title.localeCompare(b.title)
+        : (taskPresentation(a).date || "9999").localeCompare(
+            taskPresentation(b).date || "9999",
+          ),
   );
   const visible = compact ? filtered.slice(0, 6) : filtered;
   const rootOrder = new Map(filtered.map((t, index) => [t.id, index]));
@@ -267,17 +303,21 @@ export function TaskWorkspace({
     const key =
       group === "STATUS"
         ? t.status.replaceAll("_", " ").toLowerCase()
-        : group === "ASSIGNEE"
-          ? t.assigneeName || "Unassigned"
-          : group === "DUE"
-            ? t.dueDate
-              ? t.dueDate < today
-                ? "Overdue"
-                : t.dueDate === today
-                  ? "Today"
-                  : "Upcoming"
-              : "No due date"
-            : "";
+        : group === "PRIORITY"
+          ? (t.priority || "MEDIUM").toLowerCase()
+          : group === "ASSIGNEE"
+            ? taskPresentation(t).person
+            : group === "DUE"
+              ? taskPresentation(t).dateRequested
+                ? "Requested dates"
+                : t.dueDate
+                  ? t.dueDate < today
+                    ? "Overdue"
+                    : t.dueDate === today
+                      ? "Today"
+                      : "Upcoming"
+                  : "No due date"
+              : "";
     groups.set(key, [...(groups.get(key) || []), t]);
   }
   async function directMove(t: Item, target: string) {
@@ -400,6 +440,136 @@ export function TaskWorkspace({
     }
     setCursor(d.toISOString().slice(0, 10));
   }
+  useEffect(() => {
+    setSelected([]);
+    setSelecting(false);
+  }, [
+    search,
+    filter,
+    priorityFilter,
+    group,
+    workScope,
+    team,
+    projectFilter,
+    assigneeFilter,
+    labelFilter,
+  ]);
+  const total = items.filter((t) => t.status !== "CANCELLED").length;
+  const completed = items.filter((t) => t.status === "COMPLETED").length;
+  const reviewCount = items.filter(
+    (t) => t.status === "PENDING_ASSIGNMENT" && t.allowedActions?.assign,
+  ).length;
+  const canTrash = (t: Item) =>
+    t.scope === "PERSONAL" || !!t.allowedActions?.trash;
+  const selectedTasks = filtered.filter((t) =>
+    selected.includes(t.scope + t.id),
+  );
+  async function bulk(action: "COMPLETE" | "TRASH") {
+    if (bulkBusy || !selectedTasks.length || selectedTasks.length > 20) return;
+    if (
+      action === "TRASH" &&
+      !(await feedback.confirm(
+        `Move ${selectedTasks.length} selected tasks and their subtasks to Trash? You can restore them later.`,
+      ))
+    )
+      return;
+    setBulkBusy(true);
+    setError("");
+    const failures: string[] = [],
+      succeeded: string[] = [];
+    // Each independent guarded request keeps Free runtime bounded and reports partial failure honestly.
+    const operations =
+      action === "TRASH"
+        ? selectedTasks.filter(
+            (t) =>
+              !t.parentTaskId ||
+              !selectedTasks.some(
+                (p) => p.id === t.parentTaskId && p.scope === t.scope,
+              ),
+          )
+        : [...selectedTasks].sort(
+            (a, b) => Number(!!b.parentTaskId) - Number(!!a.parentTaskId),
+          );
+    for (const t of operations) {
+      try {
+        const url =
+          action === "TRASH"
+            ? "/api/tasks/trash"
+            : t.scope === "PERSONAL"
+              ? "/api/my-tasks"
+              : `/api/tasks/${t.id}`;
+        const body =
+          action === "TRASH"
+            ? { id: t.id, scope: t.scope, expectedRevision: t.revision }
+            : t.scope === "PERSONAL"
+              ? {
+                  action: "update",
+                  personalTaskId: t.id,
+                  patch: { status: "COMPLETED", expectedRevision: t.revision },
+                }
+              : { action: "COMPLETE", expectedRevision: t.revision };
+        await readResponse(
+          await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          }),
+        );
+        succeeded.push(t.scope + t.id);
+        if (action === "TRASH")
+          succeeded.push(
+            ...selectedTasks
+              .filter((c) => c.parentTaskId === t.id && c.scope === t.scope)
+              .map((c) => c.scope + c.id),
+          );
+      } catch (e: any) {
+        failures.push(`${t.title}: ${e.message}`);
+      }
+    }
+    setSelected((current) => current.filter((id) => !succeeded.includes(id)));
+    await load();
+    window.dispatchEvent(new Event("workspace:changed"));
+    if (failures.length)
+      setError(`${succeeded.length} updated. ${failures.join("; ")}`);
+    else if (action === "TRASH" || appearance.celebrations === "off")
+      setNotice(
+        `${succeeded.length} tasks ${action === "TRASH" ? "moved to Trash" : "completed"}.`,
+      );
+    setBulkBusy(false);
+  }
+  useEffect(() => {
+    if (compact || readOnly) return;
+    const key = (e: KeyboardEvent) => {
+      if (
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        document.querySelector("dialog[open]") ||
+        (e.target as HTMLElement)?.closest(
+          "input,textarea,select,[contenteditable=true]",
+        )
+      )
+        return;
+      if (e.key.toLowerCase() === "n") {
+        e.preventDefault();
+        document
+          .querySelector<HTMLInputElement>('input[aria-label="Task name"]')
+          ?.focus();
+      }
+      if (e.key === "/") {
+        e.preventDefault();
+        document
+          .querySelector<HTMLInputElement>('input[aria-label="Search tasks"]')
+          ?.focus();
+      }
+      if (e.key === "Escape") {
+        setSelected([]);
+        setSelecting(false);
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [compact, readOnly]);
   return (
     <MotionConfig reducedMotion={reduce ? "always" : "user"}>
       <section
@@ -413,7 +583,20 @@ export function TaskWorkspace({
           {compact ? (
             <h2>My tasks</h2>
           ) : (
-            <h1>{projectId ? "Tasks" : "My Tasks"}</h1>
+            <div className={flow.heading}>
+              <h1>{projectId ? "Tasks" : "My Tasks"}</h1>
+              <div className={flow.summary}>
+                <progress
+                  aria-label="Task completion progress"
+                  value={completed}
+                  max={total || 1}
+                />
+                <span>
+                  {completed} of {total} complete
+                </span>
+                <span className={flow.shortcuts}>N new task · / search</span>
+              </div>
+            </div>
           )}
           {!compact && (
             <div className={styles.tabs} role="tablist" aria-label="Task view">
@@ -445,6 +628,8 @@ export function TaskWorkspace({
                   aria-selected={view === v}
                   onClick={() => {
                     setView(v);
+                    setSelected([]);
+                    setSelecting(false);
                     fetch("/api/workspace", {
                       method: "POST",
                       headers: { "Content-Type": "application/json" },
@@ -477,6 +662,7 @@ export function TaskWorkspace({
                 setProjectFilter("");
                 setAssigneeFilter("");
                 setLabelFilter("");
+                setPriorityFilter("");
               }}
             >
               <option value="MY_WORK">My work</option>
@@ -499,7 +685,15 @@ export function TaskWorkspace({
           <div className={styles.tabs} aria-label="Task filters">
             {(compact
               ? ["UPCOMING", "OVERDUE", "COMPLETED"]
-              : ["ALL", "UPCOMING", "OVERDUE", "COMPLETED", "CANCELLED"]
+              : [
+                  "ALL",
+                  "TODAY",
+                  "UPCOMING",
+                  "OVERDUE",
+                  ...(reviewCount ? ["REVIEW"] : []),
+                  "COMPLETED",
+                  "CANCELLED",
+                ]
             ).map((f) => (
               <button
                 key={f}
@@ -507,7 +701,9 @@ export function TaskWorkspace({
                 aria-pressed={f === filter}
                 onClick={() => setFilter(f)}
               >
-                {f[0] + f.slice(1).toLowerCase()}
+                {f === "REVIEW"
+                  ? `Needs review (${reviewCount})`
+                  : f[0] + f.slice(1).toLowerCase()}
               </button>
             ))}
           </div>
@@ -521,7 +717,7 @@ export function TaskWorkspace({
                 onChange={(e) => setSearch(e.target.value)}
               />
               <ToolPopover
-                label={`Filters${[team, projectFilter, assigneeFilter, labelFilter].filter(Boolean).length ? ` (${[team, projectFilter, assigneeFilter, labelFilter].filter(Boolean).length})` : ""}`}
+                label={`Filters${[team, projectFilter, assigneeFilter, labelFilter, priorityFilter].filter(Boolean).length ? ` (${[team, projectFilter, assigneeFilter, labelFilter, priorityFilter].filter(Boolean).length})` : ""}`}
               >
                 {members.length > 0 && !projectId && (
                   <StudioSelect
@@ -545,7 +741,7 @@ export function TaskWorkspace({
                   >
                     <option value="">Everyone</option>
                     {Array.from(
-                      new Set(items.map((t) => t.assigneeName || "Unassigned")),
+                      new Set(items.map((t) => taskPresentation(t).person)),
                     ).map((name) => (
                       <option value={name} key={name}>
                         {name}
@@ -574,6 +770,18 @@ export function TaskWorkspace({
                   </StudioSelect>
                 )}
                 <StudioSelect
+                  aria-label="Filter task priority"
+                  value={priorityFilter}
+                  onChange={(e) => setPriorityFilter(e.target.value)}
+                >
+                  <option value="">All priorities</option>
+                  {["URGENT", "HIGH", "MEDIUM", "LOW"].map((p) => (
+                    <option key={p} value={p}>
+                      {p[0] + p.slice(1).toLowerCase()}
+                    </option>
+                  ))}
+                </StudioSelect>
+                <StudioSelect
                   aria-label="Filter task labels"
                   value={labelFilter}
                   onChange={(e) => setLabelFilter(e.target.value)}
@@ -590,6 +798,7 @@ export function TaskWorkspace({
                     setProjectFilter("");
                     setAssigneeFilter("");
                     setLabelFilter("");
+                    setPriorityFilter("");
                   }}
                 >
                   Clear filters
@@ -600,9 +809,13 @@ export function TaskWorkspace({
         </div>
         {!compact && (
           <>
-            {[team, projectFilter, assigneeFilter, labelFilter].some(
-              Boolean,
-            ) && (
+            {[
+              team,
+              projectFilter,
+              assigneeFilter,
+              labelFilter,
+              priorityFilter,
+            ].some(Boolean) && (
               <div className={styles.activeFilters}>
                 <span>
                   {[
@@ -615,6 +828,8 @@ export function TaskWorkspace({
                         "Selected project"),
                     assigneeFilter,
                     labelFilter,
+                    priorityFilter &&
+                      `${priorityFilter.toLowerCase()} priority`,
                   ]
                     .filter(Boolean)
                     .join(" · ")}
@@ -625,6 +840,7 @@ export function TaskWorkspace({
                     setProjectFilter("");
                     setAssigneeFilter("");
                     setLabelFilter("");
+                    setPriorityFilter("");
                   }}
                 >
                   Clear filters
@@ -632,42 +848,47 @@ export function TaskWorkspace({
               </div>
             )}
             <div className={styles.viewTools} data-expanded="true">
-              <StudioSelect
-                aria-label="Group tasks"
-                value={group}
-                onChange={(e) => setGroup(e.target.value)}
-              >
-                {[
-                  ["NONE", "Group: None"],
-                  ["STATUS", "Group: Status"],
-                  ["ASSIGNEE", "Group: Assignee"],
-                  ["DUE", "Group: Due date"],
-                ].map(([v, l]) => (
-                  <option key={v} value={v}>
-                    {l}
-                  </option>
-                ))}
-              </StudioSelect>
-              <StudioSelect
-                aria-label="Sort tasks"
-                value={sort}
-                onChange={(e) => setSort(e.target.value)}
-              >
-                <option value="DUE">Sort: Due date</option>
-                <option value="TITLE">Sort: Task name</option>
-              </StudioSelect>
-              <ToolPopover label="View options">
-                <label>
-                  Row density
+              <ToolPopover label="Display">
+                <div className={flow.display}>
                   <StudioSelect
-                    aria-label="Task density"
-                    value={density}
-                    onChange={(e) => setDensity(e.target.value)}
+                    aria-label="Group tasks"
+                    value={group}
+                    onChange={(e) => setGroup(e.target.value)}
                   >
-                    <option value="COMFORTABLE">Comfortable</option>
-                    <option value="COMPACT">Compact</option>
+                    {[
+                      ["NONE", "Group: None"],
+                      ["STATUS", "Group: Status"],
+                      ["ASSIGNEE", "Group: Assignee"],
+                      ["DUE", "Group: Due date"],
+                      ["PRIORITY", "Group: Priority"],
+                    ].map(([v, l]) => (
+                      <option key={v} value={v}>
+                        {l}
+                      </option>
+                    ))}
                   </StudioSelect>
-                </label>
+                  <StudioSelect
+                    aria-label="Sort tasks"
+                    value={sort}
+                    onChange={(e) => setSort(e.target.value)}
+                  >
+                    <option value="DUE">Sort: Due date</option>
+                    <option value="TITLE">Sort: Task name</option>
+                    <option value="PRIORITY">Sort: Priority</option>
+                  </StudioSelect>
+
+                  <label>
+                    Row density
+                    <StudioSelect
+                      aria-label="Task density"
+                      value={density}
+                      onChange={(e) => setDensity(e.target.value)}
+                    >
+                      <option value="COMFORTABLE">Comfortable</option>
+                      <option value="COMPACT">Compact</option>
+                    </StudioSelect>
+                  </label>
+                </div>
               </ToolPopover>
               <ToolPopover label="Saved views">
                 <div className={styles.stack}>
@@ -684,6 +905,7 @@ export function TaskWorkspace({
                         setSearch(v.search);
                         setFilter(v.filter);
                         setLabelFilter(v.labelFilter || "");
+                        setPriorityFilter(v.priorityFilter || "");
                         setProjectFilter(v.projectFilter || "");
                         setAssigneeFilter(v.assigneeFilter || "");
                       }}
@@ -717,7 +939,7 @@ export function TaskWorkspace({
             projectId={projectId}
             onCreated={(task) => {
               setCreated(task);
-              setNotice("Task created");
+              setNotice("");
               setFilter("ALL");
               setSearch("");
               setProjectFilter("");
@@ -752,6 +974,73 @@ export function TaskWorkspace({
             <Button secondary onClick={load}>
               Reload tasks
             </Button>
+          </div>
+        )}
+        {!compact && view === "LIST" && !readOnly && !!visible.length && (
+          <div className={selected.length ? flow.bulk : flow.selectionBar}>
+            {!selecting ? (
+              <button onClick={() => setSelecting(true)}>Select tasks</button>
+            ) : (
+              <label>
+                <input
+                  type="checkbox"
+                  aria-label="Select visible tasks"
+                  className={flow.selection}
+                  title="Select up to 20 filtered tasks"
+                  checked={
+                    !!visible.length &&
+                    visible
+                      .slice(0, 20)
+                      .every((t) => selected.includes(t.scope + t.id))
+                  }
+                  onChange={(e) =>
+                    setSelected(
+                      e.target.checked
+                        ? visible.slice(0, 20).map((t) => t.scope + t.id)
+                        : [],
+                    )
+                  }
+                />
+                Select up to 20 tasks
+              </label>
+            )}
+            <span>
+              {selectedTasks.length
+                ? `${selectedTasks.length} selected`
+                : `${visible.length} tasks`}
+            </span>
+            {!!selectedTasks.length && (
+              <>
+                <Button
+                  secondary
+                  disabled={
+                    bulkBusy ||
+                    !selectedTasks.every(
+                      (t) =>
+                        t.status !== "COMPLETED" && canMove(t, "COMPLETED"),
+                    )
+                  }
+                  onClick={() => bulk("COMPLETE")}
+                >
+                  Complete selected
+                </Button>
+                <Button
+                  secondary
+                  disabled={bulkBusy || !selectedTasks.every(canTrash)}
+                  onClick={() => bulk("TRASH")}
+                >
+                  Move selected to Trash
+                </Button>
+                <button
+                  onClick={() => {
+                    setSelected([]);
+                    setSelecting(false);
+                  }}
+                >
+                  Done
+                </button>
+              </>
+            )}
           </div>
         )}
         {loading ? (
@@ -817,9 +1106,17 @@ export function TaskWorkspace({
                   >
                     <strong>{Number(d.slice(-2))}</strong>
                     {visible
-                      .filter((t) => t.dueDate === d)
+                      .filter((t) => taskPresentation(t).date === d)
                       .map((t) => (
-                        <button key={t.id} onClick={() => open(t)}>
+                        <button
+                          key={t.id}
+                          title={
+                            taskPresentation(t).dateRequested
+                              ? "Requested date · awaiting manager confirmation"
+                              : undefined
+                          }
+                          onClick={() => open(t)}
+                        >
                           {t.title}
                         </button>
                       ))}
@@ -828,8 +1125,8 @@ export function TaskWorkspace({
               </div>
             </div>
             <p className={styles.muted}>
-              {filtered.filter((t) => !t.dueDate).length} tasks without a date.
-              Switch to List to see them.
+              {filtered.filter((t) => !taskPresentation(t).date).length} tasks
+              without a date. Switch to List to see them.
             </p>
           </>
         ) : !visible.length ? (
@@ -858,124 +1155,198 @@ export function TaskWorkspace({
             {Array.from(groups, ([heading, tasks]) => (
               <section key={heading}>
                 {heading && (
-                  <h3 className={styles.groupHeading}>
+                  <button
+                    className={flow.group}
+                    aria-expanded={!collapsed.includes(heading)}
+                    onClick={() =>
+                      setCollapsed((c) =>
+                        c.includes(heading)
+                          ? c.filter((h) => h !== heading)
+                          : [...c, heading],
+                      )
+                    }
+                  >
+                    <ChevronDown size={14} />
                     {heading}
                     <span>{tasks.length}</span>
-                  </h3>
+                  </button>
                 )}
-                <div className={styles.list}>
-                  <div className={styles.listHeader}>
-                    <span />
-                    <span>Task name</span>
-                    <span>Assignee</span>
-                    <span>Due date</span>
-                    <span>Status</span>
-                  </div>
-                  {tasks.map((t) => (
-                    <motion.div
-                      layout={!reduce}
-                      transition={{ layout: { duration: 0.22 } }}
-                      className={styles.row}
-                      data-child={!!t.parentTaskId}
-                      data-selected={panel.selectedId === t.id}
-                      key={t.scope + t.id}
-                    >
-                      {t.status === "PENDING_ASSIGNMENT" ? (
-                        <span
-                          className={styles.pendingAssignment}
-                          role="img"
-                          aria-label="Awaiting manager assignment"
-                        >
-                          ◷
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          className={styles.completeCircle}
-                          aria-label={`${t.status === "COMPLETED" ? "Reopen" : "Complete"} ${t.title}`}
-                          disabled={
-                            readOnly ||
-                            pending.includes(t.scope + t.id) ||
-                            !canMove(
-                              t,
-                              t.status === "COMPLETED" ? "TODO" : "COMPLETED",
-                            )
-                          }
-                          aria-busy={pending.includes(t.scope + t.id)}
-                          onClick={() =>
-                            move(
-                              t,
-                              t.status === "COMPLETED" ? "TODO" : "COMPLETED",
-                            )
-                          }
-                        >
-                          {t.status === "COMPLETED" ? "✓" : "○"}
-                        </button>
-                      )}
-                      <div className={styles.titleCell}>
-                        <button
-                          className={[
-                            styles.taskTitle,
-                            t.status === "COMPLETED" ? styles.done : "",
-                          ].join(" ")}
-                          aria-label={t.title}
-                          aria-description={
-                            t.projectName ||
-                            (!projectId ? "Private task" : undefined)
-                          }
-                          onClick={() => open(t)}
-                        >
-                          {t.title}
-                          <small>
-                            {t.parentTaskId
-                              ? `↳ ${t.parentTitle || items.find((p) => p.id === t.parentTaskId)?.title || "Subtask"}`
-                              : t.projectName || (!projectId ? "Only me" : "")}
-                          </small>
-                          {t.labels?.map((l) => (
-                            <span className={styles.projectChip} key={l}>
-                              {l}
-                            </span>
-                          ))}
-                        </button>
-                        <InlineTask task={t} field="title">
-                          <span aria-hidden="true">✎</span>
-                        </InlineTask>
-                      </div>
-                      <span className={styles.assignee}>
-                        <InlineTask
-                          task={t}
-                          field="assignee"
-                          members={participants}
-                        >
-                          <Avatar name={t.assigneeName || "Unassigned"} />
-                          {t.assigneeName || "Unassigned"}
-                        </InlineTask>
-                      </span>
-                      <span
-                        className={
-                          t.dueDate &&
-                          t.dueDate < today &&
-                          !["COMPLETED", "CANCELLED"].includes(t.status)
-                            ? styles.overdue
-                            : styles.muted
+                {!collapsed.includes(heading) && (
+                  <div className={styles.list}>
+                    <div className={styles.listHeader}>
+                      <span />
+                      <span>Task name</span>
+                      <span>Assignee</span>
+                      <span>Due date</span>
+                      <span>Status</span>
+                    </div>
+                    {tasks.map((t) => (
+                      <motion.div
+                        layout={!reduce}
+                        transition={{ layout: { duration: 0.22 } }}
+                        className={styles.row}
+                        data-child={!!t.parentTaskId}
+                        data-selected={
+                          panel.selectedId === t.id ||
+                          selected.includes(t.scope + t.id)
                         }
+                        key={t.scope + t.id}
                       >
-                        <InlineTask task={t} field="due">
-                          {t.dueDate
-                            ? formatBusinessDate(t.dueDate)
-                            : "No date"}
-                        </InlineTask>
-                      </span>
-                      <span className={[styles.muted, styles.status].join(" ")}>
-                        {t.status === "PENDING_ASSIGNMENT"
-                          ? "Needs assignment"
-                          : t.status === "TODO"
-                            ? "To do"
-                            : t.status.replaceAll("_", " ").toLowerCase()}
-                      </span>
-                    </motion.div>
-                  ))}
-                </div>
+                        {t.status === "PENDING_ASSIGNMENT" ? (
+                          <span
+                            className={styles.pendingAssignment}
+                            role="img"
+                            aria-label="Awaiting manager assignment"
+                          >
+                            ◷
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            className={styles.completeCircle}
+                            aria-label={`${t.status === "COMPLETED" ? "Reopen" : "Complete"} ${t.title}`}
+                            disabled={
+                              readOnly ||
+                              pending.includes(t.scope + t.id) ||
+                              !canMove(
+                                t,
+                                t.status === "COMPLETED" ? "TODO" : "COMPLETED",
+                              )
+                            }
+                            aria-busy={pending.includes(t.scope + t.id)}
+                            onClick={() =>
+                              move(
+                                t,
+                                t.status === "COMPLETED" ? "TODO" : "COMPLETED",
+                              )
+                            }
+                          >
+                            {t.status === "COMPLETED" ? "✓" : "○"}
+                          </button>
+                        )}
+                        <div className={styles.titleCell}>
+                          {!compact && !readOnly && selecting && (
+                            <input
+                              className={flow.selection}
+                              type="checkbox"
+                              aria-label={`Select task ${t.title}`}
+                              title={`Select ${t.title}`}
+                              checked={selected.includes(t.scope + t.id)}
+                              disabled={bulkBusy}
+                              onChange={(e) =>
+                                setSelected((c) =>
+                                  e.target.checked
+                                    ? c.length < 20
+                                      ? [...c, t.scope + t.id]
+                                      : c
+                                    : c.filter((id) => id !== t.scope + t.id),
+                                )
+                              }
+                            />
+                          )}
+                          <button
+                            className={[
+                              styles.taskTitle,
+                              t.status === "COMPLETED" ? styles.done : "",
+                            ].join(" ")}
+                            aria-label={t.title}
+                            aria-description={
+                              t.projectName ||
+                              (!projectId ? "Private task" : undefined)
+                            }
+                            onClick={() => open(t)}
+                          >
+                            {t.title}
+                            <small>
+                              {t.parentTaskId
+                                ? `↳ ${t.parentTitle || items.find((p) => p.id === t.parentTaskId)?.title || "Subtask"}`
+                                : t.projectName ||
+                                  (!projectId ? "Only me" : "")}
+                            </small>
+                            {t.priority && t.priority !== "MEDIUM" && (
+                              <span
+                                className={flow.priority}
+                                data-priority={t.priority}
+                              >
+                                {t.priority.toLowerCase()}
+                              </span>
+                            )}
+                            {t.labels?.map((l) => (
+                              <span className={styles.projectChip} key={l}>
+                                {l}
+                              </span>
+                            ))}
+                          </button>
+                          <InlineTask task={t} field="title">
+                            <span aria-hidden="true">✎</span>
+                          </InlineTask>
+                        </div>
+                        <span className={styles.assignee}>
+                          <InlineTask
+                            task={t}
+                            field="assignee"
+                            members={participants}
+                          >
+                            <span className={flow.identity}>
+                              <Avatar name={taskPresentation(t).person} />
+                              <span>
+                                {taskPresentation(t).person}
+                                {t.status === "PENDING_ASSIGNMENT" && (
+                                  <small className={flow.hint}>
+                                    Requested · awaiting manager
+                                  </small>
+                                )}
+                              </span>
+                            </span>
+                          </InlineTask>
+                        </span>
+                        <span
+                          className={
+                            t.dueDate &&
+                            t.dueDate < today &&
+                            !["COMPLETED", "CANCELLED"].includes(t.status)
+                              ? styles.overdue
+                              : styles.muted
+                          }
+                        >
+                          <InlineTask task={t} field="due">
+                            {taskPresentation(t).date
+                              ? formatBusinessDate(taskPresentation(t).date!)
+                              : "No date"}
+                            {taskPresentation(t).dateRequested && (
+                              <small className={flow.hint}>
+                                Requested date
+                              </small>
+                            )}
+                          </InlineTask>
+                        </span>
+                        <span
+                          className={[styles.muted, styles.status].join(" ")}
+                        >
+                          {taskPresentation(t).status}
+                          {t.status === "PENDING_ASSIGNMENT" && (
+                            <small className={flow.hint}>
+                              {t.managerName
+                                ? `Review: ${t.managerName}`
+                                : "Project manager review"}
+                            </small>
+                          )}
+                          {t.status === "PENDING_ASSIGNMENT" &&
+                            t.allowedActions?.assign && (
+                              <button
+                                className={flow.review}
+                                onClick={() =>
+                                  panel.open({ ...t, target: "ASSIGN" })
+                                }
+                              >
+                                Review assignment
+                              </button>
+                            )}
+                        </span>
+                      </motion.div>
+                    ))}
+                  </div>
+                )}
               </section>
             ))}
           </div>

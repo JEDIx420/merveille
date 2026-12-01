@@ -28,7 +28,12 @@ export async function studioPreferences(
       s.views.some(
         (v: any) =>
           !v ||
-          ["labelFilter", "projectFilter", "assigneeFilter"].some(
+          [
+            "labelFilter",
+            "projectFilter",
+            "assigneeFilter",
+            "priorityFilter",
+          ].some(
             (k) =>
               v[k] !== undefined &&
               (typeof v[k] !== "string" || v[k].length > 200),
@@ -40,14 +45,22 @@ export async function studioPreferences(
           typeof v.name !== "string" ||
           v.name.length > 40 ||
           !["LIST", "BOARD", "CALENDAR"].includes(v.view) ||
-          !["NONE", "STATUS", "ASSIGNEE", "DUE"].includes(v.group) ||
+          !["NONE", "STATUS", "ASSIGNEE", "DUE", "PRIORITY"].includes(
+            v.group,
+          ) ||
           !["COMFORTABLE", "COMPACT"].includes(v.density) ||
           typeof v.search !== "string" ||
           v.search.length > 200 ||
-          !["ALL", "UPCOMING", "OVERDUE", "COMPLETED", "CANCELLED"].includes(
-            v.filter,
-          ) ||
-          !["DUE", "TITLE"].includes(v.sort),
+          ![
+            "ALL",
+            "TODAY",
+            "REVIEW",
+            "UPCOMING",
+            "OVERDUE",
+            "COMPLETED",
+            "CANCELLED",
+          ].includes(v.filter) ||
+          !["DUE", "TITLE", "PRIORITY"].includes(v.sort),
       )
     )
       throw new AuthorizationError(

@@ -1,0 +1,130 @@
+[
+  {
+    "name": "manager creates official assignee and due date",
+    "passed": true
+  },
+  {
+    "name": "checklist persisted through canonical service",
+    "passed": true
+  },
+  {
+    "name": "creator sees work assigned to somebody else",
+    "passed": true
+  },
+  {
+    "name": "assigned scope excludes work assigned to colleagues",
+    "passed": true
+  },
+  {
+    "name": "completion circle completes without opening a dialog",
+    "passed": true
+  },
+  {
+    "name": "completion persisted with one audit event",
+    "passed": true
+  },
+  {
+    "name": "participant failure has explicit retry",
+    "passed": true
+  },
+  {
+    "name": "failed creation preserves draft",
+    "passed": true
+  },
+  {
+    "name": "ADMIN without manager grant creates a suggestion",
+    "passed": true
+  },
+  {
+    "name": "created-by-me includes pending proposal",
+    "passed": true
+  },
+  {
+    "name": "pending tasks do not masquerade as completion controls",
+    "passed": true
+  },
+  {
+    "name": "manager confirmation makes task appear for assignee",
+    "passed": true
+  },
+  {
+    "name": "failed completion rolls back and preserves task",
+    "passed": true
+  },
+  {
+    "name": "retry completion succeeds without dialog",
+    "passed": true
+  },
+  {
+    "name": "private tasks create, complete and reopen inline",
+    "passed": true
+  },
+  {
+    "name": "private task stays out of manager scope",
+    "passed": true
+  },
+  {
+    "name": "unfinished subtasks block completion with an actionable error",
+    "passed": true
+  },
+  {
+    "name": "dark composer at 1440 has no page overflow",
+    "passed": true
+  },
+  {
+    "name": "dark created work at 1440 remains visible",
+    "passed": true
+  },
+  {
+    "name": "dark composer at 768 has no page overflow",
+    "passed": true
+  },
+  {
+    "name": "dark created work at 768 remains visible",
+    "passed": true
+  },
+  {
+    "name": "dark composer at 390 has no page overflow",
+    "passed": true
+  },
+  {
+    "name": "dark created work at 390 remains visible",
+    "passed": true
+  },
+  {
+    "name": "light composer at 1440 has no page overflow",
+    "passed": true
+  },
+  {
+    "name": "light created work at 1440 remains visible",
+    "passed": true
+  },
+  {
+    "name": "light composer at 768 has no page overflow",
+    "passed": true
+  },
+  {
+    "name": "light created work at 768 remains visible",
+    "passed": true
+  },
+  {
+    "name": "light composer at 390 has no page overflow",
+    "passed": true
+  },
+  {
+    "name": "light created work at 390 remains visible",
+    "passed": true
+  },
+  {
+    "name": "external identity cannot access task history",
+    "passed": true
+  },
+  {
+    "name": "membership revocation removes shared work",
+    "passed": true
+  },
+  {
+    "name": "no eligible members is explained without an empty popup",
+    "passed": true
+  }
+]

@@ -19,9 +19,17 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" data-theme="dark" suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{__html:`try{var p=JSON.parse(localStorage.getItem("merveille-appearance")||"null");var t=p&&p.theme;if(t==="light"||t==="dark"||t==="system")document.documentElement.dataset.theme=t==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):t;}catch(e){}`}} /></head>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var p=JSON.parse(localStorage.getItem("merveille-appearance")||"null");var t=p&&p.theme;if(p&&["full","reduced","off"].includes(p.celebrations))document.documentElement.dataset.motion=p.celebrations;if(t==="light"||t==="dark"||t==="system")document.documentElement.dataset.theme=t==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):t;}catch(e){}`,
+          }}
+        />
+      </head>
       <body>
-        <SessionProvider><ExperienceProvider>{children}</ExperienceProvider></SessionProvider>
+        <SessionProvider>
+          <ExperienceProvider>{children}</ExperienceProvider>
+        </SessionProvider>
       </body>
     </html>
   );

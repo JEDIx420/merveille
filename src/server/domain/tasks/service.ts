@@ -1,3 +1,4 @@
+import { assertTaskPriority } from "./priority";
 import { creationRequest } from "./creation-request";
 import { taskExtras } from "@/shared/task-creation";
 import { taskTemplates } from "@/shared/studio/definitions";
@@ -144,6 +145,7 @@ export async function createTask(
   assertTaskAccess(actor, input.projectId);
   await assertProjectOrganisation(db, actor, input.projectId);
   await ArchiveService.assertProjectNotArchived(db, input.projectId);
+  assertTaskPriority(input.priority);
 
   if (
     typeof input.title !== "string" ||
@@ -359,6 +361,8 @@ export async function assignTask(
     );
   }
 
+  assertTaskPriority(input.priority);
+
   // Concurrency check
   if (input.expectedRevision && task.revision !== input.expectedRevision) {
     throw new AuthorizationError(
@@ -367,17 +371,6 @@ export async function assignTask(
     );
   }
 
-  const openSubtasks = await queryFirst<{ cnt: number }>(
-    db,
-    `SELECT COUNT(*) as cnt FROM tasks WHERE parent_task_id = ? AND trashed_at IS NULL AND status NOT IN ('COMPLETED', 'CANCELLED')`,
-    [task.id],
-  );
-  if ((openSubtasks?.cnt ?? 0) > 0) {
-    throw new AuthorizationError(
-      "Complete or cancel all subtasks before completing this task.",
-      "HAS_UNFINISHED_SUBTASKS",
-    );
-  }
 
   // Validate assignee project membership
   const membership = await queryFirst(
@@ -499,17 +492,6 @@ export async function changeTaskDeadline(
     );
   }
 
-  const openSubtasks = await queryFirst<{ cnt: number }>(
-    db,
-    `SELECT COUNT(*) as cnt FROM tasks WHERE parent_task_id = ? AND trashed_at IS NULL AND status NOT IN ('COMPLETED', 'CANCELLED')`,
-    [task.id],
-  );
-  if ((openSubtasks?.cnt ?? 0) > 0) {
-    throw new AuthorizationError(
-      "Complete or cancel all subtasks before completing this task.",
-      "HAS_UNFINISHED_SUBTASKS",
-    );
-  }
 
   if (!isBusinessDate(input.dueDate))
     throw new AuthorizationError("Choose a valid deadline.", "INVALID_INPUT");
@@ -1105,7 +1087,7 @@ export async function getTask(
 ) {
   const task = await queryFirst<any>(
     db,
-    `SELECT t.*, (SELECT title FROM tasks parent WHERE parent.id=t.parent_task_id AND parent.org_id=t.org_id) AS parent_title,
+    `SELECT t.*, (SELECT manager.display_name FROM projects p JOIN users manager ON manager.id=p.manager_user_id WHERE p.id=t.project_id AND p.org_id=t.org_id) AS manager_name, (SELECT title FROM tasks parent WHERE parent.id=t.parent_task_id AND parent.org_id=t.org_id) AS parent_title,
             (SELECT labels_json FROM studio_task_labels l WHERE l.task_id=t.id AND l.org_id=t.org_id AND l.task_scope='PROJECT') AS studio_labels,
             c.display_name as creator_name,
             a.display_name as assignee_name,
@@ -1156,7 +1138,7 @@ export async function getTask(
 
   const subtasks = await query(
     db,
-    `SELECT t.*, (SELECT title FROM tasks parent WHERE parent.id=t.parent_task_id AND parent.org_id=t.org_id) AS parent_title, (SELECT labels_json FROM studio_task_labels l WHERE l.task_id=t.id AND l.org_id=t.org_id AND l.task_scope='PROJECT') AS studio_labels, a.display_name as assignee_name
+    `SELECT t.*, (SELECT manager.display_name FROM projects p JOIN users manager ON manager.id=p.manager_user_id WHERE p.id=t.project_id AND p.org_id=t.org_id) AS manager_name, (SELECT title FROM tasks parent WHERE parent.id=t.parent_task_id AND parent.org_id=t.org_id) AS parent_title, (SELECT labels_json FROM studio_task_labels l WHERE l.task_id=t.id AND l.org_id=t.org_id AND l.task_scope='PROJECT') AS studio_labels, a.display_name as assignee_name, suggested.display_name as proposed_assignee_name
      FROM tasks t
      LEFT JOIN users a ON a.id = t.assignee_user_id
      LEFT JOIN users suggested ON suggested.id = t.proposed_assignee_user_id
@@ -1215,6 +1197,7 @@ export async function listProjectTasks(
 
   let sql = `
     SELECT t.*,
+           (SELECT manager.display_name FROM projects p JOIN users manager ON manager.id=p.manager_user_id WHERE p.id=t.project_id AND p.org_id=t.org_id) AS manager_name,
             (SELECT labels_json FROM studio_task_labels l WHERE l.task_id=t.id AND l.org_id=t.org_id AND l.task_scope='PROJECT') AS studio_labels,
            c.display_name as creator_name,
            a.display_name as assignee_name,

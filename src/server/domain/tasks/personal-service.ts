@@ -1,3 +1,4 @@
+import { assertTaskPriority } from "./priority";
 import { creationRequest } from "./creation-request";
 import { taskExtras } from "@/shared/task-creation";
 import { taskTemplates } from "@/shared/studio/definitions";
@@ -50,6 +51,7 @@ export async function createPersonalTask(
   input: CreatePersonalTaskInput,
   db: D1Database,
 ) {
+  assertTaskPriority(input.priority);
   if (!input.title?.trim() || input.title.length > 300) {
     throw new AuthorizationError("Task title is required.", "INVALID_INPUT");
   }
@@ -199,6 +201,7 @@ export async function updatePersonalTask(
   db: D1Database,
 ) {
   const existing = await getPersonalTask(actor, personalTaskId, db);
+  assertTaskPriority(patch.priority);
   if (
     patch.title !== undefined &&
     (typeof patch.title !== "string" ||
@@ -457,19 +460,25 @@ export async function getMyTasksUnified(
 ) {
   const projectTasks = await query<any>(
     db,
-    `SELECT DISTINCT t.*, (SELECT title FROM tasks parent WHERE parent.id=t.parent_task_id AND parent.org_id=t.org_id) AS parent_title, (SELECT labels_json FROM studio_task_labels l WHERE l.task_id=t.id AND l.org_id=t.org_id AND l.task_scope='PROJECT') AS studio_labels, p.name as project_name, p.code as project_code, u.display_name as assignee_name
+    `SELECT DISTINCT t.*, (SELECT title FROM tasks parent WHERE parent.id=t.parent_task_id AND parent.org_id=t.org_id) AS parent_title, (SELECT labels_json FROM studio_task_labels l WHERE l.task_id=t.id AND l.org_id=t.org_id AND l.task_scope='PROJECT') AS studio_labels, p.name as project_name, p.code as project_code, u.display_name as assignee_name, suggested.display_name as proposed_assignee_name, manager.display_name as manager_name
      FROM tasks t
      JOIN projects p ON p.id = t.project_id
 
      LEFT JOIN users u ON u.id = t.assignee_user_id
+     LEFT JOIN users suggested ON suggested.id = t.proposed_assignee_user_id
+     LEFT JOIN users manager ON manager.id = p.manager_user_id
      WHERE t.trashed_at IS NULL AND t.org_id = ?
        AND (?=1 OR EXISTS(SELECT 1 FROM project_memberships pm WHERE pm.org_id=t.org_id AND pm.project_id=t.project_id AND pm.user_id=? AND pm.is_active=1 AND pm.project_role IN ('MANAGER','TEAM_MEMBER','STAFF')))
-       AND ((? IN ('MY_WORK','ASSIGNED') AND t.assignee_user_id=?) OR (? IN ('MY_WORK','CREATED') AND t.creator_user_id=?) OR (? IN ('MY_WORK','FOLLOWING') AND EXISTS(SELECT 1 FROM task_collaborators tc WHERE tc.task_id=t.id AND tc.user_id=?)))
+       AND ((? IN ('MY_WORK','ASSIGNED') AND t.assignee_user_id=?) OR (? IN ('MY_WORK','CREATED') AND t.creator_user_id=?) OR (? IN ('MY_WORK','FOLLOWING') AND EXISTS(SELECT 1 FROM task_collaborators tc WHERE tc.task_id=t.id AND tc.user_id=?)) OR (?='MY_WORK' AND t.status='PENDING_ASSIGNMENT' AND t.proposed_assignee_user_id=?) OR (?='MY_WORK' AND t.status='PENDING_ASSIGNMENT' AND EXISTS(SELECT 1 FROM project_memberships review_manager WHERE review_manager.org_id=t.org_id AND review_manager.project_id=t.project_id AND review_manager.user_id=? AND review_manager.is_active=1 AND review_manager.project_role='MANAGER')))
        AND p.is_archived = 0 AND p.org_id=t.org_id
      ORDER BY CASE WHEN t.effective_due_date IS NULL THEN 1 ELSE 0 END, t.effective_due_date ASC, t.created_at DESC`,
     [
       actor.orgId,
       hasCapability(actor, "ADMIN") || hasCapability(actor, "OWNER") ? 1 : 0,
+      actor.id,
+      scope,
+      actor.id,
+      scope,
       actor.id,
       scope,
       actor.id,
@@ -501,6 +510,11 @@ export async function getMyTasksUnified(
       labels: JSON.parse(t.studio_labels || "[]"),
       assigneeName: t.assignee_name || "Unassigned",
       assigneeId: t.assignee_user_id,
+      proposedAssigneeId: t.proposed_assignee_user_id,
+      proposedAssigneeName: t.proposed_assignee_name || null,
+      proposedDueDate: t.proposed_due_date,
+      managerName: t.manager_name || null,
+      assignmentPending: t.status === "PENDING_ASSIGNMENT",
       revision: t.revision,
       allowedActions: taskActions(actor, t),
       link: `/projects/${t.project_id}/tasks?taskId=${t.id}`,
@@ -565,11 +579,13 @@ export async function getTeamMemberProjectTasks(
 
   const rows = await query<any>(
     db,
-    `SELECT DISTINCT t.*, (SELECT title FROM tasks parent WHERE parent.id=t.parent_task_id AND parent.org_id=t.org_id) AS parent_title, (SELECT labels_json FROM studio_task_labels l WHERE l.task_id=t.id AND l.org_id=t.org_id AND l.task_scope='PROJECT') AS studio_labels, p.name as project_name, p.code as project_code, u.display_name as assignee_name
+    `SELECT DISTINCT t.*, (SELECT title FROM tasks parent WHERE parent.id=t.parent_task_id AND parent.org_id=t.org_id) AS parent_title, (SELECT labels_json FROM studio_task_labels l WHERE l.task_id=t.id AND l.org_id=t.org_id AND l.task_scope='PROJECT') AS studio_labels, p.name as project_name, p.code as project_code, u.display_name as assignee_name, suggested.display_name as proposed_assignee_name, manager.display_name as manager_name
      FROM tasks t
      JOIN projects p ON p.id = t.project_id
      JOIN project_memberships target_pm ON target_pm.project_id = t.project_id AND target_pm.user_id = ? AND target_pm.is_active = 1
      LEFT JOIN users u ON u.id = t.assignee_user_id
+     LEFT JOIN users suggested ON suggested.id = t.proposed_assignee_user_id
+     LEFT JOIN users manager ON manager.id = p.manager_user_id
      WHERE t.trashed_at IS NULL AND t.org_id = ? AND p.is_archived = 0
        AND (t.assignee_user_id = ? OR EXISTS (SELECT 1 FROM task_collaborators tc WHERE tc.task_id = t.id AND tc.user_id = ?))
      ORDER BY CASE WHEN t.effective_due_date IS NULL THEN 1 ELSE 0 END, t.effective_due_date ASC`,
@@ -596,6 +612,11 @@ export async function getTeamMemberProjectTasks(
       labels: JSON.parse(t.studio_labels || "[]"),
       assigneeName: t.assignee_name || "Unassigned",
       assigneeId: t.assignee_user_id,
+      proposedAssigneeId: t.proposed_assignee_user_id,
+      proposedAssigneeName: t.proposed_assignee_name || null,
+      proposedDueDate: t.proposed_due_date,
+      managerName: t.manager_name || null,
+      assignmentPending: t.status === "PENDING_ASSIGNMENT",
       revision: t.revision,
       allowedActions: taskActions(actor, t),
       link: `/projects/${t.project_id}/tasks?taskId=${t.id}`,

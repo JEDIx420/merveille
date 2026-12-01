@@ -172,7 +172,7 @@ try {
   await a.getByLabel("New task due date", { exact: true }).fill("2026-12-05");
   await a.getByLabel("Task name", { exact: true }).fill("Review site proposal");
   admin.setFailCreate(true);
-  await a.getByRole("button", { name: "Create task", exact: true }).click();
+  await a.getByRole("button", { name: "Request assignment", exact: true }).click();
   await a
     .getByRole("alert")
     .filter({ hasText: "Creation temporarily unavailable" })
@@ -182,7 +182,7 @@ try {
     (await a.getByLabel("Task name", { exact: true }).inputValue()) ===
       "Review site proposal",
   );
-  await a.getByRole("button", { name: "Create task", exact: true }).click();
+  await a.getByRole("button", { name: "Request assignment", exact: true }).click();
   await a
     .getByRole("button", { name: "Review site proposal", exact: true })
     .waitFor();
@@ -216,9 +216,7 @@ try {
   await m
     .getByRole("button", { name: "Review site proposal", exact: true })
     .click();
-  await m
-    .getByRole("button", { name: "Review assignment", exact: true })
-    .click();
+  await m.getByRole("dialog").getByRole("button", {name:"Review assignment",exact:true}).click();
   await m.getByLabel("Assign to", { exact: true }).waitFor();
   await m.getByRole("button", { name: "Save change", exact: true }).click();
   await s.reload();

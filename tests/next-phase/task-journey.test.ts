@@ -82,7 +82,17 @@ it("keeps ADMIN suggestions separate and visible to their creator, then manager 
   expect((await getMyTasksUnified(admin, db, "ASSIGNED")).items).toHaveLength(
     0,
   );
-  expect((await getMyTasksUnified(staff, db)).items).toHaveLength(0);
+  const requested = (await getMyTasksUnified(staff, db)).items;
+  expect(requested).toHaveLength(1);
+  expect(requested[0]).toMatchObject({
+    id: t.id,
+    assigneeId: null,
+    proposedAssigneeId: staff.id,
+    proposedAssigneeName: staff.name,
+    assignmentPending: true,
+    allowedActions: { complete: false, start: false },
+  });
+  expect((await getMyTasksUnified(staff, db, "ASSIGNED")).items).toHaveLength(0);
   await expect(
     assignTask(
       admin,

@@ -1817,3 +1817,138 @@ html[data-motion="reduced"] .completeCircle {
 .parentBack:hover {
   color: var(--ui-text);
 }
+
+/* Responsive studio feedback: selection, pending work and a precise drop target. */
+.row {
+  transition:background-color 160ms ease, box-shadow 180ms ease;
+}
+.row:focus-within:not([data-selected="true"]) {
+  background:var(--ui-surface-subtle);
+  box-shadow:inset 2px 0 var(--studio-accent);
+}
+.completeCircle {
+  position:relative;
+  transition:
+    color 160ms ease,
+    opacity 160ms ease,
+    transform 220ms cubic-bezier(.2,1.3,.4,1);
+}
+.completeCircle[aria-busy="true"] {
+  opacity:.6;
+  transform:scale(.82);
+}
+.completeCircle[aria-busy="true"]::after {
+  content:"";
+  position:absolute;
+  inset:4px 2px;
+  border:2px solid transparent;
+  border-top-color:var(--studio-accent);
+  border-radius:50%;
+  animation:pendingTurn 650ms linear 3;
+  pointer-events:none;
+}
+.completeCircle:active:not(:disabled) {
+  transform:scale(.9);
+}
+.column {
+  transition:background-color 180ms ease, box-shadow 180ms ease;
+}
+.column[data-drop="true"] {
+  background:var(--studio-selection);
+  box-shadow:inset 0 0 0 2px var(--studio-accent);
+}
+.column[data-drop="true"] .statusDot {
+  animation:dropReady 280ms cubic-bezier(.2,.8,.2,1);
+}
+.card {
+  transition:
+    border-color 160ms ease,
+    box-shadow 180ms ease,
+    opacity 160ms ease,
+    transform 180ms cubic-bezier(.2,.8,.2,1);
+}
+.card[data-dragging="true"] {
+  opacity:.35;
+}
+:is(.portfolioCard,.portfolioRow,.projectCard,.drawingCard):focus-within {
+  border-color:var(--studio-accent);
+  box-shadow:0 0 0 1px var(--studio-accent);
+}
+.tabs button {
+  transition:
+    color 160ms ease,
+    background-color 160ms ease,
+    box-shadow 180ms ease,
+    transform 160ms cubic-bezier(.2,.8,.2,1);
+}
+.tabs button:active { transform:scale(.97); }
+.tabs button[aria-selected="true"] > svg {
+  animation:tabConfirm 220ms cubic-bezier(.16,1,.3,1);
+  transform-origin:center;
+}
+.taskNotice:not([data-kind="pending"]) {
+  animation:taskFeedback 220ms cubic-bezier(.16,1,.3,1);
+}
+@media (hover:hover) and (pointer:fine) {
+  .row:hover:not([data-selected="true"]) {
+    box-shadow:inset 2px 0 var(--studio-accent);
+  }
+  .completeCircle:hover:not(:disabled) { transform:scale(1.12); }
+  .completeCircle:active:not(:disabled) { transform:scale(.9); }
+  .card:hover:not([data-dragging="true"]) {
+    transform:translateY(-1px);
+    border-color:var(--ui-control-border);
+    box-shadow:0 6px 18px #00000020;
+  }
+}
+@keyframes pendingTurn { to { transform:rotate(360deg); } }
+@keyframes dropReady {
+  0%,100% { transform:scale(1); }
+  50% { transform:scale(1.35); }
+}
+@keyframes tabConfirm {
+  from { transform:scale(.85); }
+  to { transform:scale(1); }
+}
+@keyframes taskFeedback {
+  from { opacity:0; transform:translate(-50%,6px); }
+  to { opacity:1; transform:translate(-50%,0); }
+}
+:global(html[data-motion="off"]) :is(.completeCircle,.tabs button,.tabs button > svg,.statusDot,.taskNotice),
+:global(html[data-motion="reduced"]) :is(.completeCircle,.tabs button,.tabs button > svg,.statusDot,.taskNotice) {
+  animation:none !important;
+  transition:none !important;
+}
+:global(html[data-motion="off"]) :is(.completeCircle,.tabs button):active,
+:global(html[data-motion="reduced"]) :is(.completeCircle,.tabs button):active,
+:global(html[data-motion="off"]) .completeCircle:hover,
+:global(html[data-motion="reduced"]) .completeCircle:hover,
+:global(html[data-motion="off"]) .card:hover,
+:global(html[data-motion="reduced"]) .card:hover {
+  transform:none !important;
+}
+:global(html[data-motion="off"]) .completeCircle::after,
+:global(html[data-motion="reduced"]) .completeCircle::after { animation:none !important; }
+:global(html[data-motion="off"]) .completeCircle,
+:global(html[data-motion="reduced"]) .completeCircle { transform:none !important; }
+@media (prefers-reduced-motion:reduce) {
+  .completeCircle,
+  .completeCircle::after,
+  .tabs button,
+  .tabs button > svg,
+  .statusDot,
+  .taskNotice {
+    animation:none !important;
+    transition:none !important;
+  }
+  .completeCircle:hover,
+  .completeCircle:active,
+  .tabs button:active,
+  .card:hover,
+  .completeCircle[aria-busy="true"] { transform:none !important; }
+}
+/* Ownership is essential information on phones, not a column to discard. */
+@media (max-width:700px) {
+  .workspace .row > .assignee {display:block;grid-column:2;grid-row:2;font-size:12px;min-width:0;overflow-wrap:anywhere;}
+  .workspace .row > .status {display:block;grid-column:3;grid-row:2;font-size:11px;min-width:0;overflow-wrap:anywhere;}
+}

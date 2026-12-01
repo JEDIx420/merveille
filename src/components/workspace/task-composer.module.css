@@ -96,3 +96,60 @@
     transition: none;
   }
 }
+
+/* A drafting rail appears only while composing, then settles after submission. */
+.composer {
+  position: relative;
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    background-color 180ms ease;
+}
+.composer::before {
+  content:"";
+  position:absolute;
+  top:14px;
+  bottom:14px;
+  left:-1px;
+  width:3px;
+  border-radius:0 3px 3px 0;
+  background:var(--studio-accent);
+  opacity:0;
+  transform:scaleY(.4);
+  transform-origin:center;
+  transition:opacity 180ms ease, transform 220ms cubic-bezier(.16,1,.3,1);
+  pointer-events:none;
+}
+.composer:focus-within {
+  border-color:var(--studio-accent);
+  box-shadow:0 4px 20px #0000000d;
+}
+.composer:focus-within::before {
+  opacity:1;
+  transform:scaleY(1);
+}
+.composer:has(fieldset:disabled)::before {
+  opacity:1;
+  animation:commitRail 600ms ease-in-out 2;
+}
+.row > button[type="submit"] {
+  min-width:112px;
+}
+@keyframes commitRail {
+  0%,100% { transform:scaleY(.6); }
+  50% { transform:scaleY(1); }
+}
+:global(html[data-motion="off"]) .composer,
+:global(html[data-motion="reduced"]) .composer,
+:global(html[data-motion="off"]) .composer::before,
+:global(html[data-motion="reduced"]) .composer::before {
+  animation:none !important;
+  transition:none !important;
+}
+@media (prefers-reduced-motion:reduce) {
+  .composer,
+  .composer::before {
+    animation:none !important;
+    transition:none !important;
+  }
+}

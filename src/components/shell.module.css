@@ -472,3 +472,94 @@
   padding: 6px 22px;
   text-decoration: none;
 }
+
+/* Navigation carries the studio accent; movement confirms an intentional action. */
+.nav a {
+  position: relative;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    box-shadow 180ms ease;
+}
+.nav a svg {
+  transition: transform 180ms cubic-bezier(.2,.8,.2,1), color 160ms ease;
+  transform-origin: center;
+}
+.nav a[aria-current="page"] {
+  box-shadow: inset 3px 0 0 var(--studio-accent);
+}
+.nav a[aria-current="page"] svg {
+  color: var(--studio-accent);
+}
+.projectNav a {
+  transition:
+    color 160ms ease,
+    border-color 180ms ease,
+    background-color 160ms ease;
+}
+.projectNav a[aria-current="page"] {
+  border-bottom-color: var(--studio-accent);
+}
+.workspaceTools > summary,
+.more > summary {
+  transition: color 160ms ease, background-color 160ms ease;
+}
+.workspaceTools[open] > nav,
+.more[open] > div {
+  animation: navigationReveal 180ms cubic-bezier(.2,.8,.2,1);
+  transform-origin: top center;
+}
+.more > summary svg {
+  transition: transform 180ms cubic-bezier(.2,.8,.2,1);
+}
+.more[open] > summary svg {
+  transform: rotate(180deg);
+}
+.route {
+  animation: workspaceArrive 180ms ease-out;
+}
+@media (hover:hover) and (pointer:fine) {
+  .nav a:hover svg {
+    transform: translateX(2px);
+    color: var(--studio-accent);
+  }
+  .nav a:active svg {
+    transform: translateX(1px) scale(.94);
+  }
+  .projectNav a:hover {
+    color: var(--ui-text);
+    border-bottom-color: var(--ui-control-border);
+  }
+  .projectNav a[aria-current="page"]:hover {
+    border-bottom-color: var(--studio-accent);
+  }
+}
+@keyframes navigationReveal {
+  from { opacity:0; transform:translateY(-4px); }
+  to { opacity:1; transform:translateY(0); }
+}
+@keyframes workspaceArrive {
+  from { opacity:.65; transform:translateY(3px); }
+  to { opacity:1; transform:translateY(0); }
+}
+:global(html[data-motion="off"]) :is(.route,.nav a svg,.workspaceTools > summary svg,.more > summary svg,.workspaceTools[open] > nav,.more[open] > div),
+:global(html[data-motion="reduced"]) :is(.route,.nav a svg,.workspaceTools > summary svg,.more > summary svg,.workspaceTools[open] > nav,.more[open] > div) {
+  animation:none !important;
+  transition:none !important;
+}
+:global(html[data-motion="off"]) .nav a:hover svg,
+:global(html[data-motion="reduced"]) .nav a:hover svg {
+  transform:none;
+}
+@media (prefers-reduced-motion:reduce) {
+  .route,
+  .nav a svg,
+  .workspaceTools > summary svg,
+  .more > summary svg,
+  .workspaceTools[open] > nav,
+  .more[open] > div {
+    animation:none !important;
+    transition:none !important;
+  }
+  .nav a:hover svg { transform:none; }
+}

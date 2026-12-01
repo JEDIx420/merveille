@@ -12,6 +12,7 @@ import {
 } from "@/components/ui";
 import { formatBusinessTimestamp } from "@/shared/config";
 import styles from "./workspace.module.css";
+import flow from "./task-flow.module.css";
 import { TaskComposer } from "./task-composer";
 import { StudioTaskControls } from "./studio-controls";
 export type TaskRef = {
@@ -117,6 +118,7 @@ function TaskPanel({
   }
   const personal = selected.scope === "PERSONAL";
   const requestId = useRef(0);
+  const assignmentLoaded = useRef(false);
   async function load() {
     const n = ++requestId.current;
     try {
@@ -129,6 +131,13 @@ function TaskPanel({
       );
       if (n !== requestId.current) return;
       setData(d);
+      if (selected.target === "ASSIGN" && !assignmentLoaded.current) {
+        setPerson(
+          d.task.proposed_assignee_user_id || d.task.assignee_user_id || "",
+        );
+        setDate(d.task.proposed_due_date || d.task.effective_due_date || "");
+        assignmentLoaded.current = true;
+      }
       if (personal) {
         const result = await readResponse(await fetch("/api/my-tasks"));
         setProjects(result.internalProjects || []);
@@ -327,17 +336,21 @@ function TaskPanel({
           <div className={styles.muted}>
             {personal
               ? "Only you can see this task"
-              : `${t.assignee_name || "Unassigned"} · Shared project task`}
+              : `${t.assignee_name || t.proposed_assignee_name || "No person selected"}${t.status === "PENDING_ASSIGNMENT" ? " · Awaiting manager confirmation" : " · Shared project task"}`}
           </div>
           {!personal && t.status === "PENDING_ASSIGNMENT" && (
             <div className={styles.taskNotice} data-kind="pending">
               <p>
-                Needs assignment · Project manager review
+                Awaiting manager confirmation
                 {t.proposed_assignee_name
                   ? ` · Suggested: ${t.proposed_assignee_name}`
                   : ""}
                 {t.proposed_due_date ? ` · ${t.proposed_due_date}` : ""}
               </p>
+              <small className={flow.hint}>
+                Review: {t.manager_name || "Project manager"}. Official
+                assignment is confirmed by this manager.
+              </small>
               {allowed.assign && (
                 <button
                   onClick={() => {
@@ -359,13 +372,22 @@ function TaskPanel({
                 {t.status === "TODO"
                   ? "To do"
                   : t.status === "PENDING_ASSIGNMENT"
-                    ? "Needs assignment"
+                    ? "Awaiting confirmation"
                     : t.status.replaceAll("_", " ").toLowerCase()}
               </dd>
             </div>
             <div>
-              <dt>Due date</dt>
-              <dd>{t.effective_due_date || t.due_date || "No date"}</dd>
+              <dt>
+                {!t.effective_due_date && t.proposed_due_date
+                  ? "Requested due date"
+                  : "Due date"}
+              </dt>
+              <dd>
+                {t.effective_due_date ||
+                  t.due_date ||
+                  t.proposed_due_date ||
+                  "No date"}
+              </dd>
             </div>
             <div>
               <dt>Priority</dt>
@@ -601,8 +623,18 @@ function TaskPanel({
                   {c.title}
                 </TaskLink>
                 <small>
-                  {personal ? "You" : c.assignee_name || "Needs assignment"} ·{" "}
-                  {c.effective_due_date || c.due_date || "No date"}
+                  {personal
+                    ? "You"
+                    : c.assignee_name ||
+                      (c.proposed_assignee_name
+                        ? `${c.proposed_assignee_name} · requested`
+                        : "No person selected")}{" "}
+                  ·{" "}
+                  {c.effective_due_date ||
+                    c.due_date ||
+                    (c.proposed_due_date
+                      ? `${c.proposed_due_date} · requested`
+                      : "No date")}
                 </small>
               </div>
             ))}

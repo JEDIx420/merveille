@@ -427,10 +427,11 @@ button svg {
 :is(.btn-primary, .btn-secondary, .btn-danger):active:not(:disabled) { transform: translateY(1px); }
 :is(.card, .surface-panel) { box-shadow: 0 2px 6px #10182803; }
 
-html[data-theme] { transition: background-color 150ms ease, color 150ms ease; }
+/* Theme tokens switch together; interpolating only the canvas creates mixed-theme frames. */
+html[data-theme] { transition: none; }
 @media print { :root[data-theme] { color-scheme:light; --ui-canvas:white; --ui-surface:white; --ui-text:#101828; --ui-text-secondary:#475467; --ui-text-muted:#667085; --ui-divider:#ddd; } }
 /* Personal quiet preferences also reduce interface motion, without hiding feedback. */
-html[data-motion="off"] *, html[data-motion="reduced"] * {animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important}
+html[data-motion="off"],html[data-motion="reduced"],html[data-motion="off"] *,html[data-motion="reduced"] *,html[data-motion="off"] *::before,html[data-motion="reduced"] *::before,html[data-motion="off"] *::after,html[data-motion="reduced"] *::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
 
 /* Shared control geometry also covers retained specialist workflows. */
 select:not([multiple]) {

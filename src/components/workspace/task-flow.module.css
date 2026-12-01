@@ -1,0 +1,161 @@
+.heading {
+  display: grid;
+  gap: 5px;
+}
+.heading h1,
+.heading h2 {
+  margin: 0;
+}
+.summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--ui-text-muted);
+  font-size: 12px;
+}
+.summary progress {
+  width: 88px;
+  height: 4px;
+  appearance: none;
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--ui-divider);
+}
+.summary progress::-webkit-progress-bar {
+  background: var(--ui-divider);
+}
+.summary progress::-webkit-progress-value {
+  background: var(--ui-success);
+  border-radius: 4px;
+  transition: width 240ms ease;
+}
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.identity > span:last-child {
+  display: grid;
+  gap: 3px;
+}
+.hint {
+  display: block;
+  font-size: 10px;
+  color: var(--ui-text-muted);
+  font-weight: 400;
+  line-height: 1.4;
+}
+.requested {
+  border-left: 2px solid var(--ui-warning);
+  padding-left: 7px;
+}
+.review {
+  font-size: 11px !important;
+  color: var(--ui-link) !important;
+  text-align: left;
+  padding: 4px 0;
+}
+.priority {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--ui-surface-subtle);
+  color: var(--ui-text-secondary);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.priority[data-priority="URGENT"] {
+  color: var(--ui-danger);
+  background: var(--ui-danger-bg);
+}
+.priority[data-priority="HIGH"] {
+  color: var(--ui-warning);
+  background: var(--ui-warning-bg);
+}
+.selection {
+  width: 14px !important;
+  height: 14px !important;
+  min-width: 14px !important;
+  margin: 0 8px 0 0;
+  accent-color: var(--ui-focus);
+}
+.bulk {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-focus);
+  border-radius: 8px;
+  font-size: 12px;
+  box-shadow: 0 4px 18px #0001;
+}
+.bulk button {
+  font-size: 12px;
+}
+.group {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 10px 0;
+  text-align: left;
+}
+.group svg {
+  transition: transform 180ms ease;
+}
+.group[aria-expanded="false"] svg {
+  transform: rotate(-90deg);
+}
+.group span {
+  font-size: 11px;
+  color: var(--ui-text-muted);
+}
+.display {
+  display: grid;
+  gap: 12px;
+}
+.display label {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+}
+.shortcuts {
+  font-size: 11px;
+  color: var(--ui-text-muted);
+}
+.receipt {
+  padding: 8px 0;
+  font-size: 12px;
+  color: var(--ui-success);
+}
+@media (prefers-reduced-motion: reduce) {
+  .group svg,
+  .summary progress::-webkit-progress-value {
+    transition: none;
+  }
+}
+:global(html[data-motion="off"]) .group svg,
+:global(html[data-motion="reduced"]) .group svg {
+  transition: none;
+}
+.selectionBar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--ui-text-muted);
+}
+.selectionBar button {
+  font-size: 12px;
+  padding: 4px 0;
+  color: var(--ui-text-secondary);
+}
+:global(html[data-motion="off"]) .summary progress::-webkit-progress-value,
+:global(html[data-motion="reduced"]) .summary progress::-webkit-progress-value {
+  transition: none;
+}

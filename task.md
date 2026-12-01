@@ -1,3 +1,7 @@
+# Ownership and interaction quality — 1 December 2026
+
+Live diagnosis confirmed selected person/date persisted as a proposal while the list discarded them. Implemented truthful requested ownership/date presentation, manager review queue and prefill, priority workflows, consolidated Display controls, collapsing groups, guarded filtered bulk actions, shortcuts and shared finite motion. Fixed hidden mobile ownership and mixed-theme quiet-mode frames. 190 unit tests, 16 workerd groups, 106 service-backed browser checks, 280 studio checks and 264 broader records passed. Updated Preview and hosted recheck tracked in [current evidence](docs/next-phase/evidence/ownership-interaction.md).
+
 # Daily workspace — 1 December 2026
 
 Implemented the approved [daily-workspace amendment](docs/design/daily-workspace.md): compact project-aware task creation, usable subtasks, recoverable Trash, quick draft projects, profile editing and actual completion celebrations. Verification/deployment status is recorded in [current evidence](docs/next-phase/evidence/daily-workspace.md). Source `88ac062` is deployed to protected studio Preview `e9d3be04-c660-415c-a0ea-c80fd54df662`; migration 0031 and ten Access checks passed. 181 unit tests, 16 workerd groups, 62 service-backed browser checks, 280 studio checks and 264 broader records passed. Signed-in hosted review awaits fresh Access email-code login. Original UAT and provider/recovery gates remain separate.

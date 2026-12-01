@@ -21,6 +21,9 @@ export function TaskComposer({
   onCreated: (task: TaskRef) => void;
   onDirty?: (dirty: boolean) => void;
 }) {
+  const [receipt, setReceipt] = useState("");
+  const [priority, setPriority] = useState("MEDIUM");
+  const contextProject = useRef(projectId || "");
   const { principal } = useSession();
   const [project, setProject] = useState(projectId || ""),
     [projects, setProjects] = useState<any[]>([]);
@@ -63,7 +66,9 @@ export function TaskComposer({
   useEffect(() => {
     let cancelled = false;
     setPeople([]);
-    setAssignee(manager ? defaultAssignee || "" : "");
+    if (contextProject.current !== project || !assignee)
+      setAssignee(manager ? defaultAssignee || "" : "");
+    contextProject.current = project;
     setPeopleError("");
     if (!project) return;
     setLoadingPeople(true);
@@ -97,6 +102,7 @@ export function TaskComposer({
     setError("");
     const payload = {
       title,
+      priority,
       description,
       checklist: checklist.split("\n").filter((v) => v.trim()),
       labels: selectedLabels,
@@ -128,13 +134,19 @@ export function TaskComposer({
           },
         ),
       );
+      setReceipt(
+        (d.status || d.task?.status) === "PENDING_ASSIGNMENT"
+          ? `${title} · Requested for ${people.find((p) => p.id === assignee)?.name || "manager assignment"}${due ? ` · ${due}` : ""}. Awaiting manager confirmation.`
+          : `${title} · Created${assignee ? ` for ${people.find((p) => p.id === assignee)?.name || "selected person"}` : ""}.`,
+      );
       setTitle("");
+      setPriority("MEDIUM");
       setDue("");
       setDescription("");
       setChecklist("");
       setTemplate("");
       setLabels([]);
-      setAssignee(manager ? defaultAssignee || "" : "");
+      // Keep the person for consecutive tasks in the same project.
       requestKey.current = "";
       window.dispatchEvent(new Event("workspace:changed"));
       onCreated({
@@ -154,6 +166,18 @@ export function TaskComposer({
       className={styles.composer}
       aria-label={parentTaskId ? "Create subtask" : "Create task"}
     >
+      {receipt && (
+        <p
+          role="status"
+          style={{
+            fontSize: 12,
+            color: "var(--ui-success)",
+            margin: "0 0 8px",
+          }}
+        >
+          {receipt}
+        </p>
+      )}
       <fieldset disabled={busy}>
         <input
           className={styles.title}
@@ -220,6 +244,20 @@ export function TaskComposer({
           <ToolPopover label="More options">
             <div className={styles.options}>
               <label>
+                Priority
+                <StudioSelect
+                  aria-label="New task priority"
+                  value={priority}
+                  onChange={(e) => setPriority(e.target.value)}
+                >
+                  {["LOW", "MEDIUM", "HIGH", "URGENT"].map((p) => (
+                    <option key={p} value={p}>
+                      {p[0] + p.slice(1).toLowerCase()}
+                    </option>
+                  ))}
+                </StudioSelect>
+              </label>
+              <label>
                 Description
                 <textarea
                   aria-label="New task description"
@@ -283,7 +321,13 @@ export function TaskComposer({
             </div>
           </ToolPopover>
           <Button type="submit" disabled={busy || !title.trim()}>
-            {busy ? "Creating…" : parentTaskId ? "Add subtask" : "Create task"}
+            {busy
+              ? "Creating…"
+              : parentTaskId
+                ? "Add subtask"
+                : project && !manager
+                  ? "Request assignment"
+                  : "Create task"}
           </Button>
         </div>
         <small className={styles.hint}>

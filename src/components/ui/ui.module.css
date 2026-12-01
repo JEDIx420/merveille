@@ -459,3 +459,99 @@
 
 .sideDialog[open]{animation:panelIn 240ms cubic-bezier(.2,.8,.2,1)}
 @media(prefers-reduced-motion:reduce){.dialog[open],.sideDialog[open]{animation:none}.button{transition:none}}
+
+/* Studio interaction rhythm: a short press, a clear response, then stillness. */
+.button {
+  position: relative;
+  isolation: isolate;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 180ms ease,
+    transform 180ms cubic-bezier(.2,.8,.2,1);
+}
+.button:active:not(:disabled) {
+  transform: translateY(1px) scale(.98);
+  box-shadow: none;
+}
+.button > svg {
+  transition: transform 180ms cubic-bezier(.2,.8,.2,1);
+  transform-origin: center;
+}
+.button:disabled {
+  transform: none;
+  box-shadow: none;
+}
+.priorityLink {
+  border-radius: 6px;
+  transition: background-color 160ms ease;
+}
+.dialog[open] {
+  animation: dialogArrive 220ms cubic-bezier(.2,.8,.2,1);
+  transform-origin: 50% 45%;
+}
+.dialog[open]::backdrop {
+  animation: backdropArrive 180ms ease-out;
+}
+.sideDialog[open] {
+  animation: panelArrive 240ms cubic-bezier(.16,1,.3,1);
+  transform-origin: right center;
+}
+.successNotice,
+.error {
+  animation: messageArrive 180ms cubic-bezier(.2,.8,.2,1);
+}
+@media (hover:hover) and (pointer:fine) {
+  .button:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px #00000018;
+  }
+  .button:hover:not(:disabled) > svg {
+    transform: scale(1.06);
+  }
+  .button:active:not(:disabled) {
+    transform: translateY(1px) scale(.98);
+    box-shadow: none;
+  }
+  .priorityLink:hover {
+    background: var(--ui-surface-subtle);
+  }
+}
+@keyframes dialogArrive {
+  from { opacity:0; transform:translateY(8px) scale(.985); }
+  to { opacity:1; transform:translateY(0) scale(1); }
+}
+@keyframes panelArrive {
+  from { opacity:.6; transform:translateX(30px); }
+  to { opacity:1; transform:translateX(0); }
+}
+@keyframes backdropArrive {
+  from { opacity:0; }
+  to { opacity:1; }
+}
+@keyframes messageArrive {
+  from { opacity:0; transform:translateY(4px); }
+  to { opacity:1; transform:translateY(0); }
+}
+:global(html[data-motion="off"]) :is(.button,.button > svg,.dialog[open],.successNotice,.error),
+:global(html[data-motion="reduced"]) :is(.button,.button > svg,.dialog[open],.successNotice,.error) {
+  animation:none !important;
+  transition:none !important;
+  transform:none !important;
+}
+:global(html[data-motion="off"]) .dialog[open]::backdrop,
+:global(html[data-motion="reduced"]) .dialog[open]::backdrop {
+  animation:none !important;
+}
+@media (prefers-reduced-motion:reduce) {
+  .button,
+  .button > svg,
+  .dialog[open],
+  .dialog[open]::backdrop,
+  .successNotice,
+  .error {
+    animation:none !important;
+    transition:none !important;
+    transform:none !important;
+  }
+}

@@ -19,6 +19,10 @@ export function InlineTask({
     [reason, setReason] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
+  const [assignmentDate, setAssignmentDate] = useState(""),
+    [projectPeople, setProjectPeople] = useState<any[]>([]),
+    [peopleLoading, setPeopleLoading] = useState(false),
+    [peopleReady, setPeopleReady] = useState(false);
   const personal = task.scope === "PERSONAL";
   const permitted = personal
     ? field !== "assignee"
@@ -64,7 +68,7 @@ export function InlineTask({
               : {
                   action: "ASSIGN",
                   assigneeUserId: value,
-                  dueDate: task.dueDate,
+                  dueDate: assignmentDate,
                   reason,
                   expectedRevision: task.revision,
                 };
@@ -90,12 +94,32 @@ export function InlineTask({
       onOpenChange={(v) => {
         setOpen(v);
         if (v) {
+          setAssignmentDate(task.dueDate || task.proposedDueDate || "");
+          if (field === "assignee" && task.projectId) {
+            setPeopleLoading(true);
+            setPeopleReady(false);
+            setProjectPeople([]);
+            fetch(`/api/projects/${task.projectId}/participants`)
+              .then(readResponse)
+              .then((d) => {
+                setPeopleReady(true);
+                return setProjectPeople(
+                  (d.participants || []).filter((p: any) =>
+                    p.roles?.some((r: string) =>
+                      ["MANAGER", "TEAM_MEMBER", "STAFF"].includes(r),
+                    ),
+                  ),
+                );
+              })
+              .catch((e) => setError(e.message))
+              .finally(() => setPeopleLoading(false));
+          }
           setValue(
             field === "title"
               ? task.title
               : field === "due"
                 ? task.dueDate || ""
-                : task.assigneeId || "",
+                : task.assigneeId || task.proposedAssigneeId || "",
           );
           setError("");
         }
@@ -125,12 +149,13 @@ export function InlineTask({
             >
               {field === "assignee" ? (
                 <select
+                  disabled={peopleLoading || (!!task.projectId && !peopleReady)}
                   required
                   value={value}
                   onChange={(e) => setValue(e.target.value)}
                 >
                   <option value="">Choose a person</option>
-                  {members.map((m) => (
+                  {(task.projectId ? projectPeople : members).map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.name}
                     </option>
@@ -146,23 +171,44 @@ export function InlineTask({
                 />
               )}
             </Field>
-            {!personal && field !== "title" && (
-              <Field label="Reason">
+            {field === "assignee" && (
+              <Field label="Assignment due date">
                 <input
+                  type="date"
                   required
+                  value={assignmentDate}
+                  onChange={(e) => setAssignmentDate(e.target.value)}
+                />
+              </Field>
+            )}
+            {!personal && field !== "title" && (
+              <Field
+                label={field === "assignee" ? "Reason (optional)" : "Reason"}
+              >
+                <input
+                  required={field !== "assignee"}
                   value={reason}
                   maxLength={300}
                   onChange={(e) => setReason(e.target.value)}
                 />
               </Field>
             )}
-            {field === "assignee" && !task.dueDate ? (
-              <p>Set a due date before assigning from this view.</p>
-            ) : (
-              <Button disabled={busy} type="submit">
-                {busy ? "Saving…" : "Save change"}
-              </Button>
-            )}
+            <Button
+              disabled={
+                busy ||
+                peopleLoading ||
+                (field === "assignee" &&
+                  !!task.projectId &&
+                  (!peopleReady || !projectPeople.length))
+              }
+              type="submit"
+            >
+              {busy
+                ? "Saving…"
+                : peopleLoading
+                  ? "Loading people…"
+                  : "Save change"}
+            </Button>
             {error && <p role="alert">{error}</p>}
             <Popover.Close type="button" className={styles.chip}>
               Cancel
