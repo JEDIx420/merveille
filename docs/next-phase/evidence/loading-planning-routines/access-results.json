@@ -1,0 +1,82 @@
+[
+  {
+    "url": "https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview",
+    "status": 302,
+    "protectedByAccess": true
+  },
+  {
+    "url": "https://studio-merveille-web-staging.rhelo-bible.workers.dev/waiting/automations",
+    "status": 302,
+    "protectedByAccess": true
+  },
+  {
+    "url": "https://studio-merveille-web-staging.rhelo-bible.workers.dev/insights",
+    "status": 302,
+    "protectedByAccess": true
+  },
+  {
+    "url": "https://studio-merveille-web-staging.rhelo-bible.workers.dev/projects/private-project/timeline",
+    "status": 302,
+    "protectedByAccess": true
+  },
+  {
+    "url": "https://studio-merveille-web-staging.rhelo-bible.workers.dev/api/session",
+    "status": 302,
+    "protectedByAccess": true
+  },
+  {
+    "url": "https://studio-merveille-web-staging.rhelo-bible.workers.dev/api/automations",
+    "status": 302,
+    "protectedByAccess": true
+  },
+  {
+    "url": "https://studio-merveille-web-staging.rhelo-bible.workers.dev/api/my-tasks?scope=MY_WORK",
+    "status": 302,
+    "protectedByAccess": true
+  },
+  {
+    "url": "https://studio-merveille-web-staging.rhelo-bible.workers.dev/api/projects/private-project/planning",
+    "status": 302,
+    "protectedByAccess": true
+  },
+  {
+    "url": "https://59c5029a-merveille-web-staging.rhelo-bible.workers.dev/overview",
+    "status": 302,
+    "protectedByAccess": true
+  },
+  {
+    "url": "https://59c5029a-merveille-web-staging.rhelo-bible.workers.dev/waiting/automations",
+    "status": 302,
+    "protectedByAccess": true
+  },
+  {
+    "url": "https://59c5029a-merveille-web-staging.rhelo-bible.workers.dev/insights",
+    "status": 302,
+    "protectedByAccess": true
+  },
+  {
+    "url": "https://59c5029a-merveille-web-staging.rhelo-bible.workers.dev/projects/private-project/timeline",
+    "status": 302,
+    "protectedByAccess": true
+  },
+  {
+    "url": "https://59c5029a-merveille-web-staging.rhelo-bible.workers.dev/api/session",
+    "status": 302,
+    "protectedByAccess": true
+  },
+  {
+    "url": "https://59c5029a-merveille-web-staging.rhelo-bible.workers.dev/api/automations",
+    "status": 302,
+    "protectedByAccess": true
+  },
+  {
+    "url": "https://59c5029a-merveille-web-staging.rhelo-bible.workers.dev/api/my-tasks?scope=MY_WORK",
+    "status": 302,
+    "protectedByAccess": true
+  },
+  {
+    "url": "https://59c5029a-merveille-web-staging.rhelo-bible.workers.dev/api/projects/private-project/planning",
+    "status": 302,
+    "protectedByAccess": true
+  }
+]

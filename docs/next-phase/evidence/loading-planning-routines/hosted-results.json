@@ -1,0 +1,89 @@
+{
+  "date": "2026-12-01",
+  "sourceCommit": "3d396ec",
+  "deployment": "59c5029a-e73c-4fb3-a331-08578003fa2e",
+  "alias": "https://studio-merveille-web-staging.rhelo-bible.workers.dev",
+  "unique": "https://59c5029a-merveille-web-staging.rhelo-bible.workers.dev",
+  "identity": "Existing individually invited ADMIN; no project-manager grant added",
+  "checks": [
+    {
+      "name": "Signed-in Home reload reaches existing task and weekly progress content",
+      "passed": true
+    },
+    {
+      "name": "Find anything opens the exact canonical task",
+      "passed": true
+    },
+    {
+      "name": "Task planning remains read-only for an ADMIN without a project-manager grant",
+      "passed": true
+    },
+    {
+      "name": "Task-panel Timeline link closes the modal before navigation",
+      "passed": true
+    },
+    {
+      "name": "Timeline preserves requested owner/date while leaving unconfirmed work unscheduled",
+      "passed": true
+    },
+    {
+      "name": "Planning Help opens the dependencies guide",
+      "passed": true
+    },
+    {
+      "name": "Private routine saves and persists after reload without an AI key",
+      "passed": true
+    },
+    {
+      "name": "Manual preview creates exactly one actual private task with the displayed date",
+      "passed": true
+    },
+    {
+      "name": "Created task opens canonically and is explicitly private",
+      "passed": true
+    },
+    {
+      "name": "Fictional created task is moved through recoverable Trash and has Restore available",
+      "passed": true
+    },
+    {
+      "name": "Fictional routine remains paused after reload; run history persists",
+      "passed": true
+    },
+    {
+      "name": "Routine contextual Help opens the manual-run guide",
+      "passed": true
+    },
+    {
+      "name": "Final Home rendering and original project records remain available",
+      "passed": true
+    }
+  ],
+  "fictionalEffects": {
+    "privateTasksCreated": 1,
+    "taskMovedToRecoverableTrash": true,
+    "routineLeftPaused": true,
+    "runHistoryPreserved": true
+  },
+  "realProjectMutations": false,
+  "managerMutationsVerifiedHosted": false,
+  "teamAcceptance": "not-run",
+  "startup": {
+    "firstUpdatedHomeReadyMs": 7454,
+    "warmHomeReadyMs": [
+      4028,
+      4541
+    ],
+    "minuteLongDelayReproduced": false,
+    "coldLoadOrCWV": false,
+    "note": "Includes browser automation overhead; no statistically supported speed improvement claimed"
+  },
+  "accessRedirects": 16,
+  "originalUat": {
+    "version": "364b339c-36d3-4b6f-8362-1516e9cd2d19",
+    "percentage": 100,
+    "unchanged": true
+  },
+  "scheduledSharedExecutionEnabled": false,
+  "geminiEnabled": false
+}

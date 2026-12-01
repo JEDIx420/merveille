@@ -1,10 +1,12 @@
 # Loading, planning and private routines — 1 December 2026
 
-The [latest slice](docs/design/loading-planning-routines.md) is implemented and locally verified on `codex/studio-workspace`. Uniform skeletons/typography, critical loading request improvements, real task dependency Timeline/milestones, actionable bottlenecks and keyless private Run now are complete. Browser review repaired date sizing, milestone clipping, hidden mobile search and client search result loss. Migration 0032 applied after a private export; original UAT code and jobs were unchanged.
+The [latest slice](docs/design/loading-planning-routines.md) is implemented and verified on `codex/studio-workspace`. Source `3d396ec` is deployed to protected [studio Preview](https://studio-merveille-web-staging.rhelo-bible.workers.dev), version `59c5029a-e73c-4fb3-a331-08578003fa2e`. Uniform skeletons/typography, bounded critical reads, dependency Timeline/milestones, actionable bottlenecks and keyless private Run now are complete. Browser review repaired date sizing, milestone clipping, mobile search, client search results, task-to-Timeline handoff and requested ownership/date metadata. Migration 0032 applied after a private export; original UAT code and jobs were unchanged.
 
 230 tests, 19 workerd groups, 206 canonical browser checks, 58 delayed loading checks, 282 studio checks, 282 broader rendered records, twenty private HTTP checks and build/typecheck/handoff passed. [Detailed evidence](docs/next-phase/evidence/loading-planning-routines.md) separates local results from hosted and team acceptance.
 
-**Next exact action:** Deploy this compiled source to protected studio Preview, run real invited-identity loading/search/Timeline and a fictional private routine create/run/reload/cleanup journey, then record Access coverage and unchanged original UAT. Unattended/shared automation and Gemini remain gated; private Run now is explicit user task creation.
+Actual invited-identity review verified a fictional routine save/run/reload, canonical private task creation, recoverable Trash cleanup, persisted pause/history, Home/search/Timeline and relevant Help. Sixteen Access redirects and original UAT at 100% passed. Warm Home observations were about 4–4.5 seconds; the reported minute-long delay was not reproduced and no CWV/speedup claim is made.
+
+**Next exact action:** Team reviews the live studio using distinct real invited identities and fictional work, particularly manager dependency edits and recipient completion. Unattended/shared automation and Gemini retain their separate activation gates; private Run now is available without a key. Carry forward representative Free CPU/account capacity, monitored backups, populated recovery and company installation checks.
 
 # Actionable Inbox, insights and Help — 1 December 2026
 

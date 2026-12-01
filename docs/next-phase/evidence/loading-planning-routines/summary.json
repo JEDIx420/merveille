@@ -1,7 +1,7 @@
 {
   "date": "2026-12-01",
   "branch": "codex/studio-workspace",
-  "sourceCommit": "pending-source-commit",
+  "sourceCommit": "3d396ec",
   "local": {
     "unitTests": 230,
     "testFiles": 46,
@@ -30,12 +30,19 @@
     "privateExportSha256": "b2577e44916e52f41a94cad12a6ad7b91e7e70ffdf9a0badd6ecd718b478435f"
   },
   "hosted": {
-    "status": "pending-deployment-and-real-browser-checks",
+    "status": "passed scoped real invited-identity journey",
     "preview": "https://studio-merveille-web-staging.rhelo-bible.workers.dev",
     "originalUatVersion": "364b339c-36d3-4b6f-8362-1516e9cd2d19",
     "scheduledSharedAutomation": false,
     "gemini": false,
-    "initialDeployment": "229a375f-88c5-48a9-9419-01bd304c0c76"
+    "initialDeployment": "229a375f-88c5-48a9-9419-01bd304c0c76",
+    "sourceCommit": "3d396ec",
+    "previewDeployment": "59c5029a-e73c-4fb3-a331-08578003fa2e",
+    "unique": "https://59c5029a-merveille-web-staging.rhelo-bible.workers.dev",
+    "accessRedirects": 16,
+    "originalUatUnchanged": true,
+    "privateRunNowVerified": true,
+    "realProjectMutations": false
   },
   "teamAcceptance": "not-run",
   "remainingGates": [

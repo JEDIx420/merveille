@@ -12,7 +12,7 @@
     "docs/remediation/manifest.json",
     "docs/implementation/manifest.json"
   ],
-  "status": "Shared skeletons/typography, bounded startup reads, dependency planning and keyless private Run now implemented and locally verified; additive staging migration 0032 applied. Protected studio deployment/browser review in progress. Original UAT and unattended/shared automation/Gemini/team/Free/recovery gates remain separate.",
+  "status": "Shared skeletons/typography, bounded critical loading, dependency planning and keyless private Run now implemented and verified locally and on protected studio Preview. Original UAT unchanged. Unattended/shared automation, Gemini and multi-person UAT/Free CPU/recovery gates remain separate.",
   "constraints": {
     "cloudflarePlan": "free",
     "paidFallback": false,
@@ -323,7 +323,7 @@
     "branch": "codex/studio-workspace",
     "implementation": "passed",
     "localVerification": "passed: 230 unit tests, 19 workerd groups, 206 canonical browser checks, 58 delayed loading checks, 282 studio checks, 282 broader records, 20 private HTTP checks, Workers build/typecheck/handoff",
-    "hostedVerification": "in-progress",
+    "hostedVerification": "passed scoped real invited-identity Home/search/Timeline/Help and private routine create/run/reload/pause/Trash journey; 16 Access redirects; original UAT unchanged",
     "teamAcceptance": "not-run",
     "evidence": [
       "docs/design/loading-planning-routines.md",
@@ -334,6 +334,9 @@
     "privateRunNow": true,
     "scheduledSharedExecutionEnabled": false,
     "geminiEnabled": false,
-    "preview": "https://studio-merveille-web-staging.rhelo-bible.workers.dev"
+    "preview": "https://studio-merveille-web-staging.rhelo-bible.workers.dev",
+    "sourceCommit": "3d396ec",
+    "previewDeployment": "59c5029a-e73c-4fb3-a331-08578003fa2e",
+    "originalUatUnchanged": true
   }
 }
