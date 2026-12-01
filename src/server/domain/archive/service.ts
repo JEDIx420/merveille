@@ -74,7 +74,7 @@ export class ArchiveService {
       );
     const tasks = await queryFirst<any>(
       db,
-      "SELECT COUNT(*) AS n FROM tasks WHERE project_id=? AND status NOT IN('COMPLETED','CANCELLED')",
+      "SELECT COUNT(*) AS n FROM tasks WHERE trashed_at IS NULL AND project_id=? AND status NOT IN('COMPLETED','CANCELLED')",
       [params.projectId],
     );
     const snags = await queryFirst<any>(

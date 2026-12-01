@@ -1,3 +1,4 @@
+import { creationRequest } from "./creation-request";
 import { taskExtras } from "@/shared/task-creation";
 import { taskTemplates } from "@/shared/studio/definitions";
 import { taskActions } from "./actions";
@@ -21,6 +22,7 @@ import { createTask, computeIsOverdue } from "./service";
 import { recordAuditEvent } from "@/server/domain/identity/service";
 
 export interface CreatePersonalTaskInput {
+  requestKey?: string;
   checklist?: string[];
   labels?: string[];
   template?: string;
@@ -37,7 +39,7 @@ export async function listPersonalTasks(actor: UserPrincipal, db: D1Database) {
   return query<any>(
     db,
     `SELECT *, (SELECT labels_json FROM studio_task_labels l WHERE l.task_id=personal_tasks.id AND l.org_id=personal_tasks.org_id AND l.task_scope='PERSONAL') AS studio_labels FROM personal_tasks
-     WHERE owner_user_id = ? AND org_id = ? AND status != 'PROMOTED'
+     WHERE owner_user_id = ? AND org_id = ? AND status != 'PROMOTED' AND trashed_at IS NULL
      ORDER BY CASE WHEN due_date IS NULL THEN 1 ELSE 0 END, due_date ASC, created_at DESC`,
     [actor.id, actor.orgId],
   );
@@ -52,12 +54,20 @@ export async function createPersonalTask(
     throw new AuthorizationError("Task title is required.", "INVALID_INPUT");
   }
 
+  if (
+    input.description !== undefined &&
+    (typeof input.description !== "string" || input.description.length > 10000)
+  )
+    throw new AuthorizationError(
+      "Keep the description under 10,000 characters.",
+      "INVALID_INPUT",
+    );
   if (input.dueDate && !isBusinessDate(input.dueDate))
     throw new AuthorizationError("Choose a valid date.", "INVALID_INPUT");
   if (input.parentTaskId) {
     const parent = await queryFirst<any>(
       db,
-      `SELECT id, owner_user_id, parent_task_id FROM personal_tasks WHERE id = ? AND org_id = ?`,
+      `SELECT id, owner_user_id, parent_task_id FROM personal_tasks WHERE id = ? AND org_id = ? AND trashed_at IS NULL`,
       [input.parentTaskId, actor.orgId],
     );
     if (!parent || parent.owner_user_id !== actor.id) {
@@ -74,6 +84,9 @@ export async function createPersonalTask(
     }
   }
 
+  const request = await creationRequest(db, actor, input, "PERSONAL");
+  const replay = await request?.replay();
+  if (replay) return getPersonalTask(actor, replay, db);
   const id = `ptsk_${crypto.randomUUID()}`;
   const now = Date.now();
   const statements: D1PreparedStatement[] = [
@@ -137,7 +150,14 @@ export async function createPersonalTask(
         )
         .bind(id, actor.orgId, JSON.stringify(extras.labels)),
     );
-  await db.batch(statements);
+  if (request) statements.push(request.insert(id));
+  try {
+    await db.batch(statements);
+  } catch (error) {
+    const replay = await request?.replay();
+    if (replay) return getPersonalTask(actor, replay, db);
+    throw error;
+  }
 
   return queryFirst<any>(db, `SELECT * FROM personal_tasks WHERE id = ?`, [id]);
 }
@@ -149,7 +169,7 @@ export async function getPersonalTask(
 ) {
   const task = await queryFirst<any>(
     db,
-    `SELECT * FROM personal_tasks WHERE id = ? AND org_id = ?`,
+    `SELECT * FROM personal_tasks WHERE id = ? AND org_id = ? AND trashed_at IS NULL`,
     [personalTaskId, actor.orgId],
   );
   if (!task) {
@@ -203,7 +223,7 @@ export async function updatePersonalTask(
     const openChild = await queryFirst<{ cnt: number }>(
       db,
       `SELECT COUNT(*) as cnt FROM personal_tasks
-       WHERE parent_task_id = ? AND status NOT IN ('COMPLETED', 'CANCELLED')`,
+       WHERE parent_task_id = ? AND trashed_at IS NULL AND status NOT IN ('COMPLETED', 'CANCELLED')`,
       [personalTaskId],
     );
     if ((openChild?.cnt ?? 0) > 0) {
@@ -329,7 +349,7 @@ export async function addTaskChecklistItem(
 ) {
   const task = await queryFirst<any>(
     db,
-    `SELECT id, project_id, org_id FROM tasks WHERE id = ? AND org_id = ?`,
+    `SELECT id, project_id, org_id FROM tasks WHERE id = ? AND org_id = ? AND trashed_at IS NULL`,
     [taskId, actor.orgId],
   );
   if (!task) throw new AuthorizationError("Task not found.", "NOT_FOUND");
@@ -393,7 +413,7 @@ export async function addTaskCollaborator(
 ) {
   const task = await queryFirst<any>(
     db,
-    `SELECT id, project_id, org_id FROM tasks WHERE id = ? AND org_id = ?`,
+    `SELECT id, project_id, org_id FROM tasks WHERE id = ? AND org_id = ? AND trashed_at IS NULL`,
     [taskId, actor.orgId],
   );
   if (!task) throw new AuthorizationError("Task not found.", "NOT_FOUND");
@@ -437,12 +457,12 @@ export async function getMyTasksUnified(
 ) {
   const projectTasks = await query<any>(
     db,
-    `SELECT DISTINCT t.*, (SELECT labels_json FROM studio_task_labels l WHERE l.task_id=t.id AND l.org_id=t.org_id AND l.task_scope='PROJECT') AS studio_labels, p.name as project_name, p.code as project_code, u.display_name as assignee_name
+    `SELECT DISTINCT t.*, (SELECT title FROM tasks parent WHERE parent.id=t.parent_task_id AND parent.org_id=t.org_id) AS parent_title, (SELECT labels_json FROM studio_task_labels l WHERE l.task_id=t.id AND l.org_id=t.org_id AND l.task_scope='PROJECT') AS studio_labels, p.name as project_name, p.code as project_code, u.display_name as assignee_name
      FROM tasks t
      JOIN projects p ON p.id = t.project_id
 
      LEFT JOIN users u ON u.id = t.assignee_user_id
-     WHERE t.org_id = ?
+     WHERE t.trashed_at IS NULL AND t.org_id = ?
        AND (?=1 OR EXISTS(SELECT 1 FROM project_memberships pm WHERE pm.org_id=t.org_id AND pm.project_id=t.project_id AND pm.user_id=? AND pm.is_active=1 AND pm.project_role IN ('MANAGER','TEAM_MEMBER','STAFF')))
        AND ((? IN ('MY_WORK','ASSIGNED') AND t.assignee_user_id=?) OR (? IN ('MY_WORK','CREATED') AND t.creator_user_id=?) OR (? IN ('MY_WORK','FOLLOWING') AND EXISTS(SELECT 1 FROM task_collaborators tc WHERE tc.task_id=t.id AND tc.user_id=?)))
        AND p.is_archived = 0 AND p.org_id=t.org_id
@@ -470,6 +490,8 @@ export async function getMyTasksUnified(
       projectId: t.project_id,
       projectCode: t.project_code,
       projectName: t.project_name,
+      parentTaskId: t.parent_task_id,
+      parentTitle: t.parent_title,
       title: t.title,
       status: t.status,
       priority: t.priority,
@@ -489,6 +511,7 @@ export async function getMyTasksUnified(
       projectId: null,
       projectCode: "PERSONAL",
       projectName: "Personal (Private)",
+      parentTaskId: pt.parent_task_id,
       title: pt.title,
       status: pt.status,
       priority: pt.priority,
@@ -542,12 +565,12 @@ export async function getTeamMemberProjectTasks(
 
   const rows = await query<any>(
     db,
-    `SELECT DISTINCT t.*, (SELECT labels_json FROM studio_task_labels l WHERE l.task_id=t.id AND l.org_id=t.org_id AND l.task_scope='PROJECT') AS studio_labels, p.name as project_name, p.code as project_code, u.display_name as assignee_name
+    `SELECT DISTINCT t.*, (SELECT title FROM tasks parent WHERE parent.id=t.parent_task_id AND parent.org_id=t.org_id) AS parent_title, (SELECT labels_json FROM studio_task_labels l WHERE l.task_id=t.id AND l.org_id=t.org_id AND l.task_scope='PROJECT') AS studio_labels, p.name as project_name, p.code as project_code, u.display_name as assignee_name
      FROM tasks t
      JOIN projects p ON p.id = t.project_id
      JOIN project_memberships target_pm ON target_pm.project_id = t.project_id AND target_pm.user_id = ? AND target_pm.is_active = 1
      LEFT JOIN users u ON u.id = t.assignee_user_id
-     WHERE t.org_id = ? AND p.is_archived = 0
+     WHERE t.trashed_at IS NULL AND t.org_id = ? AND p.is_archived = 0
        AND (t.assignee_user_id = ? OR EXISTS (SELECT 1 FROM task_collaborators tc WHERE tc.task_id = t.id AND tc.user_id = ?))
      ORDER BY CASE WHEN t.effective_due_date IS NULL THEN 1 ELSE 0 END, t.effective_due_date ASC`,
     [targetUserId, actor.orgId, targetUserId, targetUserId],
@@ -563,6 +586,8 @@ export async function getTeamMemberProjectTasks(
       projectId: t.project_id,
       projectCode: t.project_code,
       projectName: t.project_name,
+      parentTaskId: t.parent_task_id,
+      parentTitle: t.parent_title,
       title: t.title,
       status: t.status,
       priority: t.priority,

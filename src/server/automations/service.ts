@@ -370,7 +370,7 @@ export async function candidates(
       : `'${d.trigger}:'||${table}.id||':'||${table}.${date}`;
   const rows = await db
     .prepare(
-      `SELECT id,title,revision,${keyExpr} AS source_key,${personal ? "owner_user_id" : "assignee_user_id"} AS assignee FROM ${table} WHERE org_id=? AND ${personal ? "owner_user_id" : "project_id"}=? AND ${condition} AND id NOT LIKE 'auto:%' AND NOT EXISTS(SELECT 1 FROM automation_runs ar WHERE ar.rule_id=? AND ar.revision=? AND ar.source_key=(${keyExpr}) AND (ar.status IN ('OK','BLOCKED') OR ar.attempts>=5)) ${d.condition.label ? `AND EXISTS(SELECT 1 FROM studio_task_labels l WHERE l.task_id=${table}.id AND l.org_id=${table}.org_id AND l.task_scope=? AND EXISTS(SELECT 1 FROM json_each(l.labels_json) WHERE value=?))` : ""} ORDER BY created_at ASC LIMIT 3`,
+      `SELECT id,title,revision,${keyExpr} AS source_key,${personal ? "owner_user_id" : "assignee_user_id"} AS assignee FROM ${table} WHERE trashed_at IS NULL AND org_id=? AND ${personal ? "owner_user_id" : "project_id"}=? AND ${condition} AND id NOT LIKE 'auto:%' AND NOT EXISTS(SELECT 1 FROM automation_runs ar WHERE ar.rule_id=? AND ar.revision=? AND ar.source_key=(${keyExpr}) AND (ar.status IN ('OK','BLOCKED') OR ar.attempts>=5)) ${d.condition.label ? `AND EXISTS(SELECT 1 FROM studio_task_labels l WHERE l.task_id=${table}.id AND l.org_id=${table}.org_id AND l.task_scope=? AND EXISTS(SELECT 1 FROM json_each(l.labels_json) WHERE value=?))` : ""} ORDER BY created_at ASC LIMIT 3`,
     )
     .bind(
       r.org_id,

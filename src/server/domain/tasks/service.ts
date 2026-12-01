@@ -1,3 +1,4 @@
+import { creationRequest } from "./creation-request";
 import { taskExtras } from "@/shared/task-creation";
 import { taskTemplates } from "@/shared/studio/definitions";
 import { taskActions } from "./actions";
@@ -30,6 +31,7 @@ export type TaskStatus =
   | "CANCELLED";
 
 export interface CreateTaskInput {
+  requestKey?: string;
   checklist?: string[];
   labels?: string[];
   template?: string;
@@ -163,6 +165,13 @@ export async function createTask(
   if (input.proposedDueDate && !isBusinessDate(input.proposedDueDate))
     throw new AuthorizationError("Choose a valid deadline.", "INVALID_INPUT");
 
+  const request = await creationRequest(db, actor, input, "PROJECT");
+  const replay = await request?.replay();
+  if (replay) {
+    const t = await getTask(actor, replay, db);
+    return { id: replay, status: t.task.status };
+  }
+
   if (input.parentTaskId) {
     const parent = await queryFirst<{
       id: string;
@@ -170,7 +179,7 @@ export async function createTask(
       parent_task_id: string | null;
     }>(
       db,
-      `SELECT id, project_id, parent_task_id FROM tasks WHERE id = ? AND org_id = ?`,
+      `SELECT id, project_id, parent_task_id FROM tasks WHERE id = ? AND org_id = ? AND trashed_at IS NULL`,
       [input.parentTaskId, actor.orgId],
     );
     if (!parent || parent.project_id !== input.projectId) {
@@ -306,7 +315,15 @@ export async function createTask(
         )
         .bind(taskId, actor.orgId, JSON.stringify(extras.labels)),
     );
-  await db.batch(plan);
+  if (request) plan.push(request.insert(taskId));
+  try {
+    await db.batch(plan);
+  } catch (error) {
+    const replay = await request?.replay();
+    if (!replay) throw error;
+    const t = await getTask(actor, replay, db);
+    return { id: replay, status: t.task.status };
+  }
   return { id: taskId, status: initialStatus };
 }
 
@@ -322,9 +339,11 @@ export async function assignTask(
 ) {
   const plan: D1PreparedStatement[] = [];
 
-  const task = await queryFirst<any>(db, "SELECT * FROM tasks WHERE id = ?", [
-    taskId,
-  ]);
+  const task = await queryFirst<any>(
+    db,
+    "SELECT * FROM tasks WHERE id = ? AND trashed_at IS NULL",
+    [taskId],
+  );
   if (!task) throw new AuthorizationError("Task not found.", "NOT_FOUND");
 
   assertTaskAccess(actor, task.project_id);
@@ -350,7 +369,7 @@ export async function assignTask(
 
   const openSubtasks = await queryFirst<{ cnt: number }>(
     db,
-    `SELECT COUNT(*) as cnt FROM tasks WHERE parent_task_id = ? AND status NOT IN ('COMPLETED', 'CANCELLED')`,
+    `SELECT COUNT(*) as cnt FROM tasks WHERE parent_task_id = ? AND trashed_at IS NULL AND status NOT IN ('COMPLETED', 'CANCELLED')`,
     [task.id],
   );
   if ((openSubtasks?.cnt ?? 0) > 0) {
@@ -451,9 +470,11 @@ export async function changeTaskDeadline(
 ) {
   const plan: D1PreparedStatement[] = [];
 
-  const task = await queryFirst<any>(db, "SELECT * FROM tasks WHERE id = ?", [
-    taskId,
-  ]);
+  const task = await queryFirst<any>(
+    db,
+    "SELECT * FROM tasks WHERE id = ? AND trashed_at IS NULL",
+    [taskId],
+  );
   if (!task) throw new AuthorizationError("Task not found.", "NOT_FOUND");
 
   assertTaskAccess(actor, task.project_id);
@@ -480,7 +501,7 @@ export async function changeTaskDeadline(
 
   const openSubtasks = await queryFirst<{ cnt: number }>(
     db,
-    `SELECT COUNT(*) as cnt FROM tasks WHERE parent_task_id = ? AND status NOT IN ('COMPLETED', 'CANCELLED')`,
+    `SELECT COUNT(*) as cnt FROM tasks WHERE parent_task_id = ? AND trashed_at IS NULL AND status NOT IN ('COMPLETED', 'CANCELLED')`,
     [task.id],
   );
   if ((openSubtasks?.cnt ?? 0) > 0) {
@@ -546,9 +567,11 @@ export async function startTask(
 ) {
   const plan: D1PreparedStatement[] = [];
 
-  const task = await queryFirst<any>(db, "SELECT * FROM tasks WHERE id = ?", [
-    taskId,
-  ]);
+  const task = await queryFirst<any>(
+    db,
+    "SELECT * FROM tasks WHERE id = ? AND trashed_at IS NULL",
+    [taskId],
+  );
   if (!task) throw new AuthorizationError("Task not found.", "NOT_FOUND");
 
   if (expectedRevision !== undefined && task.revision !== expectedRevision)
@@ -668,9 +691,11 @@ export async function completeTask(
 ) {
   const plan: D1PreparedStatement[] = [];
 
-  const task = await queryFirst<any>(db, "SELECT * FROM tasks WHERE id = ?", [
-    taskId,
-  ]);
+  const task = await queryFirst<any>(
+    db,
+    "SELECT * FROM tasks WHERE id = ? AND trashed_at IS NULL",
+    [taskId],
+  );
   if (!task) throw new AuthorizationError("Task not found.", "NOT_FOUND");
 
   assertTaskAccess(actor, task.project_id);
@@ -700,7 +725,7 @@ export async function completeTask(
 
   const openSubtasks = await queryFirst<{ cnt: number }>(
     db,
-    `SELECT COUNT(*) as cnt FROM tasks WHERE parent_task_id = ? AND status NOT IN ('COMPLETED', 'CANCELLED')`,
+    `SELECT COUNT(*) as cnt FROM tasks WHERE parent_task_id = ? AND trashed_at IS NULL AND status NOT IN ('COMPLETED', 'CANCELLED')`,
     [task.id],
   );
   if ((openSubtasks?.cnt ?? 0) > 0) {
@@ -765,9 +790,11 @@ export async function reopenTask(
 ) {
   const plan: D1PreparedStatement[] = [];
 
-  const task = await queryFirst<any>(db, "SELECT * FROM tasks WHERE id = ?", [
-    taskId,
-  ]);
+  const task = await queryFirst<any>(
+    db,
+    "SELECT * FROM tasks WHERE id = ? AND trashed_at IS NULL",
+    [taskId],
+  );
   if (!task) throw new AuthorizationError("Task not found.", "NOT_FOUND");
 
   assertTaskAccess(actor, task.project_id);
@@ -797,7 +824,7 @@ export async function reopenTask(
 
   const openSubtasks = await queryFirst<{ cnt: number }>(
     db,
-    `SELECT COUNT(*) as cnt FROM tasks WHERE parent_task_id = ? AND status NOT IN ('COMPLETED', 'CANCELLED')`,
+    `SELECT COUNT(*) as cnt FROM tasks WHERE parent_task_id = ? AND trashed_at IS NULL AND status NOT IN ('COMPLETED', 'CANCELLED')`,
     [task.id],
   );
   if ((openSubtasks?.cnt ?? 0) > 0) {
@@ -868,9 +895,11 @@ export async function blockTask(
 ) {
   const plan: D1PreparedStatement[] = [];
 
-  const task = await queryFirst<any>(db, "SELECT * FROM tasks WHERE id = ?", [
-    taskId,
-  ]);
+  const task = await queryFirst<any>(
+    db,
+    "SELECT * FROM tasks WHERE id = ? AND trashed_at IS NULL",
+    [taskId],
+  );
   if (!task) throw new AuthorizationError("Task not found.", "NOT_FOUND");
 
   assertTaskAccess(actor, task.project_id);
@@ -950,9 +979,11 @@ export async function cancelTask(
 ) {
   const plan: D1PreparedStatement[] = [];
 
-  const task = await queryFirst<any>(db, "SELECT * FROM tasks WHERE id = ?", [
-    taskId,
-  ]);
+  const task = await queryFirst<any>(
+    db,
+    "SELECT * FROM tasks WHERE id = ? AND trashed_at IS NULL",
+    [taskId],
+  );
   if (!task) throw new AuthorizationError("Task not found.", "NOT_FOUND");
 
   assertTaskAccess(actor, task.project_id);
@@ -1015,9 +1046,11 @@ export async function addTaskComment(
 
   if (!db) throw new Error("Database instance required");
 
-  const task = await queryFirst<any>(db, "SELECT * FROM tasks WHERE id = ?", [
-    taskId,
-  ]);
+  const task = await queryFirst<any>(
+    db,
+    "SELECT * FROM tasks WHERE id = ? AND trashed_at IS NULL",
+    [taskId],
+  );
   if (!task) throw new AuthorizationError("Task not found.", "NOT_FOUND");
 
   assertTaskAccess(actor, task.project_id);
@@ -1072,7 +1105,7 @@ export async function getTask(
 ) {
   const task = await queryFirst<any>(
     db,
-    `SELECT t.*,
+    `SELECT t.*, (SELECT title FROM tasks parent WHERE parent.id=t.parent_task_id AND parent.org_id=t.org_id) AS parent_title,
             (SELECT labels_json FROM studio_task_labels l WHERE l.task_id=t.id AND l.org_id=t.org_id AND l.task_scope='PROJECT') AS studio_labels,
             c.display_name as creator_name,
             a.display_name as assignee_name,
@@ -1085,7 +1118,7 @@ export async function getTask(
      LEFT JOIN users suggested ON suggested.id = t.proposed_assignee_user_id
      LEFT JOIN users cmp ON cmp.id = t.completed_by_user_id
      LEFT JOIN project_stages s ON s.id = t.stage_id
-     WHERE t.id = ?`,
+     WHERE t.id = ? AND t.trashed_at IS NULL`,
     [taskId],
   );
 
@@ -1123,11 +1156,11 @@ export async function getTask(
 
   const subtasks = await query(
     db,
-    `SELECT t.*, (SELECT labels_json FROM studio_task_labels l WHERE l.task_id=t.id AND l.org_id=t.org_id AND l.task_scope='PROJECT') AS studio_labels, a.display_name as assignee_name
+    `SELECT t.*, (SELECT title FROM tasks parent WHERE parent.id=t.parent_task_id AND parent.org_id=t.org_id) AS parent_title, (SELECT labels_json FROM studio_task_labels l WHERE l.task_id=t.id AND l.org_id=t.org_id AND l.task_scope='PROJECT') AS studio_labels, a.display_name as assignee_name
      FROM tasks t
      LEFT JOIN users a ON a.id = t.assignee_user_id
      LEFT JOIN users suggested ON suggested.id = t.proposed_assignee_user_id
-     WHERE t.parent_task_id = ?
+     WHERE t.parent_task_id = ? AND t.trashed_at IS NULL
      ORDER BY t.created_at ASC`,
     [taskId],
   );
@@ -1160,7 +1193,10 @@ export async function getTask(
     events,
     comments,
     checklists,
-    subtasks,
+    subtasks: subtasks.map((t: any) => ({
+      ...t,
+      allowedActions: taskActions(actor, t),
+    })),
     collaborators,
   };
 }
@@ -1189,7 +1225,7 @@ export async function listProjectTasks(
     LEFT JOIN users a ON a.id = t.assignee_user_id
      LEFT JOIN users suggested ON suggested.id = t.proposed_assignee_user_id
     LEFT JOIN project_stages s ON s.id = t.stage_id
-    WHERE t.project_id = ?
+    WHERE t.trashed_at IS NULL AND t.project_id = ?
   `;
   const params: any[] = [projectId];
 

@@ -1,5 +1,10 @@
 "use client";
-import type { SelectHTMLAttributes, ReactNode } from "react";
+import {
+  useRef,
+  useState,
+  type SelectHTMLAttributes,
+  type ReactNode,
+} from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { ChevronDown, X } from "lucide-react";
 import styles from "./view-controls.module.css";
@@ -23,13 +28,19 @@ export function ToolPopover({
   label: string;
   children: ReactNode;
 }) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [container, setContainer] = useState<HTMLElement | undefined>();
   return (
-    <Popover.Root>
-      <Popover.Trigger className={styles.trigger}>
+    <Popover.Root
+      onOpenChange={(open) => {
+        if (open) setContainer(trigger.current?.closest("dialog") || undefined);
+      }}
+    >
+      <Popover.Trigger ref={trigger} type="button" className={styles.trigger}>
         {label}
         <ChevronDown size={14} aria-hidden="true" />
       </Popover.Trigger>
-      <Popover.Portal>
+      <Popover.Portal container={container}>
         <Popover.Content
           className={styles.popover}
           sideOffset={8}

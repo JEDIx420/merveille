@@ -92,7 +92,9 @@ export async function taskStudio(
       );
   } else if (scope === "PROJECT") {
     const task = await db
-      .prepare("SELECT project_id FROM tasks WHERE id=? AND org_id=?")
+      .prepare(
+        "SELECT project_id FROM tasks WHERE trashed_at IS NULL AND id=? AND org_id=?",
+      )
       .bind(id, p.orgId)
       .first<{ project_id: string }>();
     if (!task) throw new AuthorizationError("Task unavailable.", "NOT_FOUND");
@@ -115,7 +117,7 @@ export async function taskStudio(
     await db.batch([
       db
         .prepare(
-          "INSERT INTO command_assertions(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM tasks t JOIN projects p ON p.id=t.project_id JOIN project_memberships m ON m.project_id=p.id AND m.org_id=p.org_id WHERE t.id=? AND t.org_id=? AND t.revision=? AND t.status NOT IN ('COMPLETED','CANCELLED') AND p.is_archived=0 AND m.user_id=? AND m.project_role='MANAGER' AND m.is_active=1) THEN 1 ELSE 0 END",
+          "INSERT INTO command_assertions(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM tasks t JOIN projects p ON p.id=t.project_id JOIN project_memberships m ON m.project_id=p.id AND m.org_id=p.org_id WHERE t.trashed_at IS NULL AND t.id=? AND t.org_id=? AND t.revision=? AND t.status NOT IN ('COMPLETED','CANCELLED') AND p.is_archived=0 AND m.user_id=? AND m.project_role='MANAGER' AND m.is_active=1) THEN 1 ELSE 0 END",
         )
         .bind(guard, id, p.orgId, input.expectedRevision, p.id),
       db

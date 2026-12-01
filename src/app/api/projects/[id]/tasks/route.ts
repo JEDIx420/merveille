@@ -57,6 +57,8 @@ export async function POST(
         checklist: body.checklist,
         labels: body.labels,
         stageId: body.stageId,
+        requestKey: body.requestKey,
+        parentTaskId: body.parentTaskId,
         title: body.title,
         description: body.description,
         priority: body.priority,

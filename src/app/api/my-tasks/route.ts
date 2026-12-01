@@ -127,6 +127,8 @@ export async function POST(request: NextRequest) {
     const task = await createPersonalTask(
       auth.principal,
       {
+        requestKey: body.requestKey,
+        parentTaskId: body.parentTaskId,
         title: body.title,
         template: body.template,
         checklist: body.checklist,
@@ -135,7 +137,6 @@ export async function POST(request: NextRequest) {
         priority: body.priority,
         dueDate: body.dueDate,
         sectionLabel: body.sectionLabel,
-        parentTaskId: body.parentTaskId,
       },
       env.DB,
     );

@@ -435,6 +435,12 @@ try {
     await page.keyboard.press("Escape");
     await page.getByRole("tab", { name: "Board", exact: true }).focus();
     await page.keyboard.press("ArrowLeft");
+    await page.waitForFunction(
+      () =>
+        document
+          .querySelector('[role="tab"][aria-selected="true"]')
+          ?.textContent?.trim() === "List",
+    );
     await check(
       "view tabs support arrow-key navigation",
       (await page
@@ -496,7 +502,10 @@ try {
     await page
       .getByRole("button", { name: "Save change", exact: true })
       .click();
-    await page.getByRole("alert").waitFor();
+    await page
+      .getByRole("alert")
+      .filter({ hasText: "Task changed. Reload before saving." })
+      .waitFor();
     await check(
       "conflict retains user draft",
       (await page.getByLabel("Reason", { exact: true }).inputValue()) ===

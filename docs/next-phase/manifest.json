@@ -256,5 +256,21 @@
     "sourceCommit": "b9fd86e",
     "previewDeployment": "10c608d1-0073-4ede-b00a-f4dc42a2c866",
     "preview": "https://studio-merveille-web-staging.rhelo-bible.workers.dev"
+  },
+  "dailyWorkspace": {
+    "acceptedDate": "2026-12-01",
+    "branch": "codex/studio-workspace",
+    "implementation": "passed",
+    "localVerification": "passed: 181 unit tests, 16 workerd groups, 62 service-backed browser checks, 280 studio checks, 264 broader records, typecheck/Workers build/private HTTP/handoff",
+    "hostedVerification": "not-started",
+    "teamAcceptance": "not-started",
+    "migration": "0031_daily_workspace.sql",
+    "sharedStagingData": true,
+    "evidence": [
+      "docs/design/daily-workspace.md",
+      "docs/next-phase/evidence/daily-workspace.md"
+    ],
+    "liveExecutionEnabled": false,
+    "geminiEnabled": false
   }
 }

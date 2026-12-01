@@ -1754,3 +1754,66 @@ html[data-motion="reduced"] .completeCircle {
 .pendingAssignment {
   color: var(--ui-warning);
 }
+/* Quiet daily task feedback and compact child rows. */
+.taskNotice:not([data-kind="pending"]) {
+  background: var(--ui-surface);
+  border-color: var(--ui-divider);
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 10px 16px;
+  border-radius: 10px;
+  box-shadow: 0 8px 32px #0003;
+  font-size: 13px;
+}
+.subtaskRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--ui-divider);
+}
+.subtaskRow a {
+  flex: 1;
+  text-decoration: none;
+  color: var(--ui-text);
+}
+.subtaskRow small {
+  color: var(--ui-text-muted);
+  font-size: 11px;
+}
+.row[data-child="true"] .titleCell {
+  padding-left: 24px;
+}
+.boardChildren {
+  border-top: 1px solid var(--ui-divider);
+  padding-top: 8px;
+  display: grid;
+  gap: 6px;
+}
+.boardChildren > small {
+  color: var(--ui-text-muted);
+  font-size: 11px;
+}
+.boardChildren > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.boardChildren button {
+  text-align: left;
+}
+.parentBack {
+  text-align: left;
+  font-size: 12px;
+  color: var(--ui-text-muted);
+  padding: 4px 0;
+}
+.parentBack:hover {
+  color: var(--ui-text);
+}

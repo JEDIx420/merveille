@@ -200,7 +200,7 @@ export class DashboardService {
         SELECT t.*, p.code as project_code, p.name as project_name
         FROM tasks t
         JOIN projects p ON p.id = t.project_id
-        WHERE t.assignee_user_id = ? AND t.status IN ('TODO', 'IN_PROGRESS', 'BLOCKED') AND p.status != 'ARCHIVED'
+        WHERE t.trashed_at IS NULL AND t.assignee_user_id = ? AND t.status IN ('TODO', 'IN_PROGRESS', 'BLOCKED') AND p.status != 'ARCHIVED'
       `;
       const params: any[] = [principal.id];
       if (options?.projectId) {
@@ -885,7 +885,7 @@ export class DashboardService {
       SELECT t.*, p.code as project_code
       FROM tasks t
       JOIN projects p ON p.id = t.project_id
-      WHERE p.org_id = ?
+      WHERE t.trashed_at IS NULL AND p.org_id = ?
     `;
     const taskParams: any[] = [orgId];
     if (options?.projectId) {

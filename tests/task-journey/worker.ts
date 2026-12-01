@@ -1,3 +1,13 @@
+import { personalDetail } from "../../src/server/workspace/service";
+import { listTrash, taskTrash } from "../../src/server/domain/tasks/trash";
+import {
+  listCelebrations,
+  claimCelebration,
+  getAppearance,
+  setAppearance,
+} from "../../src/server/experience/service";
+import { updateOwnProfile } from "../../src/server/domain/identity/profile";
+import { createProjectDraft } from "../../src/server/domain/projects/draft";
 /** Disposable localhost-only service bridge for browser tests. Never a deployed identity route. */
 import {
   createTask,
@@ -56,6 +66,9 @@ export default {
       route = u.pathname;
     try {
       if (route === "/seed") {
+        await db.prepare("DELETE FROM personal_celebration_events").run();
+        await db.prepare("DELETE FROM task_creation_requests").run();
+        await db.prepare("DELETE FROM appearance_preferences").run();
         await db.prepare("DELETE FROM personal_task_comments").run();
         await db.prepare("DELETE FROM personal_task_checklist_items").run();
         await db
@@ -121,13 +134,62 @@ export default {
             .bind("pm_" + user.id, org, projectId, user.id, user.role)
             .run();
         }
+        await db
+          .prepare(
+            "INSERT OR IGNORE INTO role_assignments(id,org_id,user_id,role,scope,granted_at) VALUES('journey-admin-grant',?,'journey_admin','ADMIN','GLOBAL',1)",
+          )
+          .bind(org)
+          .run();
         return Response.json({ ok: true });
       }
       let d: any = {};
-      if (route === "/api/session") d = { principal: p };
+      if (route === "/api/session")
+        d = {
+          principal: {
+            ...p,
+            name:
+              (
+                await db
+                  .prepare("SELECT display_name FROM users WHERE id=?")
+                  .bind(p.id)
+                  .first<any>()
+              )?.display_name || p.name,
+          },
+        };
+      else if (route === "/api/profile")
+        d = await updateOwnProfile(db, p, body.name);
+      else if (route === "/api/people")
+        d = {
+          people: (
+            await db
+              .prepare(
+                "SELECT id,display_name AS name,status FROM users WHERE id LIKE 'journey_%'",
+              )
+              .all()
+          ).results,
+        };
+      else if (route === "/api/tasks/trash")
+        d =
+          method === "GET"
+            ? { items: await listTrash(db, p) }
+            : await taskTrash(db, p, body);
       else if (route === "/api/preferences/appearance")
-        d = { theme: body.theme || "dark", celebrations: "off" };
-      else if (route === "/api/celebrations") d = { events: [] };
+        d =
+          method === "PUT"
+            ? await setAppearance(db, p, body)
+            : await getAppearance(db, p);
+      else if (route === "/api/celebrations")
+        d = {
+          events: await listCelebrations(
+            db,
+            p,
+            u.searchParams.get("projectId") || undefined,
+          ),
+        };
+      else if (route === "/api/celebrations/claim")
+        d = { claimed: await claimCelebration(db, p, body.id) };
+      else if (route === "/api/projects" && method === "POST")
+        d = await createProjectDraft(p, body, db);
       else if (route === "/api/projects")
         d = {
           projects: await db
@@ -182,7 +244,9 @@ export default {
               (u.searchParams.get("scope") || "MY_WORK") as any,
             )),
             teamMembers: [],
-            internalProjects: [],
+            internalProjects: canReadInternalNotes(p, projectId)
+              ? [{ id: projectId, name: "Courtyard House", code: "JOURNEY" }]
+              : [],
           };
       } else if (route.startsWith("/api/tasks/")) {
         const id = route.split("/").at(-1)!;
@@ -198,18 +262,19 @@ export default {
         else throw new Error("Unsupported test command");
       } else if (route === "/api/workspace") {
         d = u.searchParams.has("personalTaskId")
-          ? {
-              task: await getPersonalTask(
-                p,
-                u.searchParams.get("personalTaskId")!,
-                db,
-              ),
-              checklists: [],
-              comments: [],
-              subtasks: [],
-            }
+          ? await personalDetail(db, p, u.searchParams.get("personalTaskId")!)
           : { view: "LIST", favorites: [] };
       } else if (route === "/api/studio") d = { views: [], labels: [] };
+      else if (route === "/draft-checks")
+        d = {
+          projects: (
+            await db
+              .prepare(
+                "SELECT id,name,status,main_client_user_id,manager_user_id FROM projects WHERE name='Daily new studio'",
+              )
+              .all()
+          ).results,
+        };
       else if (route === "/checks")
         d = {
           tasks: (

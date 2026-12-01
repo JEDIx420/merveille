@@ -1,0 +1,98 @@
+.composer {
+  border: 1px solid var(--ui-divider);
+  border-radius: 12px;
+  background: var(--ui-surface);
+  padding: 12px 16px;
+  transition:
+    border-color 0.18s,
+    box-shadow 0.18s;
+}
+.composer:focus-within {
+  border-color: var(--ui-focus);
+  box-shadow: 0 3px 18px #0000000a;
+}
+.composer fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.composer .title {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none !important;
+  padding: 8px 0 12px;
+  width: 100%;
+  font-size: 15px;
+}
+.row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--ui-divider);
+  padding-top: 10px;
+}
+.row > label {
+  display: grid;
+  gap: 4px;
+  min-width: 140px;
+  flex: 1;
+  font-size: 11px;
+  color: var(--ui-text-muted);
+  font-weight: 500;
+}
+.row input,
+.row select {
+  font-size: 13px;
+  min-height: 36px;
+}
+.private {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  color: var(--ui-text);
+  font-size: 13px;
+}
+.hint {
+  display: block;
+  color: var(--ui-text-muted);
+  font-size: 11px;
+  margin-top: 8px;
+}
+.options {
+  display: grid;
+  gap: 12px;
+}
+.options > label {
+  display: grid;
+  gap: 6px;
+}
+.options .label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  padding: 3px 0;
+}
+.options input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+}
+@media (max-width: 600px) {
+  .row > label {
+    min-width: calc(50% - 10px);
+  }
+  .row > button {
+    flex: 1;
+  }
+  .composer {
+    padding: 10px 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .composer {
+    transition: none;
+  }
+}

@@ -12,6 +12,7 @@ import {
 } from "@/components/ui";
 import { formatBusinessTimestamp } from "@/shared/config";
 import styles from "./workspace.module.css";
+import { TaskComposer } from "./task-composer";
 import { StudioTaskControls } from "./studio-controls";
 export type TaskRef = {
   id: string;
@@ -103,10 +104,12 @@ function TaskPanel({
     [files, setFiles] = useState<any[]>([]),
     [projects, setProjects] = useState<any[]>([]),
     [project, setProject] = useState("");
+  const panel = useTaskPanel();
+  const [childDirty, setChildDirty] = useState(false);
   const feedback = useFeedback();
   async function requestClose() {
     if (
-      (text.trim() || comment.trim() || check.trim() || child.trim()) &&
+      (text.trim() || comment.trim() || check.trim() || childDirty) &&
       !(await feedback.confirm("Discard unsaved task changes?"))
     )
       return;
@@ -176,7 +179,7 @@ function TaskPanel({
         }),
       );
       window.dispatchEvent(new Event("workspace:changed"));
-      await load();
+      if (url !== "/api/tasks/trash") await load();
       return true;
     } catch (e: any) {
       setError(e.message);
@@ -271,6 +274,51 @@ function TaskPanel({
         )
       ) : (
         <div className={styles.detail}>
+          {t.parent_task_id && (
+            <button
+              className={styles.parentBack}
+              onClick={async () => {
+                if (
+                  (text.trim() ||
+                    comment.trim() ||
+                    check.trim() ||
+                    childDirty) &&
+                  !(await feedback.confirm("Discard unsaved task changes?"))
+                )
+                  return;
+                panel.open({ id: t.parent_task_id, scope: selected.scope });
+              }}
+            >
+              ← Back to parent task
+            </button>
+          )}
+          {((personal && t.status !== "PROMOTED") || allowed.trash) && (
+            <details>
+              <summary>Task actions</summary>
+              <Button
+                secondary
+                disabled={busy}
+                onClick={async () => {
+                  if (
+                    !(await feedback.confirm(
+                      `Move this task${data.subtasks?.length ? ` and ${data.subtasks.length} subtasks` : ""} to Trash? You can restore it later.`,
+                    ))
+                  )
+                    return;
+                  if (
+                    await mutate("/api/tasks/trash", {
+                      id: t.id,
+                      scope: selected.scope,
+                      expectedRevision: t.revision,
+                    })
+                  )
+                    close();
+                }}
+              >
+                Move to Trash
+              </Button>
+            </details>
+          )}
           <StudioTaskControls
             id={selected.id}
             scope={selected.scope}
@@ -284,7 +332,7 @@ function TaskPanel({
           {!personal && t.status === "PENDING_ASSIGNMENT" && (
             <div className={styles.taskNotice} data-kind="pending">
               <p>
-                Awaiting manager confirmation
+                Needs assignment · Project manager review
                 {t.proposed_assignee_name
                   ? ` · Suggested: ${t.proposed_assignee_name}`
                   : ""}
@@ -311,7 +359,7 @@ function TaskPanel({
                 {t.status === "TODO"
                   ? "To do"
                   : t.status === "PENDING_ASSIGNMENT"
-                    ? "Awaiting assignment"
+                    ? "Needs assignment"
                     : t.status.replaceAll("_", " ").toLowerCase()}
               </dd>
             </div>
@@ -506,46 +554,68 @@ function TaskPanel({
           </section>
           <section className={styles.stack}>
             <h3>Subtasks</h3>
+            {!!data.subtasks?.length && (
+              <small>
+                {
+                  data.subtasks.filter((c: any) => c.status === "COMPLETED")
+                    .length
+                }{" "}
+                of {data.subtasks.length} complete
+              </small>
+            )}
             {data.subtasks?.map((c: any) => (
-              <TaskLink
-                key={c.id}
-                href={
-                  personal
-                    ? `/waiting?personalTaskId=${c.id}`
-                    : `/projects/${t.project_id}/tasks?taskId=${c.id}`
-                }
-              >
-                {c.title}
-              </TaskLink>
+              <div key={c.id} className={styles.subtaskRow}>
+                <button
+                  className={styles.completeCircle}
+                  aria-label={`Complete ${c.title}`}
+                  disabled={
+                    busy ||
+                    c.status === "COMPLETED" ||
+                    !(personal || c.allowedActions?.complete)
+                  }
+                  onClick={() =>
+                    mutate(
+                      personal ? "/api/my-tasks" : `/api/tasks/${c.id}`,
+                      personal
+                        ? {
+                            action: "update",
+                            personalTaskId: c.id,
+                            patch: {
+                              status: "COMPLETED",
+                              expectedRevision: c.revision,
+                            },
+                          }
+                        : { action: "COMPLETE", expectedRevision: c.revision },
+                    )
+                  }
+                >
+                  {c.status === "COMPLETED" ? "✓" : "○"}
+                </button>
+                <TaskLink
+                  href={
+                    personal
+                      ? `/waiting?personalTaskId=${c.id}`
+                      : `/projects/${t.project_id}/tasks?taskId=${c.id}`
+                  }
+                >
+                  {c.title}
+                </TaskLink>
+                <small>
+                  {personal ? "You" : c.assignee_name || "Needs assignment"} ·{" "}
+                  {c.effective_due_date || c.due_date || "No date"}
+                </small>
+              </div>
             ))}
             {!t.parent_task_id &&
               writable &&
               !["COMPLETED", "CANCELLED"].includes(t.status) && (
-                <form
-                  className={styles.inline}
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    if (personal) {
-                      if (
-                        await mutate("/api/my-tasks", {
-                          title: child,
-                          parentTaskId: t.id,
-                        })
-                      )
-                        setChild("");
-                    } else add("subtask", child);
-                  }}
-                >
-                  <input
-                    aria-label="New subtask"
-                    placeholder="Add subtask"
-                    value={child}
-                    onChange={(e) => setChild(e.target.value)}
-                  />
-                  <Button secondary disabled={busy || !child.trim()}>
-                    Add
-                  </Button>
-                </form>
+                <TaskComposer
+                  projectId={personal ? undefined : t.project_id}
+                  parentTaskId={t.id}
+                  onDirty={setChildDirty}
+                  defaultAssignee={t.assignee_user_id}
+                  onCreated={() => load()}
+                />
               )}
           </section>
           <section className={styles.stack}>

@@ -1,3 +1,11 @@
+# Daily workspace update — 1 December 2026
+
+On the protected studio Preview, Home/My Tasks creation now offers **Project** (Private by default), assignee and due date. Optional details are in **More options**. Selecting a project shares the new task with that team; a nonmanager only proposes assignment/date. Task and subtask completion circles act directly when authorized. Open a task to add assigned subtasks, review child progress or use **Task actions → Move to Trash**. Restore under **Workspace tools → Trash**, also linked from Profile. Specialist cancellation/review rules remain.
+
+**Add project** starts with name and explicitly selected manager. Stage/site are optional; enquiries and detailed existing-project handover remain under secondary disclosure. New projects are Setup pending, not commercially cleared or activated. The sidebar account name opens **Profile & preferences** for display-name, theme and celebration changes. Email and permissions remain managed by the administrator.
+
+Use fictional records and real invited team identities for UAT. Gemini/live rule execution remain disabled. Current [daily-workspace evidence](../next-phase/evidence/daily-workspace.md) separates local verification, hosted review and team acceptance. The prior studio handoff is retained below.
+
 # Studio workspace rollout
 
 The studio upgrade is reviewed separately from the team's existing UAT build. The protected studio Preview uses the **existing staging D1 records and private R2 files**. It is a separate code/configuration deployment, not a disposable data sandbox. Use fictional work for testing. Existing staging at `https://merveille-web-staging.rhelo-bible.workers.dev` retains its current deployment.

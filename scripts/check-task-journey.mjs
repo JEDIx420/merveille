@@ -17,6 +17,13 @@ async function api(actor, path, body, method = body ? "POST" : "GET") {
   return { status: r.status, data: await r.json() };
 }
 await api("manager", "/seed", {});
+for (const actor of ["manager", "staff", "admin", "client"])
+  await api(
+    actor,
+    "/api/preferences/appearance",
+    { theme: "dark", celebrations: "off" },
+    "PUT",
+  );
 const browser = await chromium.launch({ headless: true });
 const results = [];
 const contexts = [];
@@ -98,11 +105,14 @@ try {
     .selectOption("journey_staff");
   await m.getByLabel("New task due date", { exact: true }).fill("2026-12-04");
   await m.getByLabel("Task name", { exact: true }).fill("Coordinate courtyard");
-  await m.getByText("More options", { exact: true }).click();
+  await m.getByRole("button", { name: "More options", exact: true }).click();
   await m
     .getByLabel("New task checklist", { exact: true })
     .fill("Check dimensions\nConfirm openings");
   await m.getByLabel("Architecture", { exact: true }).check();
+  await m
+    .getByRole("button", { name: "Close More options", exact: true })
+    .click();
   await m.getByRole("button", { name: "Create task", exact: true }).click();
   await m
     .getByRole("button", { name: "Coordinate courtyard", exact: true })

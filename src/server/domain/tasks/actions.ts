@@ -1,9 +1,21 @@
 import { UserPrincipal, hasCapability } from "@/server/auth/principal";
 export function taskActions(actor: UserPrincipal, task: any, archived = false) {
   const manager = hasCapability(actor, "MANAGER", task.project_id);
-  const active = !archived && !["COMPLETED", "CANCELLED"].includes(task.status);
+  const active =
+    !task.trashed_at &&
+    !archived &&
+    !["COMPLETED", "CANCELLED"].includes(task.status);
   const worker = manager || task.assignee_user_id === actor.id;
   return {
+    trash:
+      !archived &&
+      !task.trashed_at &&
+      !task.snag_id &&
+      !task.change_request_id &&
+      (manager ||
+        (task.creator_user_id === actor.id &&
+          task.status === "PENDING_ASSIGNMENT" &&
+          !task.assignee_user_id)),
     start: active && worker && ["TODO", "BLOCKED"].includes(task.status),
     complete:
       active &&

@@ -22,7 +22,8 @@
     "types:bindings": "wrangler types src/generated/cloudflare.d.ts --env-interface WranglerBindings --include-runtime=false --include-main-module=false --strict-vars=false",
     "test:http": "node scripts/check-private-http.mjs",
     "test:studio:browser": "node scripts/check-studio-workspace.mjs",
-    "test:task:browser": "node scripts/check-task-journey.mjs"
+    "test:task:browser": "node scripts/check-task-journey.mjs",
+    "test:daily:browser": "node scripts/check-daily-workspace.mjs"
   },
   "dependencies": {
     "@dnd-kit/react": "0.5.3",

@@ -53,11 +53,17 @@ export function StudioBoard({
             disabled={!drag || !canMove(drag, key)}
           >
             {items
-              .filter((t) => t.status === key)
+              .filter(
+                (t) =>
+                  t.status === key &&
+                  (!t.parentTaskId ||
+                    !items.some((p) => p.id === t.parentTaskId)),
+              )
               .map((t) => (
                 <Card
                   key={t.id}
                   task={t}
+                  childrenTasks={items.filter((c) => c.parentTaskId === t.id)}
                   columns={columns}
                   disabled={
                     readOnly ||
@@ -68,9 +74,12 @@ export function StudioBoard({
                   open={open}
                 />
               ))}
-            {!items.some((t) => t.status === key) && (
-              <p className={styles.columnEmpty}>No tasks here</p>
-            )}
+            {!items.some(
+              (t) =>
+                t.status === key &&
+                (!t.parentTaskId ||
+                  !items.some((p) => p.id === t.parentTaskId)),
+            ) && <p className={styles.columnEmpty}>No tasks here</p>}
           </Column>
         ))}
       </div>
@@ -112,7 +121,15 @@ function Column({
     </section>
   );
 }
-function Card({ task: t, columns, disabled, canMove, move, open }: any) {
+function Card({
+  task: t,
+  childrenTasks,
+  columns,
+  disabled,
+  canMove,
+  move,
+  open,
+}: any) {
   const { ref, handleRef, isDragging } = useDraggable({ id: t.id, disabled });
   const osReduce = useReducedMotion();
   const { appearance } = useAppearance();
@@ -150,6 +167,26 @@ function Card({ task: t, columns, disabled, canMove, move, open }: any) {
           <Avatar name={t.assigneeName || "Unassigned"} />
         </span>
       </div>
+      {!!childrenTasks?.length && (
+        <div className={styles.boardChildren}>
+          <small>
+            {childrenTasks.filter((c: any) => c.status === "COMPLETED").length}/
+            {childrenTasks.length} subtasks
+          </small>
+          {childrenTasks.map((c: any) => (
+            <div key={c.id}>
+              <button
+                aria-label={`Complete ${c.title}`}
+                disabled={!canMove(c, "COMPLETED")}
+                onClick={() => move(c, "COMPLETED")}
+              >
+                {c.status === "COMPLETED" ? "✓" : "○"}
+              </button>
+              <button onClick={() => open(c)}>{c.title}</button>
+            </div>
+          ))}
+        </div>
+      )}
       {!disabled && (
         <select
           aria-label={`Move ${t.title}`}

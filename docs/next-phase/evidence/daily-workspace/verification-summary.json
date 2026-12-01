@@ -1,0 +1,31 @@
+{
+  "date": "2026-12-01",
+  "branch": "codex/studio-workspace",
+  "unit": {
+    "tests": 181,
+    "files": 36
+  },
+  "workerd": {
+    "groups": 16,
+    "migrations": 31
+  },
+  "serviceBackedBrowser": {
+    "newDailyChecks": 30,
+    "taskRegressionChecks": 32,
+    "database": "disposable local D1",
+    "runtime": "workerd"
+  },
+  "fixtureStudioChecks": 280,
+  "broaderRenderedRecords": 264,
+  "overflowFailures": 0,
+  "browserJsErrors": 0,
+  "buttonContrastFailures": 0,
+  "workersBuild": "passed",
+  "typecheck": "passed",
+  "privateHttp": "passed",
+  "handoff": "passed",
+  "teamAcceptance": "not-started",
+  "providerActivation": false,
+  "remoteMigration": "pending",
+  "previewDeployment": "pending"
+}

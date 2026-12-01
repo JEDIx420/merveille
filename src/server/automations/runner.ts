@@ -97,7 +97,7 @@ export async function runAutomations(db: D1Database, now = Date.now()) {
             stmts.push(
               db
                 .prepare(
-                  `INSERT INTO command_assertions(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM ${r.project_id ? "tasks" : "personal_tasks"} WHERE id=? AND org_id=? AND revision=? AND status${d.trigger === "TASK_COMPLETED" ? "='COMPLETED'" : " NOT IN ('COMPLETED','CANCELLED','PROMOTED')"}) THEN 1 ELSE 0 END`,
+                  `INSERT INTO command_assertions(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM ${r.project_id ? "tasks" : "personal_tasks"} WHERE trashed_at IS NULL AND id=? AND org_id=? AND revision=? AND status${d.trigger === "TASK_COMPLETED" ? "='COMPLETED'" : " NOT IN ('COMPLETED','CANCELLED','PROMOTED')"}) THEN 1 ELSE 0 END`,
                 )
                 .bind(
                   guard + ":source",

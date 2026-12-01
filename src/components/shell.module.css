@@ -466,3 +466,9 @@
     transition: none;
   }
 }
+.trashLink {
+  font-size: 12px;
+  color: var(--ui-text-muted);
+  padding: 6px 22px;
+  text-decoration: none;
+}

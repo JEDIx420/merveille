@@ -7,9 +7,12 @@ for (const [path, init, status] of [
   ["/api/session", {}, 401],
   ["/api/projects", {}, 401],
   ["/api/workspace", {}, 401],
+  ["/api/tasks/trash", {}, 401],
+  ["/api/tasks/trash", { method: "POST", headers: { origin } }, 401],
+  ["/api/profile", { method: "PUT", headers: { origin } }, 401],
   ["/api/workspace?personalTaskId=unknown", {}, 401],
   ["/api/projects/unknown/progress", {}, 401],
-  ["/api/voice/dictate", {method:"POST",headers:{origin}}, 410],
+  ["/api/voice/dictate", { method: "POST", headers: { origin } }, 410],
   ["/api/projects/secret.png", {}, 401],
   [
     "/api/session",

@@ -227,12 +227,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       {label}
                     </Link>
                   ))}
+                  <Link href="/trash">Trash</Link>
                 </nav>
               </details>
             )}
             <FavoriteProjects />
             <div className={styles.account}>
-              <strong>{principal.name}</strong>
+              <Link href="/profile">
+                <strong>{principal.name}</strong>
+              </Link>
+              <Link href="/profile">Profile & preferences</Link>
               <span>{principal.email}</span>
               <a href="/api/auth/logout">Sign out</a>
             </div>

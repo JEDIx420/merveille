@@ -1,4 +1,4 @@
-import {businessDateISO} from "@/shared/config";
+import { businessDateISO } from "@/shared/config";
 import type { UserPrincipal } from "@/server/auth/principal";
 import { hasCapability } from "@/server/auth/principal";
 import { AuthorizationError } from "@/server/auth/policy";
@@ -89,7 +89,7 @@ export class NotificationService {
     };
     const tasks = await query<any>(
       db,
-      `SELECT t.* FROM tasks t JOIN projects p ON p.id=t.project_id WHERE t.org_id=? AND p.is_archived=0 AND t.status IN ('TODO','IN_PROGRESS','BLOCKED') AND t.effective_due_date<=? LIMIT 100`,
+      `SELECT t.* FROM tasks t JOIN projects p ON p.id=t.project_id WHERE t.trashed_at IS NULL AND t.org_id=? AND p.is_archived=0 AND t.status IN ('TODO','IN_PROGRESS','BLOCKED') AND t.effective_due_date<=? LIMIT 100`,
       [orgId, date],
     );
     for (const t of tasks)
@@ -186,7 +186,9 @@ export class NotificationService {
         lf.owner_user_id,
         "LEAD_FOLLOWUP",
         lf.id,
-        lf.due_date < date ? `Lead follow-up overdue: ${lf.contact_name}` : `Lead follow-up due: ${lf.contact_name}`,
+        lf.due_date < date
+          ? `Lead follow-up overdue: ${lf.contact_name}`
+          : `Lead follow-up due: ${lf.contact_name}`,
         lf.action_text,
         `/enquiries/${lf.enquiry_id}`,
         false,
@@ -195,7 +197,11 @@ export class NotificationService {
 
     // N04 Preset: Lead needs attention (active lead with no open follow-up >= 3 days, held until 09:00-18:00 IST)
     const istHour = Number(
-      new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", hour12: false }).format(now),
+      new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Kolkata",
+        hour: "2-digit",
+        hour12: false,
+      }).format(now),
     );
     if (istHour >= 9 && istHour < 18) {
       const threeDaysAgo = now.getTime() - 3 * 86400 * 1000;
@@ -299,10 +305,20 @@ export class NotificationService {
   static async snoozeReminder(
     db: D1Database,
     actor: UserPrincipal,
-    input: { sourceEntityType: string; sourceEntityId: string; snoozedUntilMs: number },
+    input: {
+      sourceEntityType: string;
+      sourceEntityId: string;
+      snoozedUntilMs: number;
+    },
   ) {
-    if (!Number.isFinite(input.snoozedUntilMs) || input.snoozedUntilMs <= Date.now()) {
-      throw new AuthorizationError("Snooze timestamp must be in the future.", "INVALID_INPUT");
+    if (
+      !Number.isFinite(input.snoozedUntilMs) ||
+      input.snoozedUntilMs <= Date.now()
+    ) {
+      throw new AuthorizationError(
+        "Snooze timestamp must be in the future.",
+        "INVALID_INPUT",
+      );
     }
     const id = uid("snz");
     await db
@@ -312,7 +328,15 @@ export class NotificationService {
          ON CONFLICT(org_id, user_id, source_entity_type, source_entity_id) DO UPDATE SET
            snoozed_until = excluded.snoozed_until`,
       )
-      .bind(id, actor.orgId, actor.id, input.sourceEntityType, input.sourceEntityId, input.snoozedUntilMs, Date.now())
+      .bind(
+        id,
+        actor.orgId,
+        actor.id,
+        input.sourceEntityType,
+        input.sourceEntityId,
+        input.snoozedUntilMs,
+        Date.now(),
+      )
       .run();
     return { id, snoozedUntil: input.snoozedUntilMs };
   }
@@ -324,23 +348,56 @@ export class NotificationService {
     );
     if (!user) return false;
     if (n.source_entity_type === "AUTOMATION") {
-      const s=await queryFirst<any>(db,"SELECT s.*,r.project_id,r.org_id,e.action_index,p.definition_json FROM automation_notification_sources s JOIN automation_rules r ON r.id=s.rule_id JOIN automation_effects e ON e.entity_id=s.notification_id JOIN automation_runs ar ON ar.id=e.run_id JOIN automation_publications p ON p.rule_id=ar.rule_id AND p.revision=ar.revision WHERE s.notification_id=? AND r.org_id=?",[n.id,n.org_id]);
-      if(!s)return false;
-      if(s.project_id){
-        const member=await queryFirst<any>(db,"SELECT m.id FROM project_memberships m JOIN projects p ON p.id=m.project_id WHERE m.project_id=? AND m.org_id=? AND m.user_id=? AND m.is_active=1 AND m.project_role IN ('MANAGER','TEAM_MEMBER','STAFF') AND p.is_archived=0",[s.project_id,n.org_id,n.user_id]);
-        if(!member)return false;
-      }else if(s.owner_id!==n.user_id)return false;
-      if(s.task_id){
-        const t=await queryFirst<any>(db,s.project_id?"SELECT status,effective_due_date AS due_date,assignee_user_id FROM tasks WHERE id=? AND org_id=? AND project_id=?":"SELECT status,due_date FROM personal_tasks WHERE id=? AND org_id=? AND owner_user_id=?",[s.task_id,n.org_id,s.project_id||n.user_id]);
-        if(!t)return false;
-        const action=JSON.parse(s.definition_json).actions[s.action_index];
-        if(s.project_id && !action?.assigneeId && (t.assignee_user_id || s.owner_id)!==n.user_id)return false;
-        if(s.trigger_type==='TASK_COMPLETED')return t.status==='COMPLETED';
-        if(['COMPLETED','CANCELLED','PROMOTED'].includes(t.status))return false;
-        if(s.trigger_type==='OVERDUE')return !!t.due_date && t.due_date<businessDateISO();
-        if(s.trigger_type==='DUE_SOON'){const d=new Date();d.setUTCDate(d.getUTCDate()+2);return t.due_date===businessDateISO(d);}
+      const s = await queryFirst<any>(
+        db,
+        "SELECT s.*,r.project_id,r.org_id,e.action_index,p.definition_json FROM automation_notification_sources s JOIN automation_rules r ON r.id=s.rule_id JOIN automation_effects e ON e.entity_id=s.notification_id JOIN automation_runs ar ON ar.id=e.run_id JOIN automation_publications p ON p.rule_id=ar.rule_id AND p.revision=ar.revision WHERE s.notification_id=? AND r.org_id=?",
+        [n.id, n.org_id],
+      );
+      if (!s) return false;
+      if (s.project_id) {
+        const member = await queryFirst<any>(
+          db,
+          "SELECT m.id FROM project_memberships m JOIN projects p ON p.id=m.project_id WHERE m.project_id=? AND m.org_id=? AND m.user_id=? AND m.is_active=1 AND m.project_role IN ('MANAGER','TEAM_MEMBER','STAFF') AND p.is_archived=0",
+          [s.project_id, n.org_id, n.user_id],
+        );
+        if (!member) return false;
+      } else if (s.owner_id !== n.user_id) return false;
+      if (s.task_id) {
+        const t = await queryFirst<any>(
+          db,
+          s.project_id
+            ? "SELECT status,effective_due_date AS due_date,assignee_user_id FROM tasks WHERE trashed_at IS NULL AND id=? AND org_id=? AND project_id=?"
+            : "SELECT status,due_date FROM personal_tasks WHERE trashed_at IS NULL AND id=? AND org_id=? AND owner_user_id=?",
+          [s.task_id, n.org_id, s.project_id || n.user_id],
+        );
+        if (!t) return false;
+        const action = JSON.parse(s.definition_json).actions[s.action_index];
+        if (
+          s.project_id &&
+          !action?.assigneeId &&
+          (t.assignee_user_id || s.owner_id) !== n.user_id
+        )
+          return false;
+        if (s.trigger_type === "TASK_COMPLETED")
+          return t.status === "COMPLETED";
+        if (["COMPLETED", "CANCELLED", "PROMOTED"].includes(t.status))
+          return false;
+        if (s.trigger_type === "OVERDUE")
+          return !!t.due_date && t.due_date < businessDateISO();
+        if (s.trigger_type === "DUE_SOON") {
+          const d = new Date();
+          d.setUTCDate(d.getUTCDate() + 2);
+          return t.due_date === businessDateISO(d);
+        }
       }
-      if(s.drawing_version_id){const v=await queryFirst<any>(db,"SELECT v.id FROM drawing_versions v JOIN drawings d ON d.id=v.drawing_id WHERE v.id=? AND d.project_id=? AND v.status='RELEASED'",[s.drawing_version_id,s.project_id]);return !!v;}
+      if (s.drawing_version_id) {
+        const v = await queryFirst<any>(
+          db,
+          "SELECT v.id FROM drawing_versions v JOIN drawings d ON d.id=v.drawing_id WHERE v.id=? AND d.project_id=? AND v.status='RELEASED'",
+          [s.drawing_version_id, s.project_id],
+        );
+        return !!v;
+      }
       return true;
     }
     if (n.source_entity_type === "LEAD_FOLLOWUP") {
@@ -349,7 +406,12 @@ export class NotificationService {
         `SELECT f.is_completed, f.owner_user_id, e.lead_stage FROM lead_followups f JOIN enquiries e ON e.id=f.enquiry_id WHERE f.id=? AND f.org_id=?`,
         [n.source_entity_id, n.org_id],
       );
-      return !!f && f.is_completed === 0 && f.owner_user_id === n.user_id && !["WON", "LOST"].includes(f.lead_stage);
+      return (
+        !!f &&
+        f.is_completed === 0 &&
+        f.owner_user_id === n.user_id &&
+        !["WON", "LOST"].includes(f.lead_stage)
+      );
     }
     if (n.source_entity_type === "LEAD_NEEDS_ATTENTION") {
       const e = await queryFirst<any>(
@@ -357,7 +419,11 @@ export class NotificationService {
         `SELECT lead_stage, lead_manager_id FROM enquiries WHERE id=? AND org_id=?`,
         [n.source_entity_id, n.org_id],
       );
-      return !!e && e.lead_manager_id === n.user_id && !["WON", "LOST"].includes(e.lead_stage);
+      return (
+        !!e &&
+        e.lead_manager_id === n.user_id &&
+        !["WON", "LOST"].includes(e.lead_stage)
+      );
     }
     const admin = await queryFirst<any>(
       db,
@@ -380,7 +446,7 @@ export class NotificationService {
     if (n.source_entity_type === "TASK") {
       const t = await queryFirst<any>(
         db,
-        `SELECT status,assignee_user_id FROM tasks WHERE id=? AND project_id=?`,
+        `SELECT status,assignee_user_id FROM tasks WHERE trashed_at IS NULL AND id=? AND project_id=?`,
         [n.source_entity_id, n.project_id],
       );
       return (

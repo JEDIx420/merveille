@@ -1,0 +1,18 @@
+# Daily task workspace — accepted 1 December 2026
+
+The user approved implementation after reporting project selection missing from My Tasks, lengthy project setup, unusable subtasks/removal, no profile editing and completion effects not arriving. Daily workflow takes priority over broad paid-Asana feature parity. Visual direction is quiet, compact and consistent; preserve the original logo and Dark/Light/System rather than introduce covers or a new theme.
+
+## Accepted scope
+
+- One compact composer on Home, My Tasks and project tasks, also reused for one-level subtasks. Home/My Tasks default to Private and can choose an authorized internal project. Project and child contexts remain fixed. Show assignee and date immediately, with explicit private/shared audience and suggested versus official authority. Optional description, checklist, template and labels belong in a bounded popover. Preserve failed drafts and commit creation request keys with task records for replay.
+- Subtasks have completion controls, title, assignee, date and parent progress. Manager-created subtasks visibly default the parent assignee; nonmanagers propose only. Lists show child context, project lists place children under parents, boards contain children within parent cards. Unfinished children still prevent parent completion.
+- Recoverable Trash, distinct from cancellation: private owners, project managers, and creators of their own unassigned proposals may remove eligible work. Specialist-linked tasks retain workflow restrictions. Parent removal/restoration uses a batch and restores only descendants from that batch. Preserve original state/audit; no permanent purge. Removed work is read-only and excluded from work views, progress, reminders and automation/celebration eligibility. Archived work remains read-only.
+- Quick project creation requires a name and explicitly selected manager, generates its code and starts a DRAFT/Setup pending workspace at Schematic Design. Stage/site are optional. Existing-project handover remains separate. No acceptance, commercial clearance, client assignment or activation is fabricated.
+- Profile & preferences edits the current user's display name, theme and celebration preference. Login identity, email and grants remain unchanged.
+- Completion events reach the existing effect renderer after commit. Private events are owner-scoped separately from project events; claims recheck current state/preferences and deduplicate. Defer while typing/dialogs/hidden, honor reduced/off/device settings, keep effects silent and bounded. Verify actual task completion through persisted events and rendered pixels, not only previews.
+
+## Verification and rollout
+
+Use canonical services in disposable local workerd/D1 for browser journeys, including failure/retry, authorization and restore behavior. Review dark/light responsive screens, keyboard popovers, real completion effects and profile reload. Export staging privately before additive migration. Update only the existing protected studio Preview; retain original UAT deployment, disabled live automations/Gemini, manual WhatsApp and independent Free runtime, recovery and real-team acceptance gates.
+
+Research informing the approved scope: [Canva responsive design system](https://www.canva.dev/blog/engineering/adding-responsiveness-to-canvas-design-system/), [Plane work item details](https://docs.plane.so/work-items/work-item-details), [Vikunja task model](https://github.com/go-vikunja/vikunja/blob/main/pkg/models/tasks.go), [Asana features](https://asana.com/pricing). Existing Motion, Radix and canvas renderer suffice; no copied server implementation or extra animation library.

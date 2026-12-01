@@ -6,20 +6,30 @@ const Context = createContext<{
   principal: UserPrincipal | null;
   loading: boolean;
   error: string;
-}>({ principal: null, loading: true, error: "" });
+  refresh: () => Promise<void>;
+}>({ principal: null, loading: true, error: "", refresh: async () => {} });
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [principal, setPrincipal] = useState<UserPrincipal | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  async function refresh() {
+    try {
+      const d = await readResponse(
+        await fetch("/api/session", { cache: "no-store" }),
+      );
+      setPrincipal(d.principal);
+      setError("");
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  }
   useEffect(() => {
-    fetch("/api/session", { cache: "no-store" })
-      .then(readResponse)
-      .then((d) => setPrincipal(d.principal))
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
+    void refresh();
   }, []);
   return (
-    <Context.Provider value={{ principal, loading, error }}>
+    <Context.Provider value={{ principal, loading, error, refresh }}>
       {children}
     </Context.Provider>
   );

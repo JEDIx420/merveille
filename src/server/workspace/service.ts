@@ -78,7 +78,7 @@ export async function projectProgress(
   start.setUTCDate(start.getUTCDate() - 55);
   const events = await query<any>(
     db,
-    `SELECT e.created_at FROM task_events e JOIN tasks t ON t.id=e.task_id WHERE t.project_id=? AND t.org_id=? AND e.event_type='TASK_COMPLETED' AND e.created_at>=? ORDER BY e.created_at`,
+    `SELECT e.created_at FROM task_events e JOIN tasks t ON t.id=e.task_id WHERE t.trashed_at IS NULL AND t.project_id=? AND t.org_id=? AND e.event_type='TASK_COMPLETED' AND e.created_at>=? ORDER BY e.created_at`,
     [projectId, actor.orgId, start.getTime() - 19800000],
   );
   const weeks = Array.from({ length: 8 }, (_, i) => {
@@ -122,7 +122,7 @@ export async function personalDetail(
     ),
     query<any>(
       db,
-      "SELECT * FROM personal_tasks WHERE parent_task_id=? AND owner_user_id=? AND org_id=? AND status!='PROMOTED'",
+      "SELECT * FROM personal_tasks WHERE parent_task_id=? AND owner_user_id=? AND org_id=? AND status!='PROMOTED' AND trashed_at IS NULL",
       [id, actor.id, actor.orgId],
     ),
   ]);

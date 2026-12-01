@@ -1,0 +1,122 @@
+[
+  {
+    "name": "My Tasks creates a canonical assigned project task",
+    "passed": true
+  },
+  {
+    "name": "Project choice remains selected after creation",
+    "passed": true
+  },
+  {
+    "name": "Optional subtask fields work inside the modal and Escape restores focus",
+    "passed": true
+  },
+  {
+    "name": "Subtask default assignment is visible and persisted",
+    "passed": true
+  },
+  {
+    "name": "Child completes directly and parent progress refreshes",
+    "passed": true
+  },
+  {
+    "name": "Parent completion stays one click after child completion",
+    "passed": true
+  },
+  {
+    "name": "Project list places children beneath their parent",
+    "passed": true
+  },
+  {
+    "name": "Board keeps child work within its parent card",
+    "passed": true
+  },
+  {
+    "name": "Opening a child includes a direct return to its parent",
+    "passed": true
+  },
+  {
+    "name": "Actual private completion produces a rendered celebration through persisted event and claim",
+    "passed": true
+  },
+  {
+    "name": "Rendered private completion event is consumed",
+    "passed": true
+  },
+  {
+    "name": "Actual completion renders animated particle pixels",
+    "passed": true
+  },
+  {
+    "name": "Task can move to recoverable Trash",
+    "passed": true
+  },
+  {
+    "name": "Trash restores original task state",
+    "passed": true
+  },
+  {
+    "name": "Profile name survives reload",
+    "passed": true
+  },
+  {
+    "name": "Off completes real work without consuming or displaying a celebration",
+    "passed": true
+  },
+  {
+    "name": "Reduced real completion renders a quiet confirmation without particles",
+    "passed": true
+  },
+  {
+    "name": "Two-field project creation opens Tasks with setup still pending",
+    "passed": true
+  },
+  {
+    "name": "dark 1440 composer has no page overflow",
+    "passed": true
+  },
+  {
+    "name": "dark 1440 optional fields are bounded",
+    "passed": true
+  },
+  {
+    "name": "dark 768 composer has no page overflow",
+    "passed": true
+  },
+  {
+    "name": "dark 768 optional fields are bounded",
+    "passed": true
+  },
+  {
+    "name": "dark 390 composer has no page overflow",
+    "passed": true
+  },
+  {
+    "name": "dark 390 optional fields are bounded",
+    "passed": true
+  },
+  {
+    "name": "light 1440 composer has no page overflow",
+    "passed": true
+  },
+  {
+    "name": "light 1440 optional fields are bounded",
+    "passed": true
+  },
+  {
+    "name": "light 768 composer has no page overflow",
+    "passed": true
+  },
+  {
+    "name": "light 768 optional fields are bounded",
+    "passed": true
+  },
+  {
+    "name": "light 390 composer has no page overflow",
+    "passed": true
+  },
+  {
+    "name": "light 390 optional fields are bounded",
+    "passed": true
+  }
+]
