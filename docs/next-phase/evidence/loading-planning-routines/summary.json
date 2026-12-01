@@ -6,7 +6,7 @@
     "unitTests": 229,
     "testFiles": 46,
     "workerdGroups": 19,
-    "canonicalBrowserChecks": 200,
+    "canonicalBrowserChecks": 205,
     "delayedLoadingChecks": 58,
     "studioChecks": 282,
     "broaderRenderRecords": 282,
@@ -34,7 +34,8 @@
     "preview": "https://studio-merveille-web-staging.rhelo-bible.workers.dev",
     "originalUatVersion": "364b339c-36d3-4b6f-8362-1516e9cd2d19",
     "scheduledSharedAutomation": false,
-    "gemini": false
+    "gemini": false,
+    "initialDeployment": "229a375f-88c5-48a9-9419-01bd304c0c76"
   },
   "teamAcceptance": "not-run",
   "remainingGates": [
@@ -43,5 +44,15 @@
     "Unattended/shared automation activation",
     "Gemini key and verified free-model allowance",
     "Monitored backups, populated remote recovery and company installation"
-  ]
+  ],
+  "startupObserved": {
+    "firstUpdatedHomeReadyMs": 7454,
+    "warmHomeReadyMs": [
+      4028,
+      4541
+    ],
+    "method": "Real signed-in Chrome; reload until existing task and weekly progress visible; includes automation overhead",
+    "coldLoadOrCWV": false,
+    "minuteLongDelayReproduced": false
+  }
 }

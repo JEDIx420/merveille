@@ -47,10 +47,12 @@ export function TaskLink({
   href,
   children,
   className,
+  beforeOpen,
 }: {
   href: string;
   children: React.ReactNode;
   className?: string;
+  beforeOpen?: () => boolean | Promise<boolean>;
 }) {
   const panel = useTaskPanel();
   const task = taskReference(href);
@@ -58,9 +60,10 @@ export function TaskLink({
     <Link
       href={href}
       className={className}
-      onClick={(e) => {
-        if (task && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+      onClick={async (e) => {
+        if (task && e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
           e.preventDefault();
+          if (beforeOpen && !(await beforeOpen())) return;
           panel.open(task);
         }
       }}
@@ -117,8 +120,9 @@ function TaskPanel({
       (text.trim() || comment.trim() || check.trim() || childDirty) &&
       !(await feedback.confirm("Discard unsaved task changes?"))
     )
-      return;
+      return false;
     close();
+    return true;
   }
   const personal = selected.scope === "PERSONAL";
   const requestId = useRef(0);
@@ -399,7 +403,7 @@ function TaskPanel({
             </div>
           </dl>
           {!personal && canReadInternalNotes(principal, t.project_id) && (
-            <TaskPlanningPanel projectId={t.project_id} taskId={t.id} onChanged={load} />
+            <TaskPlanningPanel projectId={t.project_id} taskId={t.id} onChanged={load} onNavigate={requestClose} />
           )}
           {error && (
             <div role="alert" className={styles.error}>

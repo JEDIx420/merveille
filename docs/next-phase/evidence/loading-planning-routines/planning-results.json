@@ -13,6 +13,26 @@
       "passed": true
     },
     {
+      "name": "Task panel Timeline closes the modal before navigating",
+      "passed": true
+    },
+    {
+      "name": "Cancelling Timeline navigation preserves the task, page and unsaved comment",
+      "passed": true
+    },
+    {
+      "name": "Cancelling a prerequisite link preserves the current task draft",
+      "passed": true
+    },
+    {
+      "name": "Confirmed prerequisite navigation opens the selected task without posting the discarded draft",
+      "passed": true
+    },
+    {
+      "name": "Confirmed Timeline navigation closes the panel without changing canonical task records",
+      "passed": true
+    },
+    {
       "name": "Blocked completion circle is disabled",
       "passed": true
     },

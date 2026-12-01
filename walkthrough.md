@@ -2,7 +2,7 @@
 
 The [latest slice](docs/design/loading-planning-routines.md) is implemented and locally verified on `codex/studio-workspace`. Uniform skeletons/typography, critical loading request improvements, real task dependency Timeline/milestones, actionable bottlenecks and keyless private Run now are complete. Browser review repaired date sizing, milestone clipping, hidden mobile search and client search result loss. Migration 0032 applied after a private export; original UAT code and jobs were unchanged.
 
-229 tests, 19 workerd groups, 200 canonical browser checks, 58 delayed loading checks, 282 studio checks, 282 broader rendered records, twenty private HTTP checks and build/typecheck/handoff passed. [Detailed evidence](docs/next-phase/evidence/loading-planning-routines.md) separates local results from hosted and team acceptance.
+229 tests, 19 workerd groups, 205 canonical browser checks, 58 delayed loading checks, 282 studio checks, 282 broader rendered records, twenty private HTTP checks and build/typecheck/handoff passed. [Detailed evidence](docs/next-phase/evidence/loading-planning-routines.md) separates local results from hosted and team acceptance.
 
 **Next exact action:** Deploy this compiled source to protected studio Preview, run real invited-identity loading/search/Timeline and a fictional private routine create/run/reload/cleanup journey, then record Access coverage and unchanged original UAT. Unattended/shared automation and Gemini remain gated; private Run now is explicit user task creation.
 
