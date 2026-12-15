@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Zap, UserRound, FolderOpen, ChevronRight } from "lucide-react";
+import { UserRound, FolderOpen, ChevronRight } from "lucide-react";
 import { useSession } from "@/components/session";
 import { hasCapability } from "@/server/auth/principal";
 import { canReadInternalNotes } from "@/server/auth/policy";
@@ -56,31 +56,19 @@ export default function AutomationHub() {
     <div className={styles.workspace}>
       <PageHeader
         title="Automations"
-        description="Give recurring work a reliable routine."
+        description="Choose where you want to work."
       />
-      <div className={styles.automationIntro}>
-        <Zap size={22} aria-hidden="true" />
-        <div>
-          <strong>Start with a template or build your own</strong>
-          <p>
-            No AI key is needed to create rules. Save a private weekly task routine
-            and use Run now to create its tasks. Shared rules and event-driven
-            background schedules can be drafted and tested before activation.
-          </p>
-        </div>
-      </div>
       <Link className={styles.automationScope} href="/waiting/automations">
         <UserRound size={20} aria-hidden="true" />
         <div>
           <h2>My routines</h2>
-          <p>Private task routines you can save and run manually.</p>
+          <p>Create a set of private tasks in one step with Run now.</p>
         </div>
         <ChevronRight size={18} aria-hidden="true" />
       </Link>
       <h2 className={styles.sectionTitle}>Project rules</h2>
       <p className={styles.muted}>
-        Shared rules are drafted by the team and published by the assigned
-        manager.
+        Draft and test with your project team. Background execution is off.
       </p>
       {loading ? (
         <LoadingState label="Loading project scopes…" variant="cards" />

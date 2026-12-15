@@ -1,0 +1,120 @@
+.block {
+  min-width: 0;
+  container-type: inline-size;
+}
+.block :is(h1, h2, h3, p, dl, dd) {
+  margin: 0;
+}
+.content {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) 2fr;
+  gap: clamp(24px, 4vw, 70px);
+  padding-block: 22px;
+}
+.summary,
+.history {
+  min-width: 0;
+}
+.summary {
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-text-secondary);
+}
+.summary strong {
+  color: var(--ui-text);
+  font-size: var(--type-stat);
+  letter-spacing: -0.04em;
+  font-weight: 600;
+}
+.summary progress {
+  display: block;
+  margin: 8px 0 18px;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--ui-surface-subtle);
+  accent-color: var(--ui-success);
+}
+.summary progress::-webkit-progress-bar {
+  background: var(--ui-surface-subtle);
+}
+.summary progress::-webkit-progress-value {
+  background: var(--ui-success);
+  border-radius: 20px;
+}
+.summary dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 0;
+  font-size: var(--type-small);
+}
+.summary dd {
+  color: var(--ui-text);
+  font-weight: 600;
+}
+.summary dd[data-late="true"] {
+  color: var(--ui-danger);
+}
+.history h3 {
+  font-size: var(--type-body);
+}
+.history p {
+  margin-top: 14px;
+  color: var(--ui-text-muted);
+  font-size: var(--type-caption);
+}
+.chart {
+  display: flex;
+  margin-top: 10px;
+  min-height: 139px;
+  background: repeating-linear-gradient(
+    to top,
+    transparent 0 31px,
+    var(--ui-divider) 31px 32px
+  );
+}
+.chart > div {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  justify-content: flex-end;
+  align-items: center;
+  font-size: var(--type-caption);
+  color: var(--ui-text-muted);
+  text-align: center;
+}
+.chart i {
+  background: var(--studio-accent);
+  border-radius: 5px 5px 2px 2px;
+  width: 55%;
+  max-width: 36px;
+  min-height: 2px;
+  transition: height 0.22s;
+}
+.chart strong {
+  color: var(--ui-text);
+  font-weight: 500;
+}
+@container (max-width:680px) {
+  .content {
+    grid-template-columns: 1fr;
+  }
+  .summary dl {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 22px;
+  }
+}
+@container (max-width:400px) {
+  .chart span {
+    max-width: 4ch;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chart i {
+    transition: none;
+  }
+}

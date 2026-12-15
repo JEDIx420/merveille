@@ -1,6 +1,8 @@
 "use client";
-import * as Popover from "@radix-ui/react-popover";
-import { useState } from "react";
+import { Tag } from "lucide-react";
+import { ToolPopover } from "./view-controls";
+import flow from "./task-flow.module.css";
+import { useState, useEffect } from "react";
 import { Button, readResponse } from "@/components/ui";
 import { labels } from "@/shared/studio/definitions";
 import styles from "./workspace.module.css";
@@ -22,95 +24,137 @@ export function StudioTaskControls({
   id,
   scope,
   editable,
+  stored,
+  onDirty,
 }: {
   id: string;
   scope: "PROJECT" | "PERSONAL";
   editable: boolean;
+  stored?: string | null;
+  onDirty: (dirty: boolean) => void;
 }) {
-  const [selected, setSelected] = useState<string[]>([]),
+  // Project detail includes labels. Private detail uses the scoped Studio read. Keep this draft in the
+  // panel if the user dismisses the popover to read the rest of the task.
+  const [loaded, setLoaded] = useState<string[] | null>(null);
+  const [retry, setRetry] = useState(0);
+  const current: string[] =
+    stored === undefined ? loaded || [] : JSON.parse(stored || "[]");
+  const loading = stored === undefined && !loaded;
+  useEffect(() => {
+    if (stored !== undefined) return;
+    const controller = new AbortController();
+    setError("");
+    fetch(`/api/studio?taskId=${encodeURIComponent(id)}&scope=${scope}`, {
+      signal: controller.signal,
+    })
+      .then(readResponse)
+      .then((data) => setLoaded(data.labels || []))
+      .catch((e) => {
+        if (!controller.signal.aborted) setError(e.message);
+      });
+    return () => controller.abort();
+  }, [id, scope, stored, retry]);
+  const [draft, setDraft] = useState<string[] | null>(null),
+    [open, setOpen] = useState(false),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
-  async function load() {
-    try {
-      const d = await readResponse(
-        await fetch(
-          `/api/studio?taskId=${encodeURIComponent(id)}&scope=${scope}`,
-        ),
-      );
-      setSelected(d.labels || []);
-    } catch (e: any) {
-      setError(e.message);
-    }
+  const selected = draft ?? current;
+  function cancel() {
+    setDraft(null);
+    setOpen(false);
+    setError("");
+    onDirty(false);
   }
   async function save() {
+    if (!editable || !draft || busy) return;
     setBusy(true);
+    setError("");
     try {
       await readResponse(
         await fetch("/api/studio", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            taskId: id,
-            scope,
-            labels: selected,
-          }),
+          body: JSON.stringify({ taskId: id, scope, labels: draft }),
         }),
       );
+      setLoaded(draft);
+      cancel();
       window.dispatchEvent(new Event("workspace:changed"));
-      setError("");
     } catch (e: any) {
       setError(e.message);
     } finally {
       setBusy(false);
     }
   }
+  if (loading)
+    return error ? (
+      <div role="alert">
+        {error}{" "}
+        <button onClick={() => setRetry((value) => value + 1)}>
+          Retry labels
+        </button>
+      </div>
+    ) : (
+      <span className={flow.privacy}>Loading labels…</span>
+    );
   return (
-    <Popover.Root
-      onOpenChange={(v) => {
-        if (v) load();
-      }}
-    >
-      <Popover.Trigger className={styles.chip}>Labels</Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content
-          className={styles.popover}
-          sideOffset={8}
-          collisionPadding={16}
-          aria-label="Task labels"
+    <div className={flow.labels}>
+      {editable ? (
+        <ToolPopover
+          label="Labels"
+          description="Task labels"
+          icon={<Tag size={14} aria-hidden="true" />}
+          open={open}
+          onOpenChange={setOpen}
         >
-          <h3>Labels</h3>
-          <fieldset disabled={!editable || busy}>
-            <legend>Labels</legend>
+          <fieldset className={flow.labelOptions} disabled={busy}>
+            <legend>Choose task labels</legend>
             {labels.map((l) => (
               <label className={styles.check} key={l}>
                 <input
                   type="checkbox"
                   checked={selected.includes(l)}
-                  onChange={(e) =>
-                    setSelected(
-                      e.target.checked
-                        ? [...selected, l]
-                        : selected.filter((v) => v !== l),
-                    )
-                  }
+                  onChange={(e) => {
+                    const next = e.target.checked
+                      ? [...selected, l]
+                      : selected.filter((v) => v !== l);
+                    const changed =
+                      current.length !== next.length ||
+                      next.some((label) => !current.includes(label));
+                    setDraft(changed ? next : null);
+                    onDirty(changed);
+                  }}
                 />
                 {l}
               </label>
             ))}
           </fieldset>
-          {editable && (
-            <>
-              <Button onClick={save} disabled={busy}>
-                {busy ? "Saving…" : "Save labels"}
-              </Button>
-            </>
-          )}
           {error && <p role="alert">{error}</p>}
-          <Popover.Close className={styles.chip}>Close</Popover.Close>
-          <Popover.Arrow className={styles.popoverArrow} />
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+          <div className={styles.inline}>
+            <Button disabled={busy || !draft} onClick={save}>
+              {busy ? "Saving…" : "Save labels"}
+            </Button>
+            <button disabled={busy} onClick={cancel}>
+              Cancel
+            </button>
+          </div>
+        </ToolPopover>
+      ) : (
+        <span className={flow.privacy}>
+          <Tag size={14} aria-hidden="true" />
+          Labels
+        </span>
+      )}
+      {selected.map((label) => (
+        <span key={label} className={styles.projectChip}>
+          {label}
+        </span>
+      ))}
+      {draft && <small>Unsaved</small>}
+      {!editable && (
+        <small>{!current.length && "None · "}Read-only for this task</small>
+      )}
+    </div>
   );
 }
 export function ProjectMark({ name }: { name: string }) {

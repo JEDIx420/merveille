@@ -85,11 +85,27 @@ export async function currentInboxContext(db: D1Database, n: any): Promise<Inbox
     const s = await queryFirst<any>(db,"SELECT task_id,drawing_version_id FROM automation_notification_sources WHERE notification_id=?",[n.id]);
     if (s?.task_id) {
       const t = await queryFirst<any>(db,n.project_id
-        ? `SELECT t.title,t.description,t.status,t.effective_due_date AS due_date,u.display_name AS owner_name,p.name AS project_name,p.code AS project_code FROM tasks t JOIN projects p ON p.id=t.project_id LEFT JOIN users u ON u.id=t.assignee_user_id WHERE t.id=? AND t.org_id=? AND t.project_id=? AND t.trashed_at IS NULL`
+        ? `SELECT t.title,t.description,t.status,t.effective_due_date AS due_date,u.display_name AS owner_name,
+                  t.proposed_due_date,suggested.display_name AS proposed_owner,p.name AS project_name,p.code AS project_code
+           FROM tasks t JOIN projects p ON p.id=t.project_id AND p.org_id=t.org_id
+           LEFT JOIN users u ON u.id=t.assignee_user_id
+           LEFT JOIN users suggested ON suggested.id=t.proposed_assignee_user_id
+           WHERE t.id=? AND t.org_id=? AND t.project_id=? AND t.trashed_at IS NULL`
         : `SELECT t.title,t.description,t.status,t.due_date,u.display_name AS owner_name FROM personal_tasks t JOIN users u ON u.id=t.owner_user_id WHERE t.id=? AND t.org_id=? AND t.owner_user_id=? AND t.trashed_at IS NULL`,
         [s.task_id,n.org_id,n.project_id || n.user_id]);
       if (!t) return null;
-      return {...base,title:t.title,summary:line(t.description,n.body_text),projectName:t.project_name,projectCode:t.project_code,assigneeName:t.owner_name || undefined,dueDate:t.due_date || undefined,status:t.status,actionLabel:"Open task",targetUrl:n.project_id?`/projects/${encodeURIComponent(n.project_id)}/tasks?taskId=${encodeURIComponent(s.task_id)}`:`/waiting?personalTaskId=${encodeURIComponent(s.task_id)}`,urgency:urgency(t.due_date)};
+      const pending = t.status === "PENDING_ASSIGNMENT";
+      return {
+        ...base, title:t.title, summary:line(t.description,n.body_text), status:t.status,
+        projectName:t.project_name, projectCode:t.project_code,
+        assigneeName:pending ? undefined : t.owner_name || undefined,
+        dueDate:pending ? undefined : t.due_date || undefined,
+        proposedAssigneeName:pending ? t.proposed_owner || undefined : undefined,
+        proposedDueDate:pending ? t.proposed_due_date || undefined : undefined,
+        actionLabel:"Open task",
+        targetUrl:n.project_id ? `/projects/${encodeURIComponent(n.project_id)}/tasks?taskId=${encodeURIComponent(s.task_id)}` : `/waiting?personalTaskId=${encodeURIComponent(s.task_id)}`,
+        urgency:pending ? "REVIEW" : t.status === "COMPLETED" ? "INFO" : urgency(t.due_date),
+      };
     }
     if (s?.drawing_version_id)
       return currentInboxContext(db,{...n,source_entity_type:"DRAWING",source_entity_id:s.drawing_version_id}).then(c=>c?{...c,kind:"AUTOMATION",summary:"Open the released drawing version to view the current published information.",actionLabel:"View released drawing",urgency:"INFO"}:null);

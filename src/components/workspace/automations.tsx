@@ -21,6 +21,8 @@ import routine from "./automations.module.css";
 import { Play, Workflow, Check, Clock3 } from "lucide-react";
 import { TaskLink } from "./task-panel";
 import { businessDateISO, formatBusinessDate, formatBusinessTimestamp } from "@/shared/config";
+const runStatus = (status: string) =>
+  ({OK:"Completed", BLOCKED:"Blocked", FAILED:"Needs attention", PENDING:"Queued"} as Record<string,string>)[status] || status.toLowerCase();
 export function Automations({ projectId }: { projectId?: string }) {
   const { principal } = useSession();
   const manager = !projectId || hasCapability(principal, "MANAGER", projectId);
@@ -159,10 +161,10 @@ export function Automations({ projectId }: { projectId?: string }) {
   }
   return (
     <section className={styles.workspace}>
-      <PageHeader title="Automations" description={projectId ? "Build repeatable project workflows with the team." : "Turn repeatable work into a routine you can use today."} actions={<Button onClick={() => edit()}>Create rule</Button>} />
+      <PageHeader title="Automations" description={projectId ? "Project rules · Draft and test" : "My routines · Private to you"} actions={<Button onClick={() => edit()}>Create rule</Button>} />
       <div className={routine.intro}>
         <Workflow size={23} aria-hidden="true" />
-        <div><strong>No AI key needed</strong><p>{projectId ? "Choose a template, bind the right person and test the rule against current project work." : "Choose a template, save your private routine, then use Run now to create its tasks. It takes one deliberate click when you need it."}</p></div>
+        <div><strong>No AI key needed</strong><p>{projectId ? "Choose a template, select a teammate and test it against project work." : "Save a weekly task template and choose Run now whenever you need those tasks."}</p></div>
       </div>
       {runReceipt && <section className={routine.receipt} aria-label="Manual routine result" role="status"><strong><Check size={17} aria-hidden="true" />{runReceipt.tasks.length} private {runReceipt.tasks.length===1?"task created":"tasks created"}</strong><p>{runReceipt.notice}</p><div>{runReceipt.tasks.map((t:any)=><TaskLink key={t.id} href={`/waiting?personalTaskId=${encodeURIComponent(t.id)}`}>{t.title} · {formatBusinessDate(t.dueDate)}</TaskLink>)}</div><button type="button" onClick={()=>setRunReceipt(null)}>Dismiss result</button></section>}
       {error && !open && (
@@ -172,17 +174,19 @@ export function Automations({ projectId }: { projectId?: string }) {
       )}
       {data && !data.executionEnabled && (
         <p className={styles.notice}>
-          {projectId ? "Project rules can be saved and tested. Scheduled execution remains off until the runtime and team checks are complete." : "Manual Run now is available for private weekly task routines. Background schedules and event-triggered rules remain off until their rollout checks are complete."}
+          {projectId ? "Testing previews the result. Project rules do not run automatically." : "Only Run now creates tasks. Schedules and automatic triggers are off."}
         </p>
       )}
       {!data && !error ? (
         <LoadingState />
       ) : data?.rules.length ? (
         <div className={styles.stack}>
-          {data.rules.map((r: any) => (
+          {data.rules.map((r: any) => {
+            const latest = data.runs?.find((run: any) => run.rule_id === r.id);
+            return (
             <article className={styles.ruleCard} key={r.id}>
               <div>
-                <div className={routine.cardHeading}><h3>{r.name}</h3><span className={routine.badge}>{r.state === "PAUSED" ? "Paused" : manualReady(r) ? "Ready to run manually" : r.state === "ACTIVE" ? "Scheduled" : "Draft"}</span></div>
+                <div className={routine.cardHeading}><h3>{r.name}</h3><span className={routine.badge}>{r.state === "PAUSED" ? "Paused" : manualReady(r) ? "Ready to run manually" : r.state === "ACTIVE" ? (data.executionEnabled ? "Scheduled" : "Schedule off") : "Draft"}</span></div>
                 <p>
                   {r.state === "ACTIVE" && r.published_revision !== r.revision
                     ? `Live: ${r.liveSentence}`
@@ -193,15 +197,17 @@ export function Automations({ projectId }: { projectId?: string }) {
                     <p className={styles.muted}>Draft: {r.sentence}</p>
                   )}
                 <small className={styles.muted}>
-                  {manualReady(r) ? "Run now creates private tasks; it does not enable the weekly schedule. " : ""}
-                  {r.state.toLowerCase()} · draft v{r.revision}
+                  Revision {r.revision}
                   {r.published_revision
                     ? ` · live v${r.published_revision}`
                     : ""}
-                  {r.next_run_at
+                  {data.executionEnabled && r.next_run_at
                     ? ` · next ${new Date(r.next_run_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST`
                     : ""}
                 </small>
+                {latest && <div className={routine.latest}><Clock3 size={14} aria-hidden="true" />
+                  Last run · {formatBusinessTimestamp(latest.created_at)} · {runStatus(latest.status)}
+                </div>}
               </div>
               <div className={styles.inline}>
                 {manualReady(r) && <Button disabled={busy} onClick={()=>prepareRun(r)}><Play size={14} aria-hidden="true" />Run now</Button>}
@@ -219,7 +225,7 @@ export function Automations({ projectId }: { projectId?: string }) {
                 )}
               </div>
             </article>
-          ))}
+          );})}
         </div>
       ) : (
         <div className={styles.ruleCard}>
@@ -243,7 +249,7 @@ export function Automations({ projectId }: { projectId?: string }) {
                 <p>{r.detail}</p>
                 <small>
                   {formatBusinessTimestamp(r.created_at)} · {r.source_key?.startsWith("manual:") ? "Run now · " : ""}
-                  {({OK:"Completed",BLOCKED:"Blocked",FAILED:"Needs attention",PENDING:"Queued"} as Record<string,string>)[r.status] || r.status.toLowerCase()}
+                  {runStatus(r.status)}
                 </small>
               </div>
             </div>

@@ -1,4 +1,4 @@
-import { publicError } from "@/server/http/errors";
+import { publicError, errorStatus } from "@/server/http/errors";
 import { NextRequest, NextResponse } from "next/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { getSessionPrincipal } from "@/server/auth/session";
@@ -22,7 +22,12 @@ export async function GET(
 
   try {
     const data = await getDrawing(auth.principal, drawingId, env.DB);
-    return NextResponse.json({ ok: true, ...data });
+    return NextResponse.json(
+      { ok: true, ...data },
+      {
+        headers: { "Cache-Control": "private, no-store" },
+      },
+    );
   } catch (err: any) {
     const status = err.code === "NOT_FOUND" ? 404 : 403;
     return NextResponse.json(
@@ -70,7 +75,8 @@ export async function POST(
           auth.principal,
           {
             drawingId,
-            reason: body.reason || "Drawing withdrawn by manager",
+            expectedCurrentVersionId: body.expectedCurrentVersionId,
+            reason: body.reason,
           },
           env.DB,
         );
@@ -84,7 +90,7 @@ export async function POST(
         );
     }
   } catch (err: any) {
-    const status = err.code === "NOT_FOUND" ? 404 : 403;
+    const status = errorStatus(err);
     return NextResponse.json(
       { error: publicError(err), code: err.code || "OPERATION_FAILED" },
       { status },

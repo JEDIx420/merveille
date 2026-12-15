@@ -1,0 +1,235 @@
+.register dialog:has(.revision) {
+  max-width: min(1480px, calc(100vw - 32px));
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.register dialog:has(.revision) > header {
+  padding: 12px 20px;
+  gap: 12px;
+}
+.register dialog:has(.revision) > div {
+  padding: 16px 20px;
+}
+.register dialog:has(.revision) > header h2 {
+  min-width: 0;
+}
+.filters,
+.revision,
+.tools,
+.caption,
+.file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.filters,
+.revision,
+.file {
+  justify-content: space-between;
+}
+.filters label,
+.revision label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  min-width: 0;
+  font-size: var(--type-small);
+  color: var(--ui-text-secondary);
+}
+.filters select,
+.revision select,
+.tools select {
+  width: auto;
+  max-width: min(100%, 280px);
+}
+.viewer {
+  margin-top: 12px;
+}
+.tools {
+  padding: 10px 0;
+  border-top: 1px solid var(--ui-divider);
+}
+.toggle {
+  margin-inline-start: auto;
+}
+.zoom {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.zoom output {
+  min-width: 5ch;
+  text-align: center;
+  font-size: var(--type-small);
+  font-variant-numeric: tabular-nums;
+}
+.zoom button,
+.file a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 7px;
+  min-height: 34px;
+  min-width: 34px;
+  font-size: var(--type-small);
+  padding-inline: 6px;
+  text-decoration: none;
+}
+.zoom button:enabled:hover,
+.file a:hover {
+  background: var(--ui-surface-subtle);
+  color: var(--ui-text);
+}
+.workspace,
+.sheets {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+.workspace[data-details="true"] {
+  grid-template-columns: minmax(0, 1fr) minmax(285px, 26%);
+}
+.workspace[data-compare="true"] .sheets {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.sheet {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  background: var(--ui-canvas);
+  border-radius: var(--ui-radius);
+  border: 1px solid var(--ui-divider);
+  overflow: hidden;
+}
+.caption,
+.file {
+  padding: 8px 14px;
+}
+.caption {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--ui-divider);
+}
+.file {
+  font-size: var(--type-small);
+  color: var(--ui-text-secondary);
+}
+.file span {
+  flex: 1 1 130px;
+  min-width: 0;
+}
+.file a {
+  white-space: nowrap;
+}
+.pane,
+.sheet iframe {
+  width: 100%;
+  height: clamp(260px, calc(100dvh - 350px), 930px);
+}
+.pane {
+  overflow: auto;
+  position: relative;
+  background-color: var(--ui-surface-subtle);
+  overscroll-behavior: contain;
+  user-select: none;
+}
+.pane[data-magnified="true"] {
+  cursor: grab;
+}
+.pane[data-magnified="true"]:active {
+  cursor: grabbing;
+}
+.pane:focus-visible {
+  outline-offset: -3px;
+}
+.pane img {
+  display: block;
+  max-width: none;
+  max-height: none;
+  object-fit: contain;
+}
+.hint,
+.fallback,
+.meta {
+  font-size: var(--type-small);
+  color: var(--ui-text-secondary);
+}
+.hint {
+  grid-column: 1 / -1;
+}
+.fallback {
+  padding: 20px;
+}
+.decisions {
+  padding: 16px;
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface-subtle);
+  overflow-wrap: anywhere;
+}
+.decisions:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.decisions h4 {
+  font-size: var(--type-small);
+  margin-top: 8px;
+}
+.decisions p {
+  white-space: pre-line;
+}
+.review {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 6px;
+}
+.review p {
+  flex-basis: 100%;
+}
+@media (max-width: 1000px) {
+  .workspace[data-details="true"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 680px), (pointer: coarse) {
+  .zoom button,
+  .file a {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+@media (max-width: 680px) {
+  .register dialog:has(.revision) {
+    max-width: 100%;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+  .register dialog:has(.revision) > header,
+  .register dialog:has(.revision) > div {
+    padding: 12px;
+  }
+  .workspace[data-compare="true"] .sheets {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .workspace[data-compare="true"] :is(.pane, iframe) {
+    height: clamp(215px, 35dvh, 350px);
+  }
+  .tools {
+    gap: 6px;
+  }
+  .toggle {
+    margin-inline-start: 0;
+  }
+  .revision label {
+    width: 100%;
+  }
+  .revision select {
+    flex: 1;
+    min-width: min(150px, 100%);
+  }
+}

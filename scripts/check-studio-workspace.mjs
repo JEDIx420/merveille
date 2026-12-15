@@ -427,13 +427,15 @@ try {
       .getByRole("button", { name: "Save change", exact: true })
       .click();
     await page
-      .getByRole("button", { name: "Save change", exact: true })
+      .getByRole("button", { name: /^(Save change|Saving…)$/ })
       .waitFor({ state: "hidden" });
     await check(
       "drag-and-drop uses reviewed domain transition",
       task.status === "IN_PROGRESS",
     );
     await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    await page.evaluate(() => new Promise(requestAnimationFrame));
     await page.getByRole("tab", { name: "Board", exact: true }).focus();
     await page.keyboard.press("ArrowLeft");
     await page.waitForFunction(
@@ -473,6 +475,7 @@ try {
         .evaluate((el) => getComputedStyle(el).animationName === "none"),
     );
     await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.getByRole("dialog").getByText("Checklist", {exact:true}).click();
     await page
       .getByLabel("New checklist item", { exact: true })
       .fill("Check sill dimensions");
@@ -715,7 +718,7 @@ try {
       .getByLabel("Task density", { exact: true })
       .selectOption("COMPACT");
     await page.keyboard.press("Escape");
-    await page.getByText("Saved views", { exact: true }).click();
+    await page.getByRole("button", { name: "Saved views", exact: true }).click();
     await page
       .getByLabel("Save view as", { exact: true })
       .fill("Coordination focus");

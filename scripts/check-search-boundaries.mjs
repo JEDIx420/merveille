@@ -2,7 +2,8 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
-const base = "http://localhost:3021", bridge = "http://localhost:3035", out = ".private/search-boundaries-browser";
+const base = process.env.BASE_URL || "http://localhost:3021", bridge = "http://localhost:3035", out = ".private/search-boundaries-browser";
+if (!/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(base)) throw new Error("Browser fixtures require localhost");
 await fs.mkdir(out, { recursive: true });
 const results = [], errors = [];
 const check = (name, value = true) => { assert.ok(value, name); results.push({ name, passed: true }); };

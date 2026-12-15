@@ -10,6 +10,7 @@ import {
   releaseDrawingVersion,
   withdrawDrawing,
   getDrawing,
+  getLinkedDrawing,
 } from "@/server/domain/drawings/service";
 
 describe("Phase P05: Drawing Register, Consultant Approval, and Manager Release", () => {
@@ -305,7 +306,7 @@ describe("Phase P05: Drawing Register, Consultant Approval, and Manager Release"
       await createMockFile("fil_mep_v1", "MD-MEP-301_V1.pdf");
       const { id: v1Id } = await createDrawingVersion(
         staffUser,
-        { drawingId, versionLabel: "V1", fileId: "fil_mep_v1", requiredConsultantIds: [consultant2.id] },
+        { drawingId, versionLabel: "V1", fileId: "fil_mep_v1", submissionNote: "Review with consultant", requiredConsultantIds: [consultant2.id] },
         db
       );
       await submitDrawingForReview(staffUser, v1Id, db);
@@ -320,6 +321,28 @@ describe("Phase P05: Drawing Register, Consultant Approval, and Manager Release"
         db
       );
       await submitDrawingForReview(staffUser, v2Id, db);
+
+      // The review opens V2, while V1 stays current for the same authorized viewer.
+      const target = { versionId: v2Id, drawingId: null, label: null };
+      const review = await getLinkedDrawing(consultant2, projectId, target, db);
+      expect(review.versionId).toBe(v2Id);
+      expect(review.drawing.current_released_version_id).toBe(v1Id);
+      expect(review.versions.map((v) => v.id).sort()).toEqual([v1Id, v2Id].sort());
+      expect((await getLinkedDrawing(consultant2, projectId,
+        { drawingId, label: "V2", versionId: null }, db)).versionId).toBe(v2Id);
+      for (const viewer of [unrelatedConsultant, clientUser]) {
+        await expect(getLinkedDrawing(viewer, projectId, target, db))
+          .rejects.toMatchObject({ code: "NOT_FOUND" });
+      }
+      await expect(getLinkedDrawing(managerUser, projectId, { ...target, drawingId: "different" }, db))
+        .rejects.toMatchObject({ code: "NOT_FOUND" });
+      await expect(getLinkedDrawing(adminUser, "another-project", target, db))
+        .rejects.toMatchObject({ code: "NOT_FOUND" });
+      const clientLink = await getLinkedDrawing(clientUser, projectId, { ...target, versionId: v1Id }, db);
+      expect(clientLink.versions).toHaveLength(1);
+      expect(clientLink.versions[0].reviews).toEqual([]);
+      expect(clientLink.versions[0].submission_note).toBeNull();
+      expect(review.versions.find(v => v.id === v1Id)?.submission_note).toBe("Review with consultant");
 
       // Consultant requests changes on V2
       await submitConsultantReview(
@@ -363,6 +386,16 @@ describe("Phase P05: Drawing Register, Consultant Approval, and Manager Release"
 
       const drawingAfterV3 = await queryFirst<any>(db, "SELECT current_released_version_id FROM drawings WHERE id = ?", [drawingId]);
       expect(drawingAfterV3.current_released_version_id).toBe(v3Id);
+      await expect(withdrawDrawing(managerUser, { drawingId, expectedCurrentVersionId: v1Id, reason: "Stale" }, db))
+        .rejects.toMatchObject({ code: "CONCURRENCY_CONFLICT" });
+      const withdrawal = { drawingId, expectedCurrentVersionId: v3Id, reason: "Revision recalled" };
+      await execute(db, "UPDATE project_memberships SET is_active=0 WHERE id='pm_m1'");
+      await expect(withdrawDrawing(managerUser, withdrawal, db)).rejects.toThrow();
+      expect((await getDrawing(clientUser, drawingId, db)).drawing.current_released_version_id).toBe(v3Id);
+      await execute(db, "UPDATE project_memberships SET is_active=1 WHERE id='pm_m1'");
+      await withdrawDrawing(managerUser, withdrawal, db);
+      await expect(getLinkedDrawing(managerUser, projectId, { ...target, versionId: v3Id }, db))
+        .rejects.toMatchObject({ code: "NOT_FOUND" });
     });
   });
 

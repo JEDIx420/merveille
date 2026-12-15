@@ -1,12 +1,15 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
-const base = "http://localhost:3021", bridge="http://localhost:3035", out=".private/inbox-insights-browser";
+const base = process.env.BASE_URL || "http://localhost:3021", bridge="http://localhost:3035", out=".private/inbox-insights-browser";
+if (!/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(base)) throw new Error("Browser fixtures require localhost");
 await fs.mkdir(out,{recursive:true});
 const results=[];const check=(name,value=true)=>{assert.ok(value,name);results.push({name,passed:true});console.log(name);};
 async function api(actor,path,body,method=body?"POST":"GET") {const r=await fetch(bridge,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({actor,path,body,method})});return {status:r.status,data:await r.json()};}
 await api("manager","/seed",{});
-const seed=(await api("manager","/seed-inbox",{})).data;
+const seeded=await api("manager","/seed-inbox",{multiple:true});
+assert.equal(seeded.status,200);
+const seed=seeded.data;
 const browser=await chromium.launch({headless:true});
 async function pageFor(actor,theme="dark",width=1440) {
  const c=await browser.newContext({viewport:{width,height:1000},colorScheme:theme});
@@ -23,9 +26,27 @@ try {
  check("Historical generic reminders resolve the current canonical task name and summary",text.includes("Check the west courtyard measurements")&&!text.includes("administrative follow-up"));
  check("Notification includes actual project, person, due date and current state",text.includes("Courtyard House")&&text.includes("Fictional staff")&&text.includes("Due ")&&text.includes("To do"));
  check("Repeated daily reminders appear as one actionable item",await notice.count()===1&&text.includes("3 reminders combined"));
+ const updates=a.getByRole("group",{name:"Inbox updates"});
+ const buttons=updates.getByRole("button");
+ check("Two distinct tasks have two selectable updates",await buttons.count()===2);
+ await buttons.first().press("ArrowDown");
+ const entry=a.getByRole("article",{name:"Check entrance levels",exact:true});
+ await entry.getByText("Verify the ramp slope against the survey.",{exact:true}).waitFor();
+ check("Inbox keyboard navigation selects and focuses the matching entry without marking it read",
+  await buttons.last().getAttribute("aria-pressed")==="true" &&
+  await buttons.last().evaluate(el=>document.activeElement===el) &&
+  (await api("admin","/api/notifications")).data.notifications.every(n=>!n.is_read));
+ await buttons.last().press("ArrowUp");await notice.waitFor();
+ await a.screenshot({path:out+"/inbox-split-dark.png",fullPage:true,animations:"disabled"});
  await a.getByLabel("Search Inbox",{exact:true}).fill("west courtyard");check("Inbox search includes one-line task context",await notice.isVisible());
  await a.getByLabel("Search Inbox",{exact:true}).fill("no-such-task");await a.getByRole("heading",{name:"No matching updates",exact:true}).waitFor();check("Inbox search has an honest empty state");
- await a.getByLabel("Search Inbox",{exact:true}).fill("");
+ await a.getByRole("button",{name:"Clear filters",exact:true}).click();
+ await buttons.last().click();
+ await entry.getByRole("button",{name:"Mark read",exact:true}).click();
+ await notice.waitFor();
+ await a.getByText("1 item marked read.",{exact:true}).waitFor();
+ check("Reading the selected update moves to the remaining grouped task and leaves its reminders unread",
+  await updates.count()===0 && (await api("admin","/api/notifications")).data.notifications.filter(n=>!n.is_read).length===1);
  await a.getByRole("link",{name:"Open task",exact:true}).click();await a.getByRole("dialog",{name:"Resolve courtyard dimensions",exact:true}).waitFor();
  check("Inbox opens the exact task directly in the canonical panel");await a.getByRole("button",{name:"Close dialog",exact:true}).click();
  await a.screenshot({path:out+"/inbox-dark.png",fullPage:true,animations:"disabled"});
@@ -36,14 +57,42 @@ try {
  const req=(await api("admin","/api/projects/journey_project/tasks",{title:"Prepare courtyard review",description:"Confirm the drawing owner before the next design review.",proposedAssigneeId:"journey_staff",proposedDueDate:"2026-12-08",priority:"HIGH",requestKey:"inbox-insights-request"})).data;
  const m=await pageFor("manager");await m.goto(base+"/insights");await m.getByRole("heading",{name:"Work insights",exact:true}).waitFor();await m.getByRole("button",{name:"Prepare courtyard review",exact:true}).waitFor();
  check("Manager insight names the requested task with useful one-line context",await m.getByText("Confirm the drawing owner before the next design review.",{exact:true}).isVisible());
+ check("Manager decisions replace a blank deadline chart for genuinely unscheduled work",
+  await m.getByRole("heading",{name:"Confirm assignments",exact:true}).isVisible() &&
+  await m.getByRole("heading",{name:"Assignment queue",exact:true}).isVisible() &&
+  await m.getByRole("region",{name:"Seven-day deadline outlook"}).count()===0);
+ await m.getByLabel("More insight views").selectOption("WEEK");
+ await m.getByRole("heading",{name:"No tasks in this view",exact:true}).waitFor();
+ check("Empty views remain accessible and the chosen view is addressable",new URL(m.url()).searchParams.get("view")==="WEEK");
  await m.getByRole("button",{name:/^Assignment requests/}).click();check("Assignment lens retains the requested work and manager next step",await m.getByRole("button",{name:"Review assignment",exact:true}).isVisible());
  await m.getByRole("button",{name:"Review assignment",exact:true}).click();await m.getByRole("dialog").waitFor();await m.getByRole("dialog").getByLabel("Assign to",{exact:true}).waitFor();
  check("Insight action opens actual prefilled manager confirmation",await m.getByRole("dialog").getByLabel("Assign to",{exact:true}).inputValue()==="journey_staff");await m.getByRole("button",{name:"Close dialog",exact:true}).click();
  const s=await pageFor("staff");await s.goto(base+"/insights");await s.getByRole("button",{name:"Resolve courtyard dimensions",exact:true}).waitFor();
- check("Recipient insights show overdue assigned work with a concrete next step",await s.getByText(/days overdue\. Update progress/).isVisible());
+ check("Recipient insights show overdue assigned work with a concrete next step",await s.getByRole("article").filter({hasText:"Resolve courtyard dimensions"}).getByText(/days overdue\. Update progress/).isVisible());
  await s.getByRole("button",{name:/^Overdue/}).click();check("Overdue insight is named and filters out unconfirmed assignment dates",await s.getByRole("button",{name:"Resolve courtyard dimensions",exact:true}).isVisible()&&await s.getByRole("button",{name:"Prepare courtyard review",exact:true}).count()===0);
  await s.getByRole("button",{name:/^All open work/}).click();await s.getByLabel("Search work insights",{exact:true}).fill("drawing owner");await s.getByRole("button",{name:"Prepare courtyard review",exact:true}).waitFor();check("Insight search finds actual task description");
+ check("A recipient sees who must confirm, without manager-only controls",
+  await s.getByRole("heading",{name:/^Waiting for Fictional manager/}).isVisible() &&
+  await s.getByRole("button",{name:"Review assignment",exact:true}).count()===0);
  await s.getByLabel("Search work insights",{exact:true}).fill("");await s.screenshot({path:out+"/insights-dark.png",fullPage:true,animations:"disabled"});
+ for(const title of ["Prepare material list","Send samples for review"]){
+  assert.equal((await api("manager","/api/projects/journey_project/tasks",{title,proposedAssigneeId:"journey_staff",proposedDueDate:seed.today})).status,200);
+ }
+ await s.getByRole("button",{name:"Refresh",exact:true}).click();
+ const outlook=s.getByRole("region",{name:"Seven-day deadline outlook"});
+ await outlook.getByText(/2 confirmed deadlines fall on/).waitFor();
+ await outlook.getByRole("button",{name:/: 2 tasks$/}).click();
+ const work=s.getByRole("region",{name:"Actionable work"});
+ check("The peak day opens exactly its confirmed tasks, excluding overdue work and proposals",
+  await work.getByRole("article").count()===2 &&
+  await work.getByRole("button",{name:"Prepare material list",exact:true}).isVisible() &&
+  await work.getByRole("button",{name:"Send samples for review",exact:true}).isVisible());
+ await s.getByRole("region",{name:"My work by project"}).getByRole("button",{name:/Courtyard House/}).click();
+ await work.getByRole("button",{name:"Resolve courtyard dimensions",exact:true}).waitFor();
+ check("Project drilldown clears a selected day and includes the rest of the open project work",
+  await work.getByLabel("Filter insights by project").inputValue()==="journey_project" &&
+  await work.getByRole("button",{name:"Prepare courtyard review",exact:true}).isVisible());
+ await s.screenshot({path:out+"/insights-calendar.png",fullPage:true,animations:"disabled"});
  const cl=await pageFor("client");await cl.goto(base+"/insights");await cl.getByRole("heading",{name:"Your project workspace",exact:true}).waitFor();check("Client direct navigation does not show internal work insights",await cl.getByRole("button",{name:"Resolve courtyard dimensions",exact:true}).count()===0);
  await a.goto(base+"/help?article=assignment");await a.getByRole("searchbox").waitFor();
  check("Help guide cards do not overlap",await a.getByRole("complementary",{name:"Help article index"}).locator("button").evaluateAll(nodes=>nodes.every((el,i)=>i===0||el.getBoundingClientRect().top>=nodes[i-1].getBoundingClientRect().bottom-1)));
@@ -51,6 +100,13 @@ try {
  const search=a.getByRole("searchbox");await search.fill("subtasks");await a.getByText("Use subtasks and checklists",{exact:true}).first().waitFor();check("Help search returns a relevant practical guide");
  await search.fill("xyz-no-help-result");await a.getByRole("heading",{name:/No.*(guides|results|articles|match)/i}).waitFor();check("Help search has a useful empty state");await search.fill("");
  await a.goto(base+"/help?article=inbox");await a.getByRole("heading",{name:/Inbox/}).waitFor();await a.screenshot({path:out+"/help-dark.png",fullPage:true,animations:"disabled"});
- for(const theme of ["dark","light"]){const p=await pageFor("admin",theme,390);for(const path of ["/notifications","/insights","/help?article=assignment","/waiting"]){await p.goto(base+path);await p.getByRole("heading",{level:1}).waitFor();await p.waitForTimeout(300);if(path==="/notifications"){await p.getByRole("button",{name:"All activity",exact:true}).click();await p.getByRole("heading",{name:"Resolve courtyard dimensions",exact:true}).waitFor();check(`${theme} mobile Inbox preserves the named task and context`,await p.getByText("Check the west courtyard measurements against the latest structural plan.",{exact:true}).isVisible());}if(path.startsWith("/help"))check(`${theme} mobile Help guide cards do not overlap`,await p.getByRole("complementary",{name:"Help article index"}).locator("button").evaluateAll(nodes=>nodes.every((el,i)=>i===0||el.getBoundingClientRect().top>=nodes[i-1].getBoundingClientRect().bottom-1)));check(`${theme} mobile ${path} uses readable input sizes`,await p.locator("input,select,textarea").evaluateAll(nodes=>nodes.filter(el=>el.getClientRects().length).every(el=>parseFloat(getComputedStyle(el).fontSize)>=16)));check(`${theme} mobile ${path} has no horizontal overflow`,await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await p.screenshot({path:out+`/${theme}-${path.split('?')[0].slice(1)}-390.png`,fullPage:true,animations:"disabled"});}await p.context().close();}
+ for(const theme of ["dark","light"]){const p=await pageFor("admin",theme,390);for(const path of ["/notifications","/insights","/help?article=assignment","/waiting"]){await p.goto(base+path);await p.getByRole("heading",{level:1}).waitFor();await p.waitForTimeout(300);if(path==="/notifications"){await p.getByRole("button",{name:"All activity",exact:true}).click();await p.getByRole("heading",{name:"Resolve courtyard dimensions",exact:true}).waitFor();check(`${theme} mobile Inbox preserves the named task and context`,await p.getByRole('article').getByText("Check the west courtyard measurements against the latest structural plan.",{exact:true}).isVisible());
+  const picker=p.getByLabel("Choose an update",{exact:true});
+  await picker.selectOption({index:1});
+  await p.getByRole("heading",{name:"Check entrance levels",exact:true}).waitFor();
+  check(`${theme} mobile Inbox picker opens the second update with its actual context`,
+    await p.getByRole("article").getByText("Verify the ramp slope against the survey.",{exact:true}).isVisible());
+  await picker.selectOption({index:0});
+ }if(path.startsWith("/help"))check(`${theme} mobile Help guide cards do not overlap`,await p.getByRole("complementary",{name:"Help article index"}).locator("button").evaluateAll(nodes=>nodes.every((el,i)=>i===0||el.getBoundingClientRect().top>=nodes[i-1].getBoundingClientRect().bottom-1)));check(`${theme} mobile ${path} uses readable input sizes`,await p.locator("input,select,textarea").evaluateAll(nodes=>nodes.filter(el=>el.getClientRects().length).every(el=>parseFloat(getComputedStyle(el).fontSize)>=16)));check(`${theme} mobile ${path} has no horizontal overflow`,await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await p.screenshot({path:out+`/${theme}-${path.split('?')[0].slice(1)}-390.png`,fullPage:true,animations:"disabled"});}await p.context().close();}
  console.log(JSON.stringify({passed:results.length}));
 } finally {await fs.writeFile(out+"/results.json",JSON.stringify(results,null,2));await browser.close();}

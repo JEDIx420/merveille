@@ -53,6 +53,7 @@ export interface ReleaseDrawingInput {
 
 export interface WithdrawDrawingInput {
   drawingId: string;
+  expectedCurrentVersionId: string;
   reason: string;
 }
 
@@ -573,32 +574,40 @@ export async function withdrawDrawing(
 
   await ArchiveService.assertProjectNotArchived(db, drawing.project_id);
 
-  const now = Date.now();
-
-  if (drawing.current_released_version_id) {
-    await execute(
-      db,
-      "UPDATE drawing_versions SET status = 'WITHDRAWN', revision = revision + 1 WHERE id = ?",
-      [drawing.current_released_version_id],
+  const versionId = drawing.current_released_version_id;
+  if (!versionId || versionId !== input.expectedCurrentVersionId)
+    throw new AuthorizationError(
+      "The release has changed. Open the current revision before withdrawing it.",
+      "CONCURRENCY_CONFLICT",
     );
-  }
+  if (typeof input.reason !== "string" || !input.reason.trim())
+    throw new AuthorizationError("Enter a reason for withdrawal.", "INVALID_INPUT");
 
-  await execute(
-    db,
-    `UPDATE drawings
-     SET current_released_version_id = NULL, is_withdrawn = 1, withdrawal_reason = ?, revision = revision + 1
-     WHERE id = ?`,
-    [input.reason, input.drawingId],
-  );
-
-  await recordAuditEvent(db, {
-    orgId: drawing.org_id,
-    actorId: actor.id,
-    entityType: "DRAWING",
-    entityId: drawing.id,
-    action: "DRAWING_WITHDRAWN",
-    reason: input.reason,
-  });
+  // The manager may have opened an earlier release in another tab. Recheck
+  // permission, archive state and exact revision in the same batch as the audit.
+  const guard = crypto.randomUUID();
+  await db.batch([
+    db.prepare(`INSERT INTO command_assertions(id,ok) SELECT ?,CASE WHEN EXISTS(
+      SELECT 1 FROM drawings d
+      JOIN drawing_versions v ON v.drawing_id=d.id AND v.id=d.current_released_version_id
+      JOIN projects p ON p.id=d.project_id AND p.org_id=d.org_id
+      JOIN project_memberships pm ON pm.project_id=p.id AND pm.org_id=p.org_id
+      JOIN organization_memberships om ON om.org_id=pm.org_id AND om.user_id=pm.user_id
+      JOIN users u ON u.id=pm.user_id
+      WHERE d.id=? AND d.org_id=? AND d.project_id=? AND v.id=? AND v.status='RELEASED'
+        AND p.is_archived=0 AND pm.project_role='MANAGER' AND pm.user_id=?
+        AND pm.is_active=1 AND om.is_active=1 AND u.status='ACTIVE'
+    ) THEN 1 ELSE 0 END`).bind(guard, drawing.id, actor.orgId, drawing.project_id, versionId, actor.id),
+    db.prepare("UPDATE drawing_versions SET status='WITHDRAWN',revision=revision+1 WHERE id=?")
+      .bind(versionId),
+    db.prepare(`UPDATE drawings
+      SET current_released_version_id=NULL,is_withdrawn=1,withdrawal_reason=?,revision=revision+1 WHERE id=?`)
+      .bind(input.reason.trim(), drawing.id),
+    db.prepare(`INSERT INTO audit_events(id,org_id,actor_id,entity_type,entity_id,action,old_state,reason,created_at)
+      VALUES(?,?,?,'DRAWING',?,'DRAWING_WITHDRAWN',?,?,?)`)
+      .bind(crypto.randomUUID(),actor.orgId,actor.id,drawing.id,JSON.stringify({versionId}),input.reason.trim(),Date.now()),
+    db.prepare("DELETE FROM command_assertions WHERE id=?").bind(guard),
+  ]);
 
   return { success: true, drawingId: drawing.id, isWithdrawn: true };
 }
@@ -680,17 +689,49 @@ export async function getDrawing(
     );
   }
 
+  const reviewer = canReadInternalNotes(actor, drawing.project_id) ||
+    hasCapability(actor, "CONSULTANT", drawing.project_id);
   const versionsWithReviews = versions.map((v) => ({
     ...v,
-    reviews:
-      canReadInternalNotes(actor, drawing.project_id) ||
-      hasCapability(actor, "CONSULTANT", drawing.project_id)
-        ? reviews.filter((r) => r.version_id === v.id)
-        : [],
+    submission_note: reviewer ? v.submission_note : null,
+    reviews: reviewer ? reviews.filter((r) => r.version_id === v.id) : [],
     isCurrentRelease: v.id === drawing.current_released_version_id,
   }));
 
   return { drawing, versions: versionsWithReviews };
+}
+
+/** Resolve a notification or a legacy sheet/label link without substituting a release. */
+export async function getLinkedDrawing(
+  actor: UserPrincipal,
+  projectId: string,
+  target: { versionId: string | null; drawingId: string | null; label: string | null },
+  db: D1Database,
+) {
+  assertProjectAccess(actor, projectId);
+  const unavailable = () => new AuthorizationError(
+    "This revision is unavailable. It may have been withdrawn or your access may have changed. Open the drawing register for available revisions.",
+    "NOT_FOUND",
+  );
+  if (target.versionId === "" || (!target.versionId && (!target.drawingId || !target.label))) {
+    throw unavailable();
+  }
+  const row = await queryFirst<{ id: string; drawing_id: string; version_label: string }>(
+    db,
+    `SELECT v.id, v.drawing_id, v.version_label
+       FROM drawing_versions v JOIN drawings d ON d.id=v.drawing_id
+      WHERE d.project_id=? AND d.org_id=? AND ${target.versionId ? "v.id=?" : "v.drawing_id=? AND v.version_label=?"}`,
+    [projectId, actor.orgId, ...(target.versionId ? [target.versionId] : [target.drawingId, target.label])],
+  );
+  if (!row || (target.drawingId !== null && row.drawing_id !== target.drawingId) ||
+      (target.label !== null && row.version_label !== target.label)) {
+    throw unavailable();
+  }
+  // The lookup above locates the sheet only. Use the normal per-version authorization.
+  const detail = await getDrawing(actor, row.drawing_id, db);
+  const version = detail.versions.find((v) => v.id === row.id);
+  if (!version || ["WITHDRAWN", "CANCELLED"].includes(version.status)) throw unavailable();
+  return { ...detail, versionId: row.id };
 }
 
 /**

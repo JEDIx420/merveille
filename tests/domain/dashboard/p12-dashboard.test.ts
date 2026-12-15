@@ -245,7 +245,7 @@ describe("Phase 12: Role Dashboards, Waiting-on-you, and Owner Performance", () 
     expect(consultantQueue.length).toBe(1);
     expect(consultantQueue[0].entityType).toBe("DRAWING_REVIEW");
     expect(String(consultantQueue[0].entityVersion)).toMatch(/1/);
-    expect(consultantQueue[0].link).toContain("/projects/prj_villa_azure/drawings?drawingId=dwg_01");
+    expect(consultantQueue[0].link).toBe("/projects/prj_villa_azure/drawings?drawingId=dwg_01&versionId=ver_01");
     // Consultant cannot see tasks or approvals
     expect(consultantQueue.some((i) => i.entityId === "tsk_overdue_01")).toBe(false);
     expect(consultantQueue.some((i) => i.entityType === "INVOICE_APPROVAL")).toBe(false);
@@ -255,7 +255,7 @@ describe("Phase 12: Role Dashboards, Waiting-on-you, and Owner Performance", () 
     const managerRelease = managerQueue.find((i) => i.entityType === "DRAWING_RELEASE");
     expect(managerRelease).toBeDefined();
     expect(String(managerRelease?.entityVersion)).toMatch(/1/);
-    expect(managerRelease?.link).toContain("/projects/prj_villa_azure/drawings?drawingId=dwg_02");
+    expect(managerRelease?.link).toBe("/projects/prj_villa_azure/drawings?drawingId=dwg_02&versionId=ver_02");
 
     const managerInvoice = managerQueue.find((i) => i.entityType === "INVOICE_APPROVAL");
     expect(managerInvoice).toBeDefined();

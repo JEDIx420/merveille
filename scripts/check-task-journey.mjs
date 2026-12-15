@@ -100,6 +100,7 @@ try {
   const manager = await pageFor("manager"),
     m = manager.p;
   await m.goto(base + "/projects/journey_project/tasks");
+  await m.getByRole("button", { name: "Add task", exact: true }).click();
   await m
     .getByLabel("New task assignee", { exact: true })
     .selectOption("journey_staff");
@@ -162,6 +163,7 @@ try {
     a = admin.p;
   admin.setFailPeople(true);
   await a.goto(base + "/projects/journey_project/tasks");
+  await a.getByRole("button", { name: "Add task", exact: true }).click();
   await a.getByRole("button", { name: "Retry people", exact: true }).waitFor();
   check("participant failure has explicit retry");
   admin.setFailPeople(false);
@@ -213,6 +215,7 @@ try {
       .count()) === 0,
   );
   await m.goto(base + "/projects/journey_project/tasks");
+  await m.getByRole("button", { name: "Add task", exact: true }).click();
   await m
     .getByRole("button", { name: "Review site proposal", exact: true })
     .click();
@@ -251,6 +254,7 @@ try {
     "retry completion succeeds without dialog",
     (await s.getByRole("dialog").count()) === 0,
   );
+  await s.getByRole("button", { name: "Add task", exact: true }).click();
   await s.getByLabel("Task name", { exact: true }).fill("Private sketch notes");
   await s.getByRole("button", { name: "Create task", exact: true }).click();
   await s
@@ -294,6 +298,7 @@ try {
       const review = await pageFor("admin", theme, width),
         p = review.p;
       await p.goto(base + "/projects/journey_project/tasks");
+      await p.getByRole("button", { name: "Add task", exact: true }).click();
       await p.getByLabel("Suggested assignee", { exact: true }).waitFor();
       await p.waitForFunction(() => {
         const select = document.querySelector(
@@ -333,6 +338,7 @@ try {
   );
   await api("manager", "/no-people", {});
   await a.goto(base + "/projects/journey_project/tasks");
+  await a.getByRole("button", { name: "Add task", exact: true }).click();
   await a.getByText("No eligible project members.", { exact: false }).waitFor();
   check("no eligible members is explained without an empty popup");
   await fs.writeFile(out + "/results.json", JSON.stringify(results, null, 2));

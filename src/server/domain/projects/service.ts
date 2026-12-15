@@ -4,7 +4,7 @@
  */
 
 import { UserPrincipal, hasCapability } from "@/server/auth/principal";
-import { assertProjectAccess, AuthorizationError } from "@/server/auth/policy";
+import { assertProjectAccess, AuthorizationError, canReadInternalNotes } from "@/server/auth/policy";
 import { query, queryFirst, execute } from "@/server/db";
 import { recordAuditEvent } from "../identity/service";
 import { FinanceService } from "../finance/service";
@@ -28,7 +28,7 @@ export interface ProjectLifecycleInput {
 export async function listProjects(
   principal: UserPrincipal,
   db: D1Database,
-  options: { query?: string; stage?: string; includeArchived?: boolean } = {},
+  options: { query?: string; stage?: string; includeArchived?: boolean; includeHandoff?: boolean } = {},
 ) {
   let sql = `
     SELECT p.*, u.display_name as manager_name, mc.display_name as main_client_name
@@ -72,14 +72,36 @@ export async function listProjects(
   sql += " ORDER BY p.created_at DESC";
 
   const result = await query<any>(db, sql, params);
-  const progress = await query<any>(
+  const visible = result.filter((p) => canReadInternalNotes(principal, p.id));
+  const progress = !visible.length ? [] : await query<any>(
     db,
-    `SELECT project_id,
+    options.includeHandoff ? `
+      WITH work AS (
+        SELECT t.project_id, t.id, t.title, t.status, t.assignee_user_id, t.effective_due_date,
+          t.proposed_assignee_user_id, t.proposed_due_date,
+          COUNT(*) OVER (PARTITION BY t.project_id) AS task_count,
+          SUM(t.status='COMPLETED') OVER (PARTITION BY t.project_id) AS completed_count,
+          ROW_NUMBER() OVER (PARTITION BY t.project_id ORDER BY
+            t.status='COMPLETED', t.effective_due_date IS NULL, t.effective_due_date,
+            t.created_at, t.id) AS position
+        FROM tasks t WHERE t.trashed_at IS NULL AND t.org_id=? AND t.status!='CANCELLED'
+          AND t.project_id IN (SELECT value FROM json_each(?))
+      )
+      SELECT w.project_id, w.task_count, w.completed_count,
+        CASE WHEN w.status!='COMPLETED' THEN w.id END AS handoff_id,
+        CASE WHEN w.status!='COMPLETED' THEN w.title END AS handoff_title,
+        CASE WHEN w.status!='COMPLETED' THEN u.display_name END AS handoff_assignee,
+        CASE WHEN w.status='PENDING_ASSIGNMENT' THEN requested.display_name END AS handoff_requested,
+        CASE WHEN w.status='PENDING_ASSIGNMENT' THEN w.proposed_due_date END AS handoff_requested_date,
+        CASE WHEN w.status!='COMPLETED' THEN w.effective_due_date END AS next_deadline
+      FROM work w LEFT JOIN users u ON u.id=w.assignee_user_id
+      LEFT JOIN users requested ON requested.id=w.proposed_assignee_user_id WHERE w.position=1`
+    : `SELECT project_id,
  COUNT(CASE WHEN status!='CANCELLED' THEN 1 END) AS task_count,
  SUM(CASE WHEN status='COMPLETED' THEN 1 ELSE 0 END) AS completed_count,
  MIN(CASE WHEN status NOT IN ('COMPLETED','CANCELLED') THEN effective_due_date END) AS next_deadline
- FROM tasks WHERE trashed_at IS NULL AND org_id=? GROUP BY project_id`,
-    [principal.orgId],
+ FROM tasks WHERE trashed_at IS NULL AND org_id=? AND project_id IN (SELECT value FROM json_each(?)) GROUP BY project_id`,
+    [principal.orgId, JSON.stringify(visible.map((p) => p.id))],
   );
   const members = await query<any>(
     db,
@@ -87,12 +109,7 @@ export async function listProjects(
     [principal.orgId],
   );
   return result.map((p) => {
-    const internal =
-      hasCapability(principal, "ADMIN") ||
-      hasCapability(principal, "OWNER") ||
-      hasCapability(principal, "MANAGER", p.id) ||
-      hasCapability(principal, "TEAM_MEMBER", p.id);
-    if (internal)
+    if (canReadInternalNotes(principal, p.id))
       return {
         ...p,
         ...(progress.find((t) => t.project_id === p.id) || {
@@ -124,6 +141,7 @@ export async function getProject(
   principal: UserPrincipal,
   projectId: string,
   db: D1Database,
+  options: { includeSetup?: boolean } = {},
 ) {
   assertProjectAccess(principal, projectId);
 
@@ -203,8 +221,36 @@ export async function getProject(
     )
     .bind(projectId, principal.orgId)
     .first();
+  // Only the people responsible for activation need readiness. Do not
+  // expose references, amounts, notes or the administrator's evidence.
+  const setup =
+    options.includeSetup &&
+    !project.is_archived &&
+    project.status === "DRAFT" &&
+    (hasCapability(principal, "MANAGER", projectId) ||
+      hasCapability(principal, "ADMIN"))
+      ? await queryFirst<{
+          mode: string;
+          acceptedVersion: number | null;
+          cleared: number;
+        }>(
+          db,
+          `SELECT o.commercial_mode AS mode, q.version_number AS acceptedVersion,
+            COALESCE((SELECT c.status IN ('CONFIRMED', 'CORRECTED')
+              FROM external_commercial_clearances c
+              WHERE c.org_id=o.id AND c.project_id=q.project_id
+                AND c.entity_type='QUOTATION' AND c.entity_id=q.id
+                AND c.version_number=q.version_number
+              ORDER BY c.recorded_at DESC, c.rowid DESC LIMIT 1), 0) AS cleared
+           FROM organizations o
+           LEFT JOIN quotations q ON q.org_id=o.id AND q.project_id=? AND q.status='ACCEPTED'
+           WHERE o.id=? ORDER BY q.version_number DESC LIMIT 1`,
+          [projectId, principal.orgId],
+        )
+      : null;
   return {
     project,
+    ...(setup ? { setup } : {}),
     onboarding,
     draftSetup: !!(await db
       .prepare(
@@ -224,7 +270,7 @@ export async function getProject(
 
 /**
  * Activate a project (REQ-PRJ-002, DEC-007, AC-010).
- * Guarded manager command: CANNOT activate without BOTH accepted quotation AND confirmed advance.
+ * The finance service verifies acceptance and the applicable clearance mode.
  */
 export async function activateProject(
   actor: UserPrincipal,

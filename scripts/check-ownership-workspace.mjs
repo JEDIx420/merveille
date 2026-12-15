@@ -56,6 +56,7 @@ try {
   assert.equal((await api("staff", "/api/profile", { name: "Julia Fictional" }, "PUT")).status, 200);
   const a = await pageFor("admin"), title = "Review courtyard ownership";
   await a.goto(base + "/waiting");
+  await a.getByRole("button", { name: "Add task", exact: true }).click();
   await a.getByLabel("New task project", { exact: true }).selectOption("journey_project");
   await a.getByLabel("Suggested assignee", { exact: true }).selectOption("journey_staff");
   await a.getByLabel("Task name", { exact: true }).fill(title);
@@ -192,12 +193,14 @@ try {
     const p = await pageFor("manager", { level });
     await p.goto(base + "/waiting");
     await waitForMotion(p, level);
+    await p.getByRole("button", { name: "Add task", exact: true }).click();
     const durations = await p.getByLabel("Task name", { exact: true }).evaluate(input => getComputedStyle(input).transitionDuration.split(",").map(value => parseFloat(value) * (value.trim().endsWith("ms") ? 1 : 1000)));
     check(`${level} interface motion matches its persisted preference`, level === "full" ? durations.some(ms => ms > 20) : durations.every(ms => ms <= 1), { transitionMs: durations });
   }
   const reducedDevice = await pageFor("manager", { level: "full", reducedMotion: "reduce" });
   await reducedDevice.goto(base + "/waiting");
   await waitForMotion(reducedDevice, "full");
+  await reducedDevice.getByRole("button", { name: "Add task", exact: true }).click();
   check("Device reduced motion overrides Full visual effects", await reducedDevice.getByLabel("Task name", { exact: true }).evaluate(input => getComputedStyle(input).transitionDuration.split(",").every(value => parseFloat(value) === 0)));
   for (const theme of ["dark", "light"]) for (const width of [1440, 390]) {
     const p = await pageFor("staff", { theme, width, level: "off" });
@@ -207,9 +210,9 @@ try {
     await p.waitForFunction(value => document.documentElement.dataset.theme === value, theme);
     await p.waitForFunction(() => document.getAnimations().every(animation => animation.playState !== "running"));
     const canvasColor=await p.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
-    check(`${theme} final canvas uses the intended theme`, theme === "light" ? canvasColor === "rgb(247, 248, 250)" : canvasColor === "rgb(17, 19, 23)", {canvasColor});
+    check(`${theme} final canvas uses the intended theme`, theme === "light" ? canvasColor === "rgb(255, 255, 255)" : canvasColor === "rgb(25, 25, 25)", {canvasColor});
     const textColors = await p.evaluate(() => ({html:getComputedStyle(document.documentElement).color, body:getComputedStyle(document.body).color, heading:getComputedStyle(document.querySelector("h1")).color}));
-    check(`${theme} heading and inherited text use readable theme colors at ${width}`, textColors.heading === (theme === "light" ? "rgb(16, 24, 40)" : "rgb(242, 244, 248)") && textColors.html===textColors.body && textColors.body===textColors.heading, textColors);
+    check(`${theme} heading and inherited text use readable theme colors at ${width}`, textColors.heading === (theme === "light" ? "rgb(32, 32, 33)" : "rgb(245, 245, 245)") && textColors.html===textColors.body && textColors.body===textColors.heading, textColors);
     if (width===390) check(`${theme} mobile rows retain visible person and task state`, await row(p,title).getByText("Julia Fictional",{exact:true}).isVisible() && await row(p,title).getByText("To do",{exact:true}).isVisible());
     check(`${theme} ownership workspace at ${width} has no page overflow`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     await p.screenshot({ path: `${out}/${theme}-ownership-${width}.png`, fullPage: true });

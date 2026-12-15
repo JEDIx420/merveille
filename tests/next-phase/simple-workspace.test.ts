@@ -111,6 +111,26 @@ describe("Simpler workspace boundaries", () => {
       projectProgress(db, { ...staff, projectMemberships: [] }, project),
     ).rejects.toThrow();
   });
+  it("shows the next confirmed handoff only on the internal portfolio", async () => {
+    const portfolio = async (p: UserPrincipal) => (await listProjects(p, db, { includeHandoff: true }))[0];
+    await createTask(staff, { projectId: project, title: "Proposed", proposedAssigneeId: manager.id, proposedDueDate: "2027-02-01" }, db);
+    expect(await portfolio(staff)).toMatchObject({
+      handoff_requested: manager.name, handoff_requested_date: "2027-02-01",
+      handoff_assignee: null, next_deadline: null,
+    });
+    expect(await portfolio(client)).not.toHaveProperty("handoff_requested");
+    const next = await createTask(manager, { projectId: project, title: "Issue plans", proposedAssigneeId: staff.id, proposedDueDate: "2027-02-02" }, db);
+    await createTask(manager, { projectId: project, title: "Issue elevations", proposedAssigneeId: manager.id, proposedDueDate: "2027-02-03" }, db);
+    await createPersonalTask(staff, { title: "Private work" }, db);
+    expect(await portfolio(staff)).toMatchObject({
+      task_count: 3, handoff_id: next.id, handoff_title: "Issue plans",
+      handoff_assignee: staff.name, next_deadline: "2027-02-02",
+    });
+    expect(await portfolio(client)).not.toHaveProperty("handoff_title");
+    expect((await listProjects(staff, db))[0]).not.toHaveProperty("handoff_title");
+    await completeTask(staff, next.id, { completionNote: "Done", expectedRevision: 1 }, db);
+    expect(await portfolio(manager)).toMatchObject({ completed_count: 1, handoff_title: "Issue elevations" });
+  });
   it("only an owner can read personal details/comments and stale personal updates fail", async () => {
     const t = await createPersonalTask(staff, { title: "Private sketch" }, db);
     await db

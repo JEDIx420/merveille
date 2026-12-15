@@ -12,6 +12,7 @@ import {
   getTeamMemberProjectTasks,
 } from "@/server/domain/tasks/personal-service";
 import { listProjectTasks } from "@/server/domain/tasks/service";
+import { getProject } from "@/server/domain/projects/service";
 import { FinanceService } from "@/server/domain/finance/service";
 import { AccountingService } from "@/server/domain/accounting/service";
 import {
@@ -215,6 +216,13 @@ describe("Stage N01: Simple Workspace, Personal Tasks, and External-Commercial C
       items: [{ description: "Design scope", unitRateMinor: 50000000 }],
     });
     await FinanceService.acceptQuotation(db, mainClient, q1.quotationId);
+    const overview = (actor: UserPrincipal) => getProject(actor, projectId, db, { includeSetup: true });
+    expect(await overview(managerUser)).toMatchObject({
+      setup: { mode: "EXTERNAL", acceptedVersion: 1, cleared: 0 },
+    });
+    expect(await overview(staffUser)).not.toHaveProperty("setup");
+    expect(await overview(mainClient)).not.toHaveProperty("setup");
+    expect(await getProject(adminUser, projectId, db)).not.toHaveProperty("setup");
 
     // Manager cannot activate yet without ADMIN external clearance
     await expect(
@@ -243,12 +251,14 @@ describe("Stage N01: Simple Workspace, Personal Tasks, and External-Commercial C
       externalReference: "REF-2026-001",
     });
 
+    expect((await overview(adminUser) as any).setup).toEqual({ mode: "EXTERNAL", acceptedVersion: 1, cleared: 1 });
     // Admin revokes clearance -> manager activation must be rejected!
     await updateExternalClearanceStatus(db, adminUser, {
       clearanceId: cl1.id,
       action: "REVOKED",
       reason: "Cheque bounced",
     });
+    expect(await overview(managerUser)).toMatchObject({ setup: { cleared: 0 } });
     await expect(
       FinanceService.activateProject(db, managerUser, projectId)
     ).rejects.toThrow(/ADMIN-confirmed external commercial clearance/);
@@ -264,6 +274,7 @@ describe("Stage N01: Simple Workspace, Personal Tasks, and External-Commercial C
     });
     const activated = await FinanceService.activateProject(db, managerUser, projectId);
     expect(activated.status).toBe("ACTIVE");
+    expect(await overview(managerUser)).not.toHaveProperty("setup");
 
     // 4. Extra-work Change Request version-bound clearance
     const cr = await ChangesService.createChangeRequest(db, staffUser, {

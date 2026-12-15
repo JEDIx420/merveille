@@ -7,7 +7,13 @@ import {
   useDroppable,
 } from "@dnd-kit/react";
 import { motion, useReducedMotion } from "motion/react";
-import { GripVertical } from "lucide-react";
+import {
+  GripVertical,
+  CircleCheck,
+  Circle,
+  Clock3,
+  UserRound,
+} from "lucide-react";
 import { useAppearance } from "@/components/experience/provider";
 import { Avatar } from "./studio-controls";
 import { formatBusinessDate } from "@/shared/config";
@@ -46,7 +52,7 @@ export function StudioBoard({
         setDrag(null);
       }}
     >
-      <div className={styles.board}>
+      <div className={`${styles.board} ${flow.board}`}>
         {columns.map(([key, label]) => (
           <Column
             key={key}
@@ -176,7 +182,11 @@ function Card({
           )}
         </span>
         <span className={flow.identity} title={taskPresentation(t).person}>
-          <Avatar name={taskPresentation(t).person} />
+          {taskPresentation(t).person === "No person selected" ? (
+            <UserRound size={15} aria-hidden="true" />
+          ) : (
+            <Avatar name={taskPresentation(t).person} />
+          )}
           <span>
             {taskPresentation(t).person}
             {taskPresentation(t).requested && (
@@ -202,11 +212,22 @@ function Card({
           {childrenTasks.map((c: any) => (
             <div key={c.id}>
               <button
-                aria-label={`Complete ${c.title}`}
-                disabled={!canMove(c, "COMPLETED")}
-                onClick={() => move(c, "COMPLETED")}
+                className={flow.complete}
+                aria-label={`${c.status === "COMPLETED" ? "Reopen" : "Complete"} ${c.title}`}
+                disabled={
+                  !canMove(c, c.status === "COMPLETED" ? "TODO" : "COMPLETED")
+                }
+                onClick={() =>
+                  move(c, c.status === "COMPLETED" ? "TODO" : "COMPLETED")
+                }
               >
-                {c.status === "COMPLETED" ? "✓" : "○"}
+                {c.status === "COMPLETED" ? (
+                  <CircleCheck size={16} />
+                ) : c.status === "PENDING_ASSIGNMENT" ? (
+                  <Clock3 size={16} />
+                ) : (
+                  <Circle size={16} />
+                )}
               </button>
               <button onClick={() => open(c)}>{c.title}</button>
             </div>

@@ -2,7 +2,14 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { ProjectMark } from "@/components/workspace/studio-controls";
-import { Star, Columns3, List, LayoutGrid, Search } from "lucide-react";
+import {
+  ArrowUpRight,
+  Star,
+  Columns3,
+  List,
+  LayoutGrid,
+  Search,
+} from "lucide-react";
 import { PROJECT_STAGES } from "@/shared/project-onboarding";
 import {
   StudioSelect,
@@ -17,8 +24,9 @@ import {
   EmptyState,
   readResponse,
 } from "@/components/ui";
-import { formatBusinessDate } from "@/shared/config";
+import { businessDateISO, formatBusinessDate } from "@/shared/config";
 import styles from "@/components/workspace/workspace.module.css";
+import portfolio from "./portfolio.module.css";
 export default function Projects() {
   const { principal } = useSession();
   const [projects, setProjects] = useState<any[]>([]),
@@ -46,26 +54,34 @@ export default function Projects() {
       localStorage.setItem("merveille-project-view", next);
     } catch {}
   }
-  async function load() {
+  async function load(signal?: AbortSignal) {
     setLoading(true);
     try {
       const [p, pref] = await Promise.all([
-        fetch(`/api/projects?includeArchived=${archive}`).then(readResponse),
-        fetch("/api/workspace").then(readResponse),
+        fetch(`/api/projects?includeArchived=${archive}&handoff=true`, {
+          signal,
+        }).then(readResponse),
+        fetch("/api/workspace", { signal }).then(readResponse),
       ]);
+      if (signal?.aborted) return;
       setProjects(p.projects || []);
       setFavorites(pref.favorites || []);
       setError("");
     } catch (e: any) {
+      if (signal?.aborted) return;
+      setProjects([]);
       setError(e.message);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }
   useEffect(() => {
-    load();
+    const controller = new AbortController();
+    load(controller.signal);
+    return () => controller.abort();
   }, [archive]);
   async function favorite(id: string) {
+    setError("");
     setSaving(true);
     try {
       const next = favorites.includes(id)
@@ -91,9 +107,9 @@ export default function Projects() {
       (status === "ALL" ||
         (status === "FAVORITES" && favorites.includes(p.id)) ||
         status === p.status) &&
-      `${p.name} ${p.code} ${p.site_location || ""}`
+      `${p.name} ${p.code} ${p.site_location || ""} ${stageName(p)} ${p.manager_name || ""}`
         .toLowerCase()
-        .includes(search.toLowerCase()),
+        .includes(search.trim().toLowerCase()),
   );
   function internal(p: any) {
     return (
@@ -119,6 +135,7 @@ export default function Projects() {
       "Stage not set"
     );
   }
+  const today = businessDateISO();
   function projectCard(p: any) {
     const stageIndex = PROJECT_STAGES.indexOf(
       stageName(p) as (typeof PROJECT_STAGES)[number],
@@ -126,7 +143,7 @@ export default function Projects() {
     return (
       <article
         key={p.id}
-        className={view === "LIST" ? styles.portfolioRow : styles.portfolioCard}
+        className={`${portfolio.card} ${view === "LIST" ? styles.portfolioRow : styles.portfolioCard}`}
       >
         <div className={styles.projectIdentity}>
           <ProjectMark name={p.id} />
@@ -134,6 +151,7 @@ export default function Projects() {
             <span className={styles.muted}>{p.code}</span>
             <Link
               href={`/projects/${p.id}/${internal(p) ? "tasks" : "overview"}`}
+              title={p.name}
             >
               <h2>{p.name}</h2>
             </Link>
@@ -153,8 +171,13 @@ export default function Projects() {
           </button>
         </div>
         <div className={styles.projectBadges}>
-          <span className={styles.stageBadge}>{stageName(p)}</span>
-          <span className={styles.statusBadge} data-status={p.status}>
+          {view !== "BOARD" && (
+            <span className={styles.stageBadge}>{stageName(p)}</span>
+          )}
+          <span
+            className={styles.statusBadge}
+            data-status={p.is_archived ? "ARCHIVED" : p.status}
+          >
             {p.is_archived
               ? "Archived"
               : p.status === "DRAFT"
@@ -162,10 +185,29 @@ export default function Projects() {
                 : p.status?.toLowerCase()}
           </span>
         </div>
-        <div className={styles.projectManager}>
-          <span className={styles.muted}>Manager</span>
-          <span>{p.manager_name || "Unassigned"}</span>
-        </div>
+        {p.handoff_id && internal(p) && !p.is_archived ? (
+          <div className={portfolio.handoff}>
+            <span>Next handoff</span>
+            <Link
+              href={`/projects/${p.id}/tasks?taskId=${encodeURIComponent(p.handoff_id)}`}
+            >
+              {p.handoff_title} <ArrowUpRight size={13} aria-hidden />
+            </Link>
+            <span>
+              {p.handoff_assignee ||
+                (p.handoff_requested
+                  ? `${p.handoff_requested} requested · ${p.manager_name || "Manager"} to confirm`
+                  : p.manager_name
+                    ? "Assignment by " + p.manager_name
+                    : "Needs a manager")}
+            </span>
+          </div>
+        ) : (
+          <div className={styles.projectManager}>
+            <span className={styles.muted}>Manager</span>
+            <span>{p.manager_name || "No manager yet"}</span>
+          </div>
+        )}
         {p.task_count !== undefined && (
           <div className={styles.projectProgress}>
             <div className={styles.progressCaption}>
@@ -185,11 +227,20 @@ export default function Projects() {
               max={p.task_count || 1}
               value={p.completed_count || 0}
             />
-            <small className={styles.muted}>
-              {p.next_deadline
-                ? `Next due ${formatBusinessDate(p.next_deadline)}`
-                : "No upcoming deadline"}
-            </small>
+            {!p.is_archived && (
+              <small
+                className={portfolio.date}
+                data-late={!!p.next_deadline && p.next_deadline < today}
+              >
+                {p.next_deadline
+                  ? `${p.next_deadline < today ? "Overdue since" : "Due"} ${formatBusinessDate(p.next_deadline)}`
+                  : p.handoff_requested_date
+                    ? `Requested date · ${formatBusinessDate(p.handoff_requested_date)}`
+                    : p.task_count > p.completed_count
+                      ? "No confirmed date"
+                      : "No open tasks"}
+              </small>
+            )}
           </div>
         )}
         {hasCapability(principal, "MANAGER", p.id) &&
@@ -199,7 +250,7 @@ export default function Projects() {
               className={styles.reviewStage}
               href={`/projects/${p.id}/overview#project-stages`}
             >
-              Review stage
+              Review stage <ArrowUpRight size={13} aria-hidden />
             </Link>
           )}
       </article>
@@ -211,12 +262,35 @@ export default function Projects() {
     ...Array.from(new Set(filtered.map(stageName))).filter(
       (s) => !knownStages.includes(s),
     ),
-  ];
+  ].map((stage, i) => ({
+    stage,
+    number: i + 1,
+    rows: filtered.filter((p) => stageName(p) === stage),
+  }));
+  const occupied = stages.filter((s) => s.rows.length);
+  const empty = stages.filter((s) => !s.rows.length);
+  function lane({ stage, number, rows }: (typeof stages)[number]) {
+    return (
+      <section className={portfolio.stage} key={stage} aria-label={stage}>
+        <header>
+          <span className={portfolio.number}>
+            {String(number).padStart(2, "0")}
+          </span>
+          <h2>{stage}</h2>
+          <span className={portfolio.count}>{rows.length}</span>
+        </header>
+        {rows.length ? (
+          <div className={portfolio.contents}>{rows.map(projectCard)}</div>
+        ) : (
+          <p>No projects at this stage</p>
+        )}
+      </section>
+    );
+  }
   return (
-    <div className={styles.workspace}>
+    <div className={`${styles.workspace} ${portfolio.projects}`}>
       <PageHeader
         title="Projects"
-        description="From first sketch to final handover."
         actions={
           canAdd && (
             <Link className="btn-primary" href="/projects/new">
@@ -282,7 +356,7 @@ export default function Projects() {
           ))}
         </div>
       </div>
-      {(status !== "ALL" || archive) && (
+      {(status !== "ALL" || archive || search.trim()) && (
         <div className={styles.activeFilters}>
           <span>
             {status !== "ALL"
@@ -291,58 +365,44 @@ export default function Projects() {
                 : status.toLowerCase()
               : "All statuses"}
             {archive ? " · Including archived" : ""}
+            {" · " +
+              filtered.length +
+              " " +
+              (filtered.length === 1 ? "project" : "projects")}
           </span>
           <button
             onClick={() => {
               setStatus("ALL");
               setArchive(false);
+              setSearch("");
             }}
           >
             Clear filters
           </button>
         </div>
       )}
-      {error && <ErrorState message={error} retry={load} />}
+      {error && <ErrorState message={error} retry={() => load()} />}
       {loading ? (
         <LoadingState label="Loading projects…" variant="cards" />
-      ) : view === "BOARD" ? (
-        <>
-          <p className={styles.boardHint}>
-            Architectural stages{" "}
-            <span>Stage changes are reviewed in the project.</span>
-          </p>
-          <div
-            className={styles.portfolioBoard}
-            role="region"
-            aria-label="Projects by architectural stage"
-            tabIndex={0}
-          >
-            {stages.map((stage, i) => {
-              const rows = filtered.filter((p) => stageName(p) === stage);
-              return (
-                <section
-                  className={styles.stageColumn}
-                  key={stage}
-                  aria-label={stage}
-                >
-                  <header>
-                    <span className={styles.stageNumber}>{i + 1}</span>
-                    <h2>{stage}</h2>
-                    <span className={styles.stageCount}>{rows.length}</span>
-                  </header>
-                  <div className={styles.stageContents}>
-                    {rows.map(projectCard)}
-                    {!rows.length && (
-                      <div className={styles.stageEmpty}>
-                        No projects at this stage
-                      </div>
-                    )}
-                  </div>
-                </section>
-              );
-            })}
-          </div>
-        </>
+      ) : error && !projects.length ? null : view === "BOARD" ? (
+        <div
+          className={portfolio.board}
+          role="region"
+          aria-label="Projects by architectural stage"
+        >
+          {occupied.length > 0 ? (
+            <div className={portfolio.occupied}>{occupied.map(lane)}</div>
+          ) : (
+            <p role="status">
+              {projects.length
+                ? "No matches. Try a different name, stage or manager."
+                : "No projects available."}
+            </p>
+          )}
+          {empty.length > 0 && (
+            <div className={portfolio.empty}>{empty.map(lane)}</div>
+          )}
+        </div>
       ) : !filtered.length ? (
         <EmptyState
           title="No matching projects"

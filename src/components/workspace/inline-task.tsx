@@ -1,6 +1,7 @@
 "use client";
 import * as Popover from "@radix-ui/react-popover";
 import { useState } from "react";
+import { useSession } from "@/components/session";
 import { Button, Field, readResponse } from "@/components/ui";
 import styles from "./workspace.module.css";
 export function InlineTask({
@@ -8,12 +9,15 @@ export function InlineTask({
   field,
   children,
   members = [],
+  readOnly = false,
 }: {
   task: any;
   field: "title" | "due" | "assignee";
   children: React.ReactNode;
   members?: any[];
+  readOnly?: boolean;
 }) {
+  const { readWorkspace } = useSession();
   const [open, setOpen] = useState(false),
     [value, setValue] = useState(""),
     [reason, setReason] = useState(""),
@@ -31,9 +35,10 @@ export function InlineTask({
       : field === "due"
         ? !!task.allowedActions?.deadline
         : !!task.allowedActions?.assign;
-  if (!permitted) return field === "title" ? null : <>{children}</>;
+  if (readOnly || !permitted) return field === "title" ? null : <>{children}</>;
   async function save(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError("");
     try {
@@ -92,15 +97,16 @@ export function InlineTask({
     <Popover.Root
       open={open}
       onOpenChange={(v) => {
+        if (busy) return;
         setOpen(v);
         if (v) {
+          setReason("");
           setAssignmentDate(task.dueDate || task.proposedDueDate || "");
           if (field === "assignee" && task.projectId) {
             setPeopleLoading(true);
             setPeopleReady(false);
             setProjectPeople([]);
-            fetch(`/api/projects/${task.projectId}/participants`)
-              .then(readResponse)
+            readWorkspace(`/api/projects/${task.projectId}/participants`)
               .then((d) => {
                 setPeopleReady(true);
                 return setProjectPeople(
@@ -134,6 +140,7 @@ export function InlineTask({
       <Popover.Portal>
         <Popover.Content
           className={styles.popover}
+          aria-label={`Edit ${field} for ${task.title}`}
           sideOffset={8}
           collisionPadding={16}
         >
@@ -193,6 +200,10 @@ export function InlineTask({
                 />
               </Field>
             )}
+            {field === "assignee" &&
+              peopleReady &&
+              !projectPeople.length &&
+              !!task.projectId && <small>No eligible project members.</small>}
             <Button
               disabled={
                 busy ||

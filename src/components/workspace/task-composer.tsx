@@ -2,66 +2,117 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, readResponse } from "@/components/ui";
 import { useSession } from "@/components/session";
+import { formatBusinessDate } from "@/shared/config";
 import { hasCapability } from "@/server/auth/principal";
 import { StudioSelect, ToolPopover } from "./view-controls";
 import { taskTemplates, labels } from "@/shared/studio/definitions";
 import type { TaskRef } from "./task-panel";
+import type { TaskDraft } from "./task-draft";
 import styles from "./task-composer.module.css";
 
 export function TaskComposer({
   projectId,
   parentTaskId,
   defaultAssignee,
+  initial,
+  onDraft,
   onCreated,
   onDirty,
 }: {
   projectId?: string;
   parentTaskId?: string;
   defaultAssignee?: string;
+  initial?: TaskDraft;
+  onDraft?: (draft: TaskDraft | null) => void;
   onCreated: (task: TaskRef) => void;
   onDirty?: (dirty: boolean) => void;
 }) {
-  const [receipt, setReceipt] = useState("");
-  const [priority, setPriority] = useState("MEDIUM");
-  const contextProject = useRef(projectId || "");
+  const [receipt, setReceipt] = useState(
+    initial ? "Draft restored in this tab." : "",
+  );
+  const [priority, setPriority] = useState(initial?.priority || "MEDIUM");
+  const contextProject = useRef(projectId || initial?.project || "");
   const { principal, readWorkspace } = useSession();
-  const [project, setProject] = useState(projectId || ""),
+  const [project, setProject] = useState(projectId || initial?.project || ""),
     [projects, setProjects] = useState<any[]>([]);
   const [people, setPeople] = useState<any[]>([]),
     [peopleError, setPeopleError] = useState(""),
     [loadingPeople, setLoadingPeople] = useState(false);
-  const [title, setTitle] = useState(""),
-    [assignee, setAssignee] = useState(""),
-    [due, setDue] = useState("");
-  const [description, setDescription] = useState(""),
-    [checklist, setChecklist] = useState(""),
-    [template, setTemplate] = useState(""),
-    [selectedLabels, setLabels] = useState<string[]>([]);
+  const [title, setTitle] = useState(initial?.title || ""),
+    [assignee, setAssignee] = useState(initial?.assignee || ""),
+    [due, setDue] = useState(initial?.due || "");
+  const [description, setDescription] = useState(initial?.description || ""),
+    [checklist, setChecklist] = useState(initial?.checklist || ""),
+    [template, setTemplate] = useState(initial?.template || ""),
+    [selectedLabels, setLabels] = useState<string[]>(
+      initial?.selectedLabels || [],
+    );
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [retryPeople, setRetryPeople] = useState(0);
   const submitting = useRef(false),
-    requestKey = useRef(""),
-    fingerprint = useRef("");
+    submission = useRef(initial?.submission || { key: "", fingerprint: "" });
+  const input = useRef<HTMLInputElement>(null);
+  const [personChanged, setPersonChanged] = useState(
+    initial?.personChanged || false,
+  );
+  const dirty = !!(
+    title.trim() ||
+    description.trim() ||
+    checklist.trim() ||
+    due ||
+    template ||
+    selectedLabels.length ||
+    personChanged ||
+    priority !== "MEDIUM"
+  );
   useEffect(() => {
-    onDirty?.(
-      !!(
-        title.trim() ||
-        description.trim() ||
-        checklist.trim() ||
-        due ||
-        template ||
-        selectedLabels.length
-      ),
+    if (!parentTaskId) input.current?.focus();
+  }, [parentTaskId]);
+  useEffect(() => {
+    onDirty?.(dirty);
+  }, [dirty, onDirty]);
+  useEffect(() => {
+    onDraft?.(
+      dirty
+        ? {
+            title,
+            project,
+            priority,
+            assignee,
+            personChanged,
+            due,
+            description,
+            checklist,
+            template,
+            selectedLabels,
+            submission: submission.current,
+          }
+        : null,
     );
-  }, [title, description, checklist, due, template, selectedLabels, onDirty]);
+  }, [
+    dirty,
+    title,
+    project,
+    priority,
+    assignee,
+    personChanged,
+    due,
+    description,
+    checklist,
+    template,
+    selectedLabels,
+    onDraft,
+  ]);
   const manager = !!project && hasCapability(principal, "MANAGER", project);
   useEffect(() => {
     const controller = new AbortController();
     if (principal && !projectId && !parentTaskId)
       readWorkspace("/api/my-tasks?scope=MY_WORK", controller.signal)
         .then((d) => setProjects(d.internalProjects || []))
-        .catch((e) => { if (!controller.signal.aborted) setError(e.message); });
+        .catch((e) => {
+          if (!controller.signal.aborted) setError(e.message);
+        });
     return () => controller.abort();
   }, [projectId, parentTaskId, readWorkspace]);
   useEffect(() => {
@@ -71,10 +122,12 @@ export function TaskComposer({
       setAssignee(manager ? defaultAssignee || "" : "");
     contextProject.current = project;
     setPeopleError("");
-    if (!project) return;
+    if (!project) {
+      setLoadingPeople(false);
+      return;
+    }
     setLoadingPeople(true);
-    fetch(`/api/projects/${project}/participants`)
-      .then(readResponse)
+    readWorkspace(`/api/projects/${project}/participants`)
       .then((d) => {
         if (!cancelled)
           setPeople(
@@ -94,10 +147,15 @@ export function TaskComposer({
     return () => {
       cancelled = true;
     };
-  }, [project, manager, defaultAssignee, retryPeople]);
+  }, [project, manager, defaultAssignee, retryPeople, readWorkspace]);
+  const unavailableProject =
+    !!project && !projectId && !projects.some((p) => p.id === project);
+  const unavailablePerson =
+    !!project && !!assignee && !people.some((p) => p.id === assignee);
+  const invalidSelection = unavailableProject || unavailablePerson;
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (submitting.current) return;
+    if (submitting.current || invalidSelection) return;
     submitting.current = true;
     setBusy(true);
     setError("");
@@ -106,7 +164,7 @@ export function TaskComposer({
       priority,
       description,
       checklist: checklist.split("\n").filter((v) => v.trim()),
-      labels: selectedLabels,
+      labels: project && !manager ? [] : selectedLabels,
       template: template || undefined,
       parentTaskId,
       ...(project
@@ -117,9 +175,9 @@ export function TaskComposer({
         : { dueDate: due || undefined }),
     };
     const next = JSON.stringify({ project, ...payload });
-    if (!requestKey.current || next !== fingerprint.current) {
-      requestKey.current = crypto.randomUUID();
-      fingerprint.current = next;
+    if (!submission.current.key || next !== submission.current.fingerprint) {
+      submission.current.key = crypto.randomUUID();
+      submission.current.fingerprint = next;
     }
     try {
       const d = await readResponse(
@@ -130,17 +188,18 @@ export function TaskComposer({
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               ...payload,
-              requestKey: requestKey.current,
+              requestKey: submission.current.key,
             }),
           },
         ),
       );
       setReceipt(
         (d.status || d.task?.status) === "PENDING_ASSIGNMENT"
-          ? `${title} · Requested for ${people.find((p) => p.id === assignee)?.name || "manager assignment"}${due ? ` · ${due}` : ""}. Awaiting manager confirmation.`
+          ? `${title} · Requested for ${people.find((p) => p.id === assignee)?.name || "manager assignment"}${due ? ` · ${formatBusinessDate(due)}` : ""}. Awaiting manager confirmation.`
           : `${title} · Created${assignee ? ` for ${people.find((p) => p.id === assignee)?.name || "selected person"}` : ""}.`,
       );
       setTitle("");
+      setPersonChanged(false);
       setPriority("MEDIUM");
       setDue("");
       setDescription("");
@@ -148,7 +207,7 @@ export function TaskComposer({
       setTemplate("");
       setLabels([]);
       // Keep the person for consecutive tasks in the same project.
-      requestKey.current = "";
+      submission.current.key = "";
       window.dispatchEvent(new Event("workspace:changed"));
       onCreated({
         id: d.id || d.task?.id,
@@ -168,26 +227,23 @@ export function TaskComposer({
       aria-label={parentTaskId ? "Create subtask" : "Create task"}
     >
       {receipt && (
-        <p
-          role="status"
-          style={{
-            fontSize: "var(--type-caption)",
-            color: "var(--ui-success)",
-            margin: "0 0 8px",
-          }}
-        >
+        <p role="status" className={styles.receipt}>
           {receipt}
         </p>
       )}
       <fieldset disabled={busy}>
         <input
+          ref={input}
           className={styles.title}
           aria-label={parentTaskId ? "New subtask" : "Task name"}
           placeholder={
             parentTaskId ? "Add a subtask…" : "What needs to be done?"
           }
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          onChange={(e) => {
+            setReceipt("");
+            setTitle(e.target.value);
+          }}
           required
           maxLength={300}
         />
@@ -198,9 +254,18 @@ export function TaskComposer({
               <StudioSelect
                 aria-label="New task project"
                 value={project}
-                onChange={(e) => setProject(e.target.value)}
+                onChange={(e) => {
+                  setPersonChanged(false);
+                  setAssignee("");
+                  setProject(e.target.value);
+                }}
               >
                 <option value="">Private · Only me</option>
+                {unavailableProject && (
+                  <option value={project} disabled>
+                    Checking project…
+                  </option>
+                )}
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -217,12 +282,26 @@ export function TaskComposer({
                   manager ? "New task assignee" : "Suggested assignee"
                 }
                 value={assignee}
-                onChange={(e) => setAssignee(e.target.value)}
+                onChange={(e) => {
+                  setAssignee(e.target.value);
+                  setPersonChanged(true);
+                }}
                 disabled={loadingPeople || !!peopleError}
               >
                 <option value="">
-                  {loadingPeople ? "Loading people…" : "Unassigned"}
+                  {loadingPeople
+                    ? "Loading people…"
+                    : manager
+                      ? "Choose a person"
+                      : "Ask manager to choose"}
                 </option>
+                {unavailablePerson && (
+                  <option value={assignee} disabled>
+                    {loadingPeople
+                      ? "Checking person…"
+                      : "Choose another person"}
+                  </option>
+                )}
                 {people.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -321,7 +400,10 @@ export function TaskComposer({
               )}
             </div>
           </ToolPopover>
-          <Button type="submit" disabled={busy || !title.trim()}>
+          <Button
+            type="submit"
+            disabled={busy || invalidSelection || !title.trim()}
+          >
             {busy
               ? "Creating…"
               : parentTaskId
@@ -334,7 +416,9 @@ export function TaskComposer({
         <small className={styles.hint}>
           {project
             ? manager
-              ? "Shared with the project team."
+              ? assignee
+                ? "Shared with the project team. The selected person owns this task."
+                : "Choose a person to assign now, or leave the task for manager review."
               : "Shared with the project team. Your manager confirms assignment and deadline."
             : "Only you can see this task."}
         </small>

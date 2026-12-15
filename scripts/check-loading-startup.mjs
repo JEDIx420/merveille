@@ -86,6 +86,7 @@ try {
       const type=await page.evaluate(()=>({title:getComputedStyle(document.querySelector('#main-content h1')).fontSize,body:getComputedStyle(document.body).fontSize,family:getComputedStyle(document.body).fontFamily}));
       check(`${tag}: page and body type use the shared Inter hierarchy`,type.title==='24px'&&type.body==='14px'&&type.family.includes('Inter'));
       if(config.width<700) {
+        await page.getByRole('button',{name:'Add task',exact:true}).click();
         const controls=await page.locator('input:not([type="checkbox"]):not([type="radio"]),select,textarea').evaluateAll(elements=>elements.filter(el=>el.getBoundingClientRect().width>0).map(el=>Number.parseFloat(getComputedStyle(el).fontSize)));
         check(`${tag}: visible mobile text controls remain at least sixteen pixels`,controls.length>0&&controls.every(size=>size>=16));
         const dateFits=await page.getByLabel('New task due date',{exact:true}).evaluate(el=>{const input=el.getBoundingClientRect(),label=el.closest('label').getBoundingClientRect();return input.left>=label.left-1&&input.right<=label.right+1;});

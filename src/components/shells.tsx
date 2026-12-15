@@ -1,9 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { ScrollStrip } from "./ui/scroll-strip";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  LayoutDashboard,
+  House,
+  LogOut,
+  PanelLeft,
+  Trash2,
   FolderOpen,
   ListTodo,
   Archive,
@@ -14,7 +18,6 @@ import {
   Menu,
   X,
   Building2,
-  MessageSquare,
   Zap,
   ChevronDown,
   BookOpen,
@@ -35,7 +38,7 @@ import {
   readResponse,
 } from "./ui";
 import styles from "./shell.module.css";
-import { ProjectMark } from "./workspace/studio-controls";
+import { Avatar, ProjectMark } from "./workspace/studio-controls";
 import { QuickNavigation } from "./workspace/quick-navigation";
 import { AppearanceControl } from "./experience/controls";
 import { TaskPanelProvider } from "./workspace/task-panel";
@@ -44,10 +47,8 @@ import { ProjectContext } from "./project-context";
 function Brand() {
   return (
     <>
-      <img src={BRAND_CONFIG.logoPath} alt="" />
-      <strong>
-        Merveille Designs<small>Consultancy and interiors</small>
-      </strong>
+      <img src={BRAND_CONFIG.logoPath} width={34} height={34} alt="" />
+      <strong>Merveille Designs</strong>
     </>
   );
 }
@@ -55,7 +56,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
   return (
     <div className={styles.auth}>
       <header className={styles.authHeader}>
-        <img src={BRAND_CONFIG.logoPath} alt="" />
+        <img src={BRAND_CONFIG.logoPath} width={34} height={34} alt="" />
         <strong>Merveille Designs</strong>
         <AppearanceControl />
       </header>
@@ -67,6 +68,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const { principal, loading, error, refresh } = useSession();
   const [open, setOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => {
+    try {
+      setCollapsed(localStorage.getItem("merveille-sidebar") === "closed");
+    } catch {}
+    const desktop = matchMedia("(min-width:1024px)");
+    const close = () => setOpen(false);
+    desktop.addEventListener("change", close);
+    return () => desktop.removeEventListener("change", close);
+  }, []);
   const drawer = useRef<HTMLElement>(null);
   const menu = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -74,17 +85,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [path]);
   useEffect(() => {
     if (!open) return;
-    const first = drawer.current?.querySelector<HTMLElement>("a,button");
+    const first = drawer.current?.querySelector<HTMLElement>("button");
     first?.focus();
     const handle = (e: KeyboardEvent) => {
+      if (document.querySelector("dialog[open]")) return;
       if (e.key === "Escape") {
         setOpen(false);
-        menu.current?.focus();
+        requestAnimationFrame(() => menu.current?.focus());
       }
       if (e.key === "Tab") {
         const targets = Array.from(
-          drawer.current?.querySelectorAll<HTMLElement>("a,button") || [],
-        );
+          drawer.current?.querySelectorAll<HTMLElement>("a,button,summary") ||
+            [],
+        ).filter((item) => item.getClientRects().length > 0);
         const first = targets[0],
           last = targets[targets.length - 1];
         if (e.shiftKey && document.activeElement === first) {
@@ -100,7 +113,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => document.removeEventListener("keydown", handle);
   }, [open]);
   if (loading)
-    return <WorkspaceSkeleton variant={path === "/overview" ? "dashboard" : path === "/notifications" ? "inbox" : path.startsWith("/projects/") ? "project" : "list"} />;
+    return (
+      <WorkspaceSkeleton
+        variant={
+          path === "/overview"
+            ? "dashboard"
+            : path === "/notifications"
+              ? "inbox"
+              : path.startsWith("/projects/")
+                ? "project"
+                : "list"
+        }
+      />
+    );
   if (!principal)
     return (
       <AuthShell>
@@ -113,7 +138,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           Continue securely
         </a>
         {error && !/session|Unauthorized/i.test(error) && <p>{error}</p>}
-        {error && <Button secondary onClick={() => void refresh()}>Try loading again</Button>}
+        {error && (
+          <Button secondary onClick={() => void refresh()}>
+            Try loading again
+          </Button>
+        )}
       </AuthShell>
     );
   const roles = principal.roles || [];
@@ -132,7 +161,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const links: [string, string, any][] = internal
     ? [
-        ["/overview", "Home", LayoutDashboard],
+        ["/overview", "Home", House],
         ["/notifications", "Inbox", Inbox],
         ["/waiting", "My Tasks", ListTodo],
         ["/projects", "Projects", FolderOpen],
@@ -167,7 +196,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <FeedbackProvider>
       <TaskPanelProvider>
-        <div className={styles.workspace}>
+        <div className={styles.workspace} data-collapsed={collapsed}>
           <a href="#main-content" className={styles.skip}>
             Skip to content
           </a>
@@ -180,16 +209,38 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
           <aside
             ref={drawer}
+            id="studio-navigation"
             className={[styles.sidebar, open ? styles.open : ""].join(" ")}
             aria-label="Workspace navigation"
           >
-            <Link href="/overview" className={styles.identity}>
-              <Brand />
-            </Link>
-            <button className={styles.mobileSearch} onClick={() => {
-              setOpen(false);
-              window.dispatchEvent(new Event("workspace:search"));
-            }}><Search size={18} aria-hidden="true" />Find anything</button>
+            <div className={styles.brandRow}>
+              <Link
+                href={internal ? "/overview" : "/projects"}
+                className={styles.identity}
+              >
+                <Brand />
+              </Link>
+              <button
+                className={styles.closeDrawer}
+                aria-label="Close menu"
+                onClick={() => {
+                  setOpen(false);
+                  requestAnimationFrame(() => menu.current?.focus());
+                }}
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+            <button
+              className={styles.mobileSearch}
+              onClick={() => {
+                setOpen(false);
+                window.dispatchEvent(new Event("workspace:search"));
+              }}
+            >
+              <Search size={18} aria-hidden="true" />
+              Find anything
+            </button>
             <nav className={styles.nav}>
               {links.slice(0, 4).map(([href, label, Icon]) => (
                 <Link
@@ -207,7 +258,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </Link>
               ))}
               {internal && (
-                <Link href="/insights" aria-current={path === "/insights" ? "page" : undefined}>
+                <Link
+                  href="/insights"
+                  aria-current={path === "/insights" ? "page" : undefined}
+                >
                   <ChartNoAxesCombined aria-hidden="true" />
                   Work insights
                 </Link>
@@ -227,43 +281,96 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               )}
             </nav>
             {links.length > 4 && (
-              <details className={styles.workspaceTools}>
+              <details
+                className={styles.workspaceTools}
+                open={
+                  links
+                    .slice(4)
+                    .some(
+                      ([route]) =>
+                        path === route || path.startsWith(route + "/"),
+                    ) || path === "/trash"
+                }
+              >
                 <summary>
                   <ChevronDown size={14} aria-hidden="true" />
                   Workspace tools
                 </summary>
                 <nav className={styles.nav}>
                   {links.slice(4).map(([href, label, Icon]) => (
-                    <Link href={href} key={href}>
+                    <Link
+                      href={href}
+                      key={href}
+                      aria-current={
+                        path === href || path.startsWith(href + "/")
+                          ? "page"
+                          : undefined
+                      }
+                    >
                       <Icon aria-hidden="true" />
                       {label}
                     </Link>
                   ))}
-                  <Link href="/trash">Trash</Link>
+                  <Link
+                    href="/trash"
+                    aria-current={path === "/trash" ? "page" : undefined}
+                  >
+                    <Trash2 aria-hidden="true" />
+                    Trash
+                  </Link>
                 </nav>
               </details>
             )}
             <FavoriteProjects />
-            <Link href="/help" className={styles.helpLink} aria-current={path === "/help" ? "page" : undefined}>
+            <Link
+              href="/help"
+              className={styles.helpLink}
+              aria-current={path === "/help" ? "page" : undefined}
+            >
               <BookOpen size={17} aria-hidden="true" />
               Help & guides
             </Link>
             <div className={styles.account}>
-              <Link href="/profile">
-                <strong>{principal.name}</strong>
+              <Link
+                href="/profile"
+                aria-current={path === "/profile" ? "page" : undefined}
+                title={principal.email}
+              >
+                <Avatar name={principal.name} />
+                <span>
+                  <strong>{principal.name}</strong>
+                  <small>Profile & preferences</small>
+                </span>
               </Link>
-              <Link href="/profile">Profile & preferences</Link>
-              <span>{principal.email}</span>
-              <a href="/api/auth/logout">Sign out</a>
+              <a href="/api/auth/logout" aria-label="Sign out" title="Sign out">
+                <LogOut size={17} aria-hidden="true" />
+              </a>
             </div>
           </aside>
-          <div className={styles.body}>
+          <div className={styles.body} inert={open}>
             <div className={styles.mobileBar}>
-              <Link className={styles.mobileBrand} href="/overview">
-                <img src={BRAND_CONFIG.logoPath} alt="" />
-                Merveille Designs
+              <Link
+                className={styles.mobileBrand}
+                aria-label="Merveille Designs"
+                href={internal ? "/overview" : "/projects"}
+              >
+                <img
+                  src={BRAND_CONFIG.logoPath}
+                  width={34}
+                  height={34}
+                  alt=""
+                />
+                <span>Merveille Designs</span>
               </Link>
               <div className={styles.mobileActions}>
+                <button
+                  aria-label="Search workspace"
+                  onClick={() =>
+                    window.dispatchEvent(new Event("workspace:search"))
+                  }
+                >
+                  <Search size={19} aria-hidden="true" />
+                </button>
                 <AppearanceControl />
                 <Link
                   href="/notifications"
@@ -284,17 +391,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
             <header className={styles.topbar}>
-              <p>Your project workspace</p>
+              <button
+                type="button"
+                aria-label={collapsed ? "Show sidebar" : "Hide sidebar"}
+                aria-controls="studio-navigation"
+                aria-expanded={!collapsed}
+                className={styles.toggle}
+                onClick={() => {
+                  setCollapsed(!collapsed);
+                  try {
+                    localStorage.setItem(
+                      "merveille-sidebar",
+                      collapsed ? "open" : "closed",
+                    );
+                  } catch {}
+                }}
+              >
+                <PanelLeft size={18} aria-hidden="true" />
+              </button>
+              <QuickNavigation />
               <div className={styles.desktopActions}>
-                <QuickNavigation />
                 <AppearanceControl />
-                <Link href={contextualHelp(path)} aria-label="Help for this page">
+                <Link
+                  href={contextualHelp(path)}
+                  aria-label="Help for this page"
+                >
                   <CircleHelp size={18} aria-hidden="true" />
                   Help
-                </Link>
-                <Link href="/notifications">
-                  <Inbox size={18} aria-hidden="true" />
-                  Inbox
                 </Link>
               </div>
             </header>
@@ -318,7 +441,17 @@ export function ProjectShell({
 }) {
   const path = usePathname();
   const router = useRouter();
-  const { principal } = useSession();
+  const { principal, readWorkspace } = useSession();
+  const more = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (more.current) more.current.open = false;
+    const dismiss = (event: PointerEvent) => {
+      if (more.current?.open && !more.current.contains(event.target as Node))
+        more.current.open = false;
+    };
+    document.addEventListener("pointerdown", dismiss);
+    return () => document.removeEventListener("pointerdown", dismiss);
+  }, [path]);
   const [project, setProject] = useState<any>(null);
   const [projects, setProjects] = useState<any[]>([]);
   const [error, setError] = useState("");
@@ -332,15 +465,33 @@ export function ProjectShell({
       .catch((e) => {
         if (e.name !== "AbortError") setError(e.message);
       });
-    fetch("/api/projects", { signal: controller.signal })
-      .then(readResponse)
+    readWorkspace("/api/projects", controller.signal)
       .then((d) => setProjects(d.projects || []))
       .catch(() => {});
     return () => controller.abort();
+  }, [projectId, readWorkspace]);
+  useEffect(() => {
+    const updateHeader = (event: Event) => {
+      const next = (event as CustomEvent).detail;
+      if (next?.id === projectId)
+        setProject((current: any) =>
+          current?.id === projectId
+            ? {
+                ...current,
+                stage: next.stage ?? current.stage,
+                status: next.status ?? current.status,
+              }
+            : current,
+        );
+    };
+    window.addEventListener("merveille:project-updated", updateHeader);
+    return () =>
+      window.removeEventListener("merveille:project-updated", updateHeader);
   }, [projectId]);
   if (!principal) return null;
   if (error) return <ErrorState message={error} />;
-  if (!project) return <LoadingState label="Loading project…" variant="project" />;
+  if (!project)
+    return <LoadingState label="Loading project…" variant="project" />;
   const grant = principal.projectMemberships.find(
     (m) => m.projectId === projectId,
   );
@@ -367,20 +518,23 @@ export function ProjectShell({
     ["snags", "Site issues"],
   ];
   if (internal) sections.splice(1, 0, ["tasks", "Tasks"]);
-  if (internal) sections.splice(2, 0, ["progress", "Progress"], ["timeline", "Timeline"]);
+  if (internal)
+    sections.splice(2, 0, ["progress", "Progress"], ["timeline", "Timeline"]);
   if (internal) sections.push(["automations", "Automations"]);
   if (finance) sections.splice(5, 0, ["finance", "Finance"]);
   return (
     <ProjectContext.Provider value={project}>
       <section className={styles.project}>
         <div className={styles.projectIdentity}>
-          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+          <div className={styles.projectTitle}>
             <ProjectMark name={projectId} />
             <div>
-              <span className={styles.projectCode}>{project.code}</span>
-              <h2>{project.name}</h2>
-              <div className="project-meta">
-                <span>{project.stage?.replaceAll("_", " ")}</span>
+              <h2>
+                <span className={styles.projectCode}>{project.code}</span>{" "}
+                {project.name}
+              </h2>
+              <div className={styles.stage}>
+                {project.stage?.replaceAll("_", " ")}{" "}
                 <Badge>{project.status}</Badge>
               </div>
             </div>
@@ -410,29 +564,67 @@ export function ProjectShell({
           </div>
         )}
         <nav className={styles.projectNav} aria-label="Project sections">
-          {sections
-            .filter(([slug]) =>
-              [
-                "overview",
-                "tasks",
-                "drawings",
-                "updates",
-                "progress",
-                "timeline",
-                "automations",
-              ].includes(slug),
-            )
-            .map(([slug, label]) => (
-              <Link
-                href={`/projects/${projectId}/${slug}`}
-                key={slug}
-                aria-current={path.endsWith("/" + slug) ? "page" : undefined}
-              >
-                {label}
-              </Link>
-            ))}
-          <details className={styles.more}>
+          <ScrollStrip className={styles.projectTabs}>
+            {sections
+              .filter(([slug]) =>
+                [
+                  "overview",
+                  "tasks",
+                  "drawings",
+                  "updates",
+                  "progress",
+                  "timeline",
+                  "automations",
+                ].includes(slug),
+              )
+              .map(([slug, label]) => (
+                <Link
+                  href={`/projects/${projectId}/${slug}`}
+                  key={slug}
+                  ref={(node) => {
+                    if (
+                      node &&
+                      path.endsWith("/" + slug) &&
+                      node.parentElement
+                    ) {
+                      const strip = node.parentElement;
+                      if (
+                        node.offsetLeft + node.offsetWidth >
+                          strip.scrollLeft + strip.clientWidth - 26 ||
+                        node.offsetLeft < strip.scrollLeft + 26
+                      )
+                        strip.scrollLeft = node.offsetLeft - 28;
+                    }
+                  }}
+                  aria-current={path.endsWith("/" + slug) ? "page" : undefined}
+                >
+                  {label}
+                </Link>
+              ))}
+          </ScrollStrip>
+          <details
+            ref={more}
+            className={styles.more}
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && more.current?.open) {
+                more.current.open = false;
+                more.current.querySelector("summary")?.focus();
+              }
+            }}
+          >
             <summary>
+              {sections.some(
+                ([slug]) =>
+                  ![
+                    "overview",
+                    "tasks",
+                    "drawings",
+                    "updates",
+                    "progress",
+                    "timeline",
+                    "automations",
+                  ].includes(slug) && path.endsWith("/" + slug),
+              ) && <span className={styles.activeDot} />}
               More <ChevronDown size={14} aria-hidden="true" />
             </summary>
             <div>

@@ -29,14 +29,14 @@ export function Skeleton({ variant = "list", label = "Loading your workspace…"
     <div aria-hidden="true" className={styles.shapes}>
       {variant === "chart" ? <Chart /> : variant === "cards" ? <Cards /> : variant === "form" ? <Form /> : variant === "detail" ? <>
         <Line width="long" large /><div className={styles.detailMeta}><span className={styles.pill} /><span className={styles.pill} /></div><Line /><Line width="long" /><div className={styles.detailBlock}><Line width="short" large /><List rows={3} /></div>
-      </> : variant === "dashboard" ? <><div className={styles.brief}><Line width="medium" large /><Line width="long" /><List rows={2} /></div><List rows={3} /><Chart /></> : variant === "project" ? <><div className={styles.projectHeader}><span className={styles.square} /><div><Line width="medium" large /><Line width="long" /></div></div><div className={styles.tabs}><span /><span /><span /><span /><span /></div><List /></> : variant === "inbox" ? <><div className={styles.brief}><Line width="medium" large /><Line width="long" /></div><List rows={3} /></> : <List />}
+      </> : variant === "dashboard" ? <><div className={styles.dashboard}><div className={styles.brief}><Line width="medium" large /><Line width="long" /><List rows={2} /></div><List rows={3} /></div><List rows={5} /></> : variant === "project" ? <><div className={styles.projectHeader}><span className={styles.square} /><div><Line width="medium" large /><Line width="long" /></div></div><div className={styles.tabs}><span /><span /><span /><span /><span /></div><List /></> : variant === "inbox" ? <><div className={styles.brief}><Line width="medium" large /><Line width="long" /></div><List rows={3} /></> : <List />}
     </div>
   </div>;
 }
 /** Session startup never borrows a cached identity, role, project name or task. */
 export function WorkspaceSkeleton({ variant = "dashboard" }: { variant?: SkeletonVariant }) {
   return <div className={styles.workspace} aria-busy="true" data-workspace-skeleton="true">
-    <aside className={styles.sidebar} aria-hidden="true"><div className={styles.brand}><img src={BRAND_CONFIG.logoPath} alt="" width="40" height="40" /><strong>Merveille Designs<small>Consultancy and interiors</small></strong></div><div className={styles.nav}>{[0,1,2,3,4].map(index => <div key={index}><span className={styles.square} /><Line width="medium" /></div>)}</div></aside>
+    <aside className={styles.sidebar} aria-hidden="true"><div className={styles.brand}><img src={BRAND_CONFIG.logoPath} alt="" width="34" height="34" /><strong>Merveille Designs</strong></div><div className={styles.nav}>{[0,1,2,3,4].map(index => <div key={index}><span className={styles.square} /><Line width="medium" /></div>)}</div></aside>
     <div className={styles.body}><header className={styles.topbar} aria-hidden="true"><span className={styles.mobileBrand}><img src={BRAND_CONFIG.logoPath} alt="" width="32" height="32" /><strong>Merveille Designs</strong></span><Line width="short" /><div className={styles.tools}><span /><span /><span /></div></header><main className={styles.content}><div className={styles.pageHeading} aria-hidden="true"><Line width="medium" large /><Line width="short" /></div><Skeleton variant={variant} label="Opening your workspace…" /></main></div>
   </div>;
 }

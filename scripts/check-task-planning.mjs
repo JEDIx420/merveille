@@ -35,9 +35,40 @@ try{
  await planning.getByRole('link',{name:'Measure courtyard',exact:true}).waitFor();
  assert.equal(await planning.getByLabel('Planned task start',{exact:true}).inputValue(),'2026-12-06');
  check('Planned start and prerequisite persist across a full browser reload');
+ await planning.getByLabel('Planned task start',{exact:true}).fill('2026-12-03');
+ await planning.getByRole('link',{name:'Timeline',exact:true}).click();
+ await manager.getByRole('dialog',{name:'Confirm action',exact:true}).getByRole('button',{name:'Cancel',exact:true}).click();
+ check('Declining to discard a planning-only draft keeps the date without changing the saved schedule',
+  await planning.getByLabel('Planned task start',{exact:true}).inputValue()==='2026-12-03' &&
+  (await plan()).tasks.find(t=>t.id===b.id).planned_start_date==='2026-12-06');
+ await planning.getByRole('button',{name:'Save planning',exact:true}).click();
+ await planning.getByText('Planning updated.',{exact:true}).waitFor();
  await planning.getByRole('link',{name:'Timeline',exact:true}).click();await manager.waitForURL('**/projects/journey_project/timeline');
  await manager.getByRole('heading',{name:'Timeline & dependencies',exact:true}).waitFor();
  check('Task panel Timeline closes the modal before navigating',await manager.getByRole('dialog').count()===0);
+ const timeline=manager.getByRole('region',{name:'Project planning timeline'});
+ await timeline.getByRole('button',{name:/^Date conflicts/}).click();
+ const clash=timeline.getByRole('article').filter({hasText:'Coordinate sections'});
+ await clash.getByText(/is due 4 Dec 2026, after this planned start/).waitFor();
+ check('Conflicts isolate the affected task and identify its late prerequisite without moving deadlines',
+  await timeline.getByRole('article').count()===1 &&
+  await clash.getByRole('button',{name:'Measure courtyard',exact:true}).isVisible() &&
+  (await plan()).tasks.find(t=>t.id===b.id).effective_due_date==='2026-12-08');
+ await timeline.getByRole('button',{name:'Dependencies',exact:true}).click();
+ const issue=timeline.getByRole('article').filter({hasText:'Issue GFC milestone'});
+ await issue.getByRole('button',{name:'Trace dependencies',exact:true}).click();
+ check('Tracing a milestone exposes both handoffs to the originating task',
+  await issue.getByRole('listitem').count()===2 &&
+  await issue.getByRole('list').getByRole('button',{name:'Measure courtyard',exact:true}).isVisible());
+ await issue.getByRole('list').getByRole('button',{name:'Measure courtyard',exact:true}).click();
+ await manager.getByRole('dialog',{name:'Measure courtyard',exact:true}).waitFor();
+ await manager.getByRole('button',{name:'Close dialog',exact:true}).click();
+ await timeline.getByLabel('Search project planning').fill('no matched task');
+ await timeline.getByRole('heading',{name:'No matching tasks'}).waitFor();
+ await timeline.getByRole('button',{name:'Show schedule'}).click();
+ await timeline.getByRole('heading',{name:/^Unscheduled work/}).waitFor();
+ check('Following an upstream link opens that task and clearing a failed search restores unscheduled work',
+  await timeline.getByLabel('Search project planning').inputValue()==='');
  await manager.goto(tasksURL);await manager.getByRole('button',{name:'Coordinate sections',exact:true}).click();
  dialog=manager.getByRole('dialog',{name:'Coordinate sections',exact:true});planning=dialog.getByRole('region',{name:'Task dependencies and milestone',exact:true});
  await dialog.getByLabel('Comment',{exact:true}).fill('Unsaved planning navigation draft');
@@ -73,6 +104,12 @@ try{
  await requestedRow.getByText('Not scheduled',{exact:true}).waitFor();
  const requestedText=await requestedRow.innerText();
  check('Timeline preserves requested owner and date without drawing an official schedule',requestedText.includes('Fictional manager · Requested owner')&&requestedText.includes('Requested date 12 Dec 2026')&&await requestedRow.locator('[aria-label="Request terrace review: no confirmed schedule"]').innerText()==='Not scheduled'&&(await plan()).tasks.find(t=>t.id===requested.data.id)?.effective_due_date===null);
+ await requestedRow.getByRole('button',{name:'Review assignment',exact:true}).click();
+ const review=manager.getByRole('dialog',{name:'Request terrace review',exact:true});
+ await review.getByLabel('Assign to',{exact:true}).waitFor();
+ check('Manager can act directly on unscheduled work with the proposed owner prefilled',
+  await review.getByLabel('Assign to',{exact:true}).inputValue()==='journey_manager');
+ await review.getByRole('button',{name:'Close dialog',exact:true}).click();
  await manager.screenshot({path:out+'/dark-timeline.png',fullPage:true,animations:'disabled'});
  await manager.getByRole('link',{name:'Planning guide',exact:true}).click();await manager.getByRole('heading',{name:'Plan dependencies, milestones and a project timeline',exact:true}).waitFor();
  check('Planning guide opens the relevant help article');

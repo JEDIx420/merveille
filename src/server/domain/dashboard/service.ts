@@ -296,9 +296,9 @@ export class DashboardService {
         WHERE dr.consultant_user_id = ?
           AND dr.status = 'PENDING'
           AND dv.status IN ('IN_REVIEW', 'AWAITING_REVIEWS')
-          AND p.status != 'ARCHIVED'
+          AND p.status != 'ARCHIVED' AND p.is_archived=0 AND p.org_id=?
       `;
-      const revParams: any[] = [principal.id];
+      const revParams: any[] = [principal.id, principal.orgId];
       if (options?.projectId) {
         revQuery += ` AND d.project_id = ?`;
         revParams.push(options.projectId);
@@ -322,7 +322,7 @@ export class DashboardService {
           urgency: "HIGH",
           isOverdue: false,
           dueDate: null,
-          link: `/projects/${r.project_id}/drawings?drawingId=${r.drawing_id}&version=${r.version_number}`,
+          link: `/projects/${encodeURIComponent(r.project_id)}/drawings?drawingId=${encodeURIComponent(r.drawing_id)}&versionId=${encodeURIComponent(r.version_id)}`,
           createdAt: r.created_at || Date.now(),
         });
       }
@@ -339,8 +339,9 @@ export class DashboardService {
         JOIN drawings d ON d.id = dv.drawing_id
         JOIN projects p ON p.id = d.project_id
         WHERE dv.status IN ('CONSULTANT_APPROVED', 'AWAITING_RELEASE') AND p.status != 'ARCHIVED'
+          AND p.is_archived=0 AND p.org_id=?
       `;
-      const relParams: any[] = [];
+      const relParams: any[] = [principal.orgId];
       if (options?.projectId) {
         relQuery += ` AND d.project_id = ?`;
         relParams.push(options.projectId);
@@ -364,7 +365,7 @@ export class DashboardService {
           urgency: "HIGH",
           isOverdue: false,
           dueDate: null,
-          link: `/projects/${r.project_id}/drawings?drawingId=${r.drawing_id}&version=${r.version_number}`,
+          link: `/projects/${encodeURIComponent(r.project_id)}/drawings?drawingId=${encodeURIComponent(r.drawing_id)}&versionId=${encodeURIComponent(r.id)}`,
           createdAt: r.created_at || Date.now(),
         });
       }

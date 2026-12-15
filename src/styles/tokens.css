@@ -1,100 +1,116 @@
+/* Colour roles are shared by the daily workspace and specialist tools. */
 :root {
-  --ui-canvas: #f6f7f9;
-  --ui-surface: #fff;
-  --ui-surface-subtle: #f2f4f7;
-  --ui-text: #101828;
-  --ui-text-secondary: #475467;
-  --ui-text-muted: #667085;
-  --ui-divider: #e4e7ec;
-  --ui-control-border: #667085;
-  --ui-action: #182230;
-  --ui-action-hover: #344054;
-  --ui-link: #175cd3;
-  --ui-focus: #2563eb;
-  --ui-danger: #b42318;
-  --ui-danger-bg: #fef3f2;
-  --ui-success: #067647;
-  --ui-success-bg: #ecfdf3;
-  --ui-warning: #b54708;
-  --ui-warning-bg: #fffaeb;
-  --ui-radius: 12px;
+  --ui-radius: 14px;
   --ui-radius-control: 8px;
+  --ui-navigation-width: 228px;
+  --ui-header-height: 52px;
+  --ui-control-height: 36px;
+  --ui-gutter: clamp(20px, 2.35vw, 36px);
+  --type-page-title: 24px;
+  --type-section-title: 18px;
+  --type-card-title: 16px;
+  --type-dialog-title: 20px;
+  --type-body: 14px;
+  --type-control: 14px;
+  --type-small: 13px;
+  --type-caption: 12px;
+  --type-stat: 28px;
+  --type-avatar: 11px;
+  --type-input-mobile: 16px;
 }
-:root, :root[data-theme="light"] {
- color-scheme:light;
- --ui-surface-raised:#ffffff;
- --ui-on-action:#ffffff;
- --ui-overlay:#10182855;
- --ui-control-border:#7b8798;
- --ui-success-border:#abefc6;
- --ui-danger-border:#fecdca;
- --ui-warning-border:#fedf89;
- --ui-shadow-menu:0 16px 48px #10182825;
+@media (max-width: 700px), (pointer: coarse) {
+  :root {
+    --ui-control-height: 44px;
+    --type-control: 16px;
+  }
+}
+@media (max-width: 600px) {
+  :root {
+    --ui-gutter: 16px;
+  }
+}
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+  --ui-canvas: #fff;
+  --ui-rail: #f7f7f7;
+  --ui-surface: #fafafa;
+  --ui-surface-subtle: #ededee;
+  --ui-surface-raised: #fff;
+  --ui-text: #202021;
+  --ui-text-secondary: #4c4c50;
+  --ui-text-muted: #636366;
+  --ui-divider: #e3e3e5;
+  --ui-control-border: #a5a5a9;
+  --ui-action: #202021;
+  --ui-action-hover: #383839;
+  --ui-on-action: #fff;
+  --ui-link: #125fb5;
+  --ui-focus: #1268c7;
+  --ui-danger: #ac2f26;
+  --ui-danger-bg: #fef1ef;
+  --ui-danger-border: #f6c7c3;
+  --ui-success: #126944;
+  --ui-success-bg: #ecf9f2;
+  --ui-success-border: #b1dfc3;
+  --ui-warning: #954a0a;
+  --ui-warning-bg: #fff7e6;
+  --ui-warning-border: #f3d5a1;
+  --ui-overlay: #18181a52;
+  --ui-shadow-menu: 0 12px 44px #19191a1a, 0 2px 8px #19191a0a;
+  --ui-info-bg: #edf5ff;
+  --ui-info-border: #bfd6ef;
+  --ui-skeleton: #e6e6e7;
+  --studio-accent: #185fa4;
+  --studio-selection: #e6f0fa;
+  --studio-lavender: #6547a5;
+  --studio-lavender-bg: #eee8fa;
+  --studio-sky: #226080;
+  --studio-sky-bg: #e1f1fa;
+  --studio-teal: #1a6b5b;
+  --studio-teal-bg: #def3ed;
+  --studio-coral: #9b453c;
+  --studio-coral-bg: #fbe9e5;
 }
 :root[data-theme="dark"] {
- color-scheme:dark;
- --ui-canvas:#101216;
- --ui-surface:#181b21;
- --ui-surface-raised:#22262e;
- --ui-surface-subtle:#20252e;
- --ui-text:#f2f4f8;
- --ui-text-secondary:#b6becc;
- --ui-text-muted:#949eaf;
- --ui-divider:#343c49;
- --ui-control-border:#677386;
- --ui-action:#e7edf6;
- --ui-action-hover:#ffffff;
- --ui-on-action:#141820;
- --ui-link:#93c5fd;
- --ui-focus:#a5c7ff;
- --ui-danger:#fda29b;
- --ui-danger-bg:#3a2023;
- --ui-danger-border:#8a4448;
- --ui-success:#75dfad;
- --ui-success-bg:#153a2d;
- --ui-success-border:#347558;
- --ui-warning:#f2cc83;
- --ui-warning-bg:#392d1b;
- --ui-warning-border:#80663b;
- --ui-overlay:#00000088;
- --ui-shadow-menu:0 16px 48px #00000066;
+  color-scheme: dark;
+  --ui-canvas: #191919;
+  --ui-rail: #212121;
+  --ui-surface: #232323;
+  --ui-surface-subtle: #343434;
+  --ui-surface-raised: #2d2d2d;
+  --ui-text: #f5f5f5;
+  --ui-text-secondary: #d1d1d3;
+  --ui-text-muted: #adadb0;
+  --ui-divider: #393939;
+  --ui-control-border: #67676a;
+  --ui-action: #f2f2f2;
+  --ui-action-hover: #fff;
+  --ui-on-action: #181818;
+  --ui-link: #66b6ff;
+  --ui-focus: #79bdff;
+  --ui-danger: #ffa69c;
+  --ui-danger-bg: #422626;
+  --ui-danger-border: #77413d;
+  --ui-success: #77dfac;
+  --ui-success-bg: #193a2d;
+  --ui-success-border: #36634c;
+  --ui-warning: #f4cc84;
+  --ui-warning-bg: #403221;
+  --ui-warning-border: #745932;
+  --ui-overlay: #0008;
+  --ui-shadow-menu: 0 16px 48px #0005, 0 2px 10px #0002;
+  --ui-info-bg: #203247;
+  --ui-info-border: #3e5975;
+  --ui-skeleton: #393939;
+  --studio-accent: #83c1ff;
+  --studio-selection: #233448;
+  --studio-lavender: #d4c1ff;
+  --studio-lavender-bg: #3d344d;
+  --studio-sky: #a5d8f4;
+  --studio-sky-bg: #293e4a;
+  --studio-teal: #a1dfcd;
+  --studio-teal-bg: #253e37;
+  --studio-coral: #f5b7ab;
+  --studio-coral-bg: #472f2d;
 }
-
-:root { --ui-info-bg:#edf2ff; }
-:root[data-theme="dark"] { --ui-info-bg:#24314b; }
-
-:root { --ui-info-border:#b8cdf4; }
-:root[data-theme="dark"] { --ui-info-border:#456589; }
-/* Expressive studio palette: identity accents are separate from semantic statuses. */
-:root,:root[data-theme="light"] {
- --ui-canvas:#f7f8fa; --studio-accent:#6550b9; --studio-selection:#f0edfa;
- --studio-lavender:#6547a5; --studio-lavender-bg:#eee8fa;
- --studio-sky:#226080; --studio-sky-bg:#e1f1fa;
- --studio-teal:#1a6b5b; --studio-teal-bg:#def3ed;
- --studio-coral:#9b453c; --studio-coral-bg:#fbe9e5;
-}
-:root[data-theme="dark"] {
- --ui-canvas:#111317; --ui-surface:#181b20; --ui-surface-raised:#20242b; --ui-surface-subtle:#20242b;
- --ui-divider:#303640; --studio-accent:#baa7f0; --studio-selection:#282336;
- --studio-lavender:#d4c1ff; --studio-lavender-bg:#372c4c;
- --studio-sky:#a5d8f4; --studio-sky-bg:#223b4a;
- --studio-teal:#a1dfcd; --studio-teal-bg:#233e37;
- --studio-coral:#f5b7ab; --studio-coral-bg:#472f2d;
-}
-
-/* One semantic type scale across current and retained specialist screens. */
-:root {
- --type-page-title:24px;
- --type-section-title:18px;
- --type-card-title:16px;
- --type-dialog-title:20px;
- --type-body:14px;
- --type-control:14px;
- --type-small:13px;
- --type-caption:12px;
- --type-stat:28px;
- --type-avatar:10px;
- --type-input-mobile:16px;
- --ui-skeleton:#e7eaf0;
-}
-:root[data-theme="dark"] { --ui-skeleton:#2c323c; }

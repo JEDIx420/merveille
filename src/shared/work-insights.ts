@@ -19,7 +19,7 @@ export type InsightTask = AssignmentPresentation & {
   allowedActions?: Record<string, boolean>;
 };
 export type InsightView = "ATTENTION" | "OVERDUE" | "REVIEW" | "WEEK" | "BLOCKED" | "UNSCHEDULED" | "DEPENDENCIES" | "ALL";
-const closed = new Set(["COMPLETED", "CANCELLED"]);
+const closed = new Set(["COMPLETED", "CANCELLED", "PROMOTED"]);
 export function addCalendarDays(day: string, count: number) {
   const date = new Date(day + "T12:00:00Z");
   date.setUTCDate(date.getUTCDate() + count);
@@ -36,7 +36,9 @@ export function taskInsight(task: InsightTask, today: string) {
   const reason = pending
     ? review
       ? `Confirm ${presentation.person === "No person selected" ? "a person" : presentation.person} and a deadline before work starts.`
-      : `Waiting for ${task.managerName || "the project manager"} to confirm ${presentation.person === "No person selected" ? "a person" : presentation.person}.`
+      : task.managerName && task.managerName === task.proposedAssigneeName
+        ? `Awaiting confirmation from ${task.managerName}.`
+        : `Waiting for ${task.managerName || "the project manager"} to confirm ${presentation.person === "No person selected" ? "a person" : presentation.person}.`
     : task.waitingDependencies
       ? `Waiting for ${task.waitingDependencies} prerequisite ${task.waitingDependencies === 1 ? "task" : "tasks"}. Open dependencies to inspect the order of work.`
     : task.status === "BLOCKED"
@@ -66,9 +68,10 @@ export function taskInsight(task: InsightTask, today: string) {
 }
 export function buildWorkInsights(tasks: InsightTask[], today: string) {
   const open = tasks.filter((task) => !closed.has(task.status));
+  const details = new Map(open.map(task => [task, taskInsight(task, today)]));
   const weekEnd = addCalendarDays(today, 6);
   const matches = (task: InsightTask, view: InsightView) => {
-    const insight = taskInsight(task, today);
+    const insight = details.get(task)!;
     switch (view) {
       case "ATTENTION": return !!task.waitingDependencies || !!task.unblocksCount || insight.overdue || insight.pending || task.status === "BLOCKED" || task.dueDate === today;
       case "OVERDUE": return insight.overdue;
@@ -81,7 +84,7 @@ export function buildWorkInsights(tasks: InsightTask[], today: string) {
     }
   };
   const attentionRank = (task: InsightTask) => {
-    const i = taskInsight(task, today);
+    const i = details.get(task)!;
     return i.overdue ? 0 : task.status === "BLOCKED" ? 1 : i.review ? 2 : task.dueDate === today ? 3 : i.pending ? 4 : 5;
   };
   const sorted = [...open].sort((a, b) => attentionRank(a) - attentionRank(b)
@@ -101,11 +104,40 @@ export function buildWorkInsights(tasks: InsightTask[], today: string) {
     const id = task.projectId || "PERSONAL";
     const group = groups.get(id) || { id, name: task.projectName || "Private tasks", code: task.projectCode || "Personal", tasks: [], overdue: 0, blocked: 0, pending: 0 };
     group.tasks.push(task);
-    const i = taskInsight(task, today);
+    const i = details.get(task)!;
     if (i.overdue) group.overdue++;
     if (i.pending) group.pending++;
     if (task.status === "BLOCKED") group.blocked++;
     groups.set(id, group);
   }
   return { open: sorted, views, days, projects: [...groups.values()] };
+}
+
+/** Group the authorized, filtered set once. A task with several risks gets one row.
+ * Keep manager decisions separated by project even if people share a display name. */
+export function decisionGroups(tasks: InsightTask[], today: string) {
+  type Group = { key: string; title: string; tasks: InsightTask[]; needsOwner: number };
+  const groups = new Map<string, Group>();
+  for (const task of tasks) {
+    const detail = taskInsight(task, today);
+    let title: string;
+    let key: string | undefined;
+    if (detail.pending) {
+      title = detail.review ? "Confirm assignments" : `Waiting for ${task.managerName || "the project manager"}`;
+      key = JSON.stringify([task.projectId, detail.review, task.managerName]);
+    } else if (detail.overdue) title = "Overdue";
+    else if (task.status === "BLOCKED") title = "Resolve a blocker";
+    else if (task.waitingDependencies) title = "Waiting for prerequisites";
+    else if (task.unblocksCount) title = "Work that unlocks progress";
+    else if (task.dueDate === today) title = "Due today";
+    else if (!task.dueDate) title = "Choose a date";
+    else title = "Upcoming deadlines";
+
+    key ??= title;
+    const group: Group = groups.get(key) || { key, title, tasks: [], needsOwner: 0 };
+    group.tasks.push(task);
+    if (detail.pending && !task.proposedAssigneeName) group.needsOwner++;
+    groups.set(key, group);
+  }
+  return Array.from(groups.values());
 }

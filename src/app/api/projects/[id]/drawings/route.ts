@@ -4,6 +4,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { getSessionPrincipal } from "@/server/auth/session";
 import {
   listProjectDrawings,
+  getLinkedDrawing,
   createDrawing,
 } from "@/server/domain/drawings/service";
 
@@ -23,6 +24,24 @@ export async function GET(
   const discipline = searchParams.get("discipline") || undefined;
 
   try {
+    if (searchParams.has("versionId") || searchParams.has("version")) {
+      const detail = await getLinkedDrawing(
+        auth.principal,
+        projectId,
+        {
+          versionId: searchParams.get("versionId"),
+          drawingId: searchParams.get("drawingId"),
+          label: searchParams.get("version"),
+        },
+        env.DB,
+      );
+      return NextResponse.json(
+        { ok: true, ...detail },
+        {
+          headers: { "Cache-Control": "private, no-store" },
+        },
+      );
+    }
     const drawings = await listProjectDrawings(
       auth.principal,
       projectId,

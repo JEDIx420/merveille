@@ -2,28 +2,36 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ArrowUpRight, ChevronRight } from "lucide-react";
 import { useSession } from "@/components/session";
-import { hasCapability } from "@/server/auth/principal";
-import {
-  PageHeader,
-  readResponse,
-  EmptyState,
-  ErrorState,
-  LoadingState,
-} from "@/components/ui";
+import { canReadInternalNotes, hasCapability } from "@/server/auth/policy";
+import { EmptyState, ErrorState, LoadingState } from "@/components/ui";
+import { ProjectMark } from "@/components/workspace/studio-controls";
 import { TaskWorkspace } from "@/components/workspace/task-workspace";
 import { TaskLink } from "@/components/workspace/task-panel";
 import { ProjectProgress } from "@/components/workspace/progress";
 import { WorkBriefing } from "@/components/workspace/work-insights";
 import { formatBusinessDate } from "@/shared/config";
-import styles from "@/components/workspace/workspace.module.css";
+import styles from "./home.module.css";
+
+type Project = { id: string; name: string; code: string; stage?: string };
+type Decision = {
+  id: string;
+  link: string;
+  title: string;
+  projectName?: string;
+  projectCode?: string;
+};
+
 export default function Home() {
-  const { principal } = useSession();
+  const { principal, readWorkspace } = useSession();
   const router = useRouter();
-  const [projects, setProjects] = useState<any[]>([]),
-    [decisions, setDecisions] = useState<any[]>([]),
-    [error, setError] = useState(""),
-    [loading, setLoading] = useState(true);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [decisions, setDecisions] = useState<Decision[]>([]);
+  const [tracking, setTracking] = useState("");
+  const [error, setError] = useState("");
+  const [request, retry] = useState(0);
+  const [loading, setLoading] = useState(true);
   const internal =
     principal &&
     (hasCapability(principal, "ADMIN") ||
@@ -33,85 +41,169 @@ export default function Home() {
           ["MANAGER", "TEAM_MEMBER", "STAFF"].includes(r || ""),
         ),
       ));
-  async function load() {
-    try {
-      const [p, w] = await Promise.all([
-        fetch("/api/projects").then(readResponse),
-        fetch("/api/dashboard/waiting").then(readResponse),
-      ]);
-      setProjects(p.projects || []);
-      setDecisions(
-        (w.items || []).filter((x: any) => !/TASK/.test(x.entityType)),
-      );
-      setError("");
-    } catch (e: any) {
-      setError(e.message);
-    } finally {
-      setLoading(false);
-    }
-  }
   useEffect(() => {
-    if (principal && !internal) {
+    if (!principal) return;
+    if (!internal) {
       router.replace("/projects");
       return;
     }
-    load();
-  }, [principal?.id]);
+    const controller = new AbortController();
+    const { signal } = controller;
+    setError("");
+    setLoading(true);
+    const failed = (e: Error) => {
+      if (!signal.aborted) setError(e.message);
+    };
+    readWorkspace("/api/projects", signal)
+      .then((p) => {
+        if (!signal.aborted) setProjects(p.projects || []);
+      })
+      .catch(failed)
+      .finally(() => {
+        if (!signal.aborted) setLoading(false);
+      });
+    readWorkspace("/api/dashboard/waiting", signal)
+      .then((w) => {
+        if (!signal.aborted)
+          setDecisions(
+            (w.items || []).filter(
+              (x: { entityType: string }) => !/TASK/.test(x.entityType),
+            ),
+          );
+      })
+      .catch(failed);
+    return () => controller.abort();
+  }, [principal, internal, router, readWorkspace, request]);
+
+  if (!internal) return <LoadingState variant="dashboard" />;
+  const available = projects.filter((p) =>
+    canReadInternalNotes(principal, p.id),
+  );
+  const selected = available.find((p) => p.id === tracking) ?? available[0];
   return (
-    <div className={styles.workspace}>
-      <PageHeader
-        title={`Hello${principal?.name ? ", " + principal.name.split(" ")[0] : ""}`}
-        description={formatBusinessDate(new Date())}
-      />
-      {error && <ErrorState message={error} retry={load} />}
-      {internal && <WorkBriefing compact />}
-      <TaskWorkspace compact />
-      {decisions.length > 0 && (
-        <section className={styles.stack}>
-          <h2>Needs your decision</h2>
-          {decisions.slice(0, 4).map((d) => (
-            <TaskLink key={d.id} href={d.link}>
-              {d.title} · {d.projectName || d.projectCode}
-            </TaskLink>
-          ))}
-        </section>
-      )}
-      <section className={styles.stack}>
-        <div className={styles.toolbar}>
-          <h2>Recent projects</h2>
-          <Link href="/projects">All projects</Link>
+    <div className={styles.home}>
+      <header className={styles.greeting}>
+        <div>
+          <h1>
+            Hello{principal?.name ? ", " + principal.name.split(" ")[0] : ""}
+          </h1>
+          <p>{formatBusinessDate(new Date())}</p>
         </div>
-        {loading ? (
-          <LoadingState label="Loading projects…" variant="cards" />
-        ) : !projects.length ? (
-          <EmptyState
-            title="Your projects will appear here"
-            description="Open Projects to add a project or see your assigned work."
-          />
-        ) : (
-          <div className={styles.projects}>
-            {projects.slice(0, 4).map((p) => (
+        <StudioElevation />
+      </header>
+      {error && (
+        <ErrorState message={error} retry={() => retry((v) => v + 1)} />
+      )}
+      <div className={styles.columns}>
+        <div className={styles.focus}>
+          {decisions.length > 0 && (
+            <section className={styles.decisions}>
+              <h2>Needs your decision</h2>
+              {decisions.slice(0, 4).map((d) => (
+                <TaskLink key={d.id} href={d.link}>
+                  <span>
+                    {d.title}
+                    <small>{d.projectName || d.projectCode}</small>
+                  </span>
+                  <ChevronRight size={16} aria-hidden="true" />
+                </TaskLink>
+              ))}
+            </section>
+          )}
+          <WorkBriefing compact />
+        </div>
+        <section className={styles.recent}>
+          <div className={styles.heading}>
+            <h2>Recent projects</h2>
+            <Link href="/projects">
+              All projects <ArrowUpRight size={15} aria-hidden="true" />
+            </Link>
+          </div>
+          {loading ? (
+            <LoadingState label="Loading projects…" variant="cards" />
+          ) : !projects.length ? (
+            !error && (
+              <EmptyState
+                title="No projects yet"
+                description="Open Projects to start your first draft or see work shared with you."
+              />
+            )
+          ) : (
+            projects.slice(0, 3).map((p) => (
               <Link
-                className={styles.projectCard}
-                href={`/projects/${p.id}/tasks`}
+                className={styles.project}
+                href={`/projects/${p.id}/${canReadInternalNotes(principal, p.id) ? "tasks" : "overview"}`}
                 key={p.id}
               >
-                <span className={styles.muted}>{p.code}</span>
-                <h2>{p.name}</h2>
-                <p className={styles.muted}>{p.stage?.replaceAll("_", " ")}</p>
+                <ProjectMark name={p.id} />
+                <span>
+                  <strong>{p.name}</strong>
+                  <small>
+                    {[p.code, p.stage?.replaceAll("_", " ")]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </small>
+                </span>
+                <ChevronRight size={16} aria-hidden="true" />
               </Link>
-            ))}
+            ))
+          )}
+        </section>
+      </div>
+      <TaskWorkspace compact />
+      {selected && (
+        <section className={styles.progress}>
+          <div className={styles.heading}>
+            {available.length > 1 && (
+              <label>
+                Track project
+                <select
+                  value={selected.id}
+                  onChange={(e) => setTracking(e.target.value)}
+                >
+                  {available.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <Link href={`/projects/${selected.id}/progress`}>
+              {selected.name}
+              <ArrowUpRight size={15} aria-hidden="true" />
+            </Link>
           </div>
-        )}
-      </section>
-      {internal && projects[0] && (
-        <section className={styles.stack}>
-          <Link href={`/projects/${projects[0].id}/progress`}>
-            {projects[0].name}
-          </Link>
-          <ProjectProgress projectId={projects[0].id} compact />
+          <ProjectProgress key={selected.id} projectId={selected.id} compact />
         </section>
       )}
     </div>
+  );
+}
+
+/** Original elevation motif. No project files or inferred progress. */
+function StudioElevation() {
+  return (
+    <svg
+      viewBox="0 0 370 74"
+      width="370"
+      height="74"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth=".85"
+    >
+      <path
+        opacity=".45"
+        d="M0 65H370M26 69h308M62 7v65m88-70v70m75-67v67m61-47v47M41 32h284M108 11h186M96 39h216M36 14h61m-44-3v7m-3-2 6-5m101 0 6-5m-3-3v10"
+      />
+      <path d="M43 65V34h92V14h100v20h61v31M32 34h109v-4H32zM122 14h126v-4H122zM187 34h123v-4H187zM141 34h46v31h-46zM130 65v-8h57m-63 8v-4h63M52 38h59v23H52zM76 38v23m16 0V38m19 0h15v27M144 17h41v13h-41zm20 0v13m28 0V14m-42 51V41h19v16M200 65V39h76v26m-54 0V39m4 0v26m22 0V39m3 0v26m32-26v26M40 65h274" />
+      <path
+        opacity=".65"
+        strokeWidth="2"
+        d="M196 17v11m5 0V17m5 0v11m5 0V17m5 0v11m5 0V17m5 0v11m5 0V17M116 38v24m5-24v24"
+      />
+      <path d="M326 65V41m-6 8 6 9 8-14m-9 10c-13 5-20-3-16-11-6-6-3-15 4-17-1-11 15-17 22-7 8-3 15 8 11 14 9 9-1 20-10 18-3 5-8 6-11 3ZM25 65V51m-1 7c-10 2-13-5-10-10-2-7 8-11 12-7 11-1 14 14 3 16l-4 2" />
+    </svg>
   );
 }

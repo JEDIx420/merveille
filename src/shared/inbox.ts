@@ -6,6 +6,8 @@ export interface InboxContext {
   projectName?: string;
   projectCode?: string;
   assigneeName?: string;
+  proposedAssigneeName?: string;
+  proposedDueDate?: string;
   dueDate?: string;
   status?: string;
   actionLabel: string;

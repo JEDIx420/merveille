@@ -1,11 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
+import styles from "../shell.module.css";
+import { Star } from "lucide-react";
 import Link from "next/link";
 import { useSession } from "@/components/session";
 import { hasCapability } from "@/server/auth/principal";
 import { readResponse } from "@/components/ui";
 export function FavoriteProjects() {
-  const { principal } = useSession();
+  const { principal, readWorkspace } = useSession();
   const internal = (id: string) =>
     hasCapability(principal, "ADMIN") ||
     hasCapability(principal, "OWNER") ||
@@ -21,7 +23,7 @@ export function FavoriteProjects() {
     const load = () =>
       Promise.all([
         fetch("/api/workspace").then(readResponse),
-        fetch("/api/projects").then(readResponse),
+        readWorkspace("/api/projects"),
       ])
         .then(([p, d]) =>
           setProjects(
@@ -32,30 +34,17 @@ export function FavoriteProjects() {
     load();
     window.addEventListener("workspace:preferences", load);
     return () => window.removeEventListener("workspace:preferences", load);
-  }, []);
+  }, [readWorkspace]);
   if (!projects.length) return null;
   return (
-    <nav
-      aria-label="Favorite projects"
-      style={{
-        padding: "8px 20px",
-        display: "flex",
-        flexDirection: "column",
-        gap: 10,
-      }}
-    >
-      <small style={{ color: "var(--ui-text-muted)" }}>Favorites</small>
+    <nav aria-label="Favorite projects" className={styles.favorites}>
+      <small>Favorites</small>
       {projects.map((p) => (
         <Link
-          style={{
-            fontSize: "var(--type-small)",
-            color: "var(--ui-text-secondary)",
-            overflowWrap: "anywhere",
-          }}
           key={p.id}
           href={`/projects/${p.id}/${internal(p.id) ? "tasks" : "overview"}`}
         >
-          {p.code} · {p.name}
+          <Star size={15} aria-hidden="true" />{p.code} · {p.name}
         </Link>
       ))}
     </nav>

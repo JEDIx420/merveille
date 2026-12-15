@@ -20,11 +20,15 @@ export function createTestD1Database(): D1Database {
       return { count: 0, duration: 0 };
     },
     prepare: (sql: string) => {
-      let boundParams: any[] = [];
       return {
         _sql: sql,
         bind: (...params: any[]) => {
-          boundParams = params.map((p) => (p === undefined ? null : p));
+          const values = params.map((p) => (p === undefined ? null : p));
+          // node:sqlite treats numbered SQLite placeholders as named parameters.
+          // D1 binds them by index, including repeated and out-of-order references.
+          const boundParams = /\?\d+/.test(sql) && !/\?(?!\d)/.test(sql)
+            ? [Object.fromEntries(values.map((v, i) => [`?${i + 1}`, v]))]
+            : values;
           return {
             _sql: sql,
             first: async <T = any>() => {

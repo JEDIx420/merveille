@@ -2,7 +2,9 @@
 import studio from "@/components/workspace/workspace.module.css";
 import { FileText, LayoutGrid, List } from "lucide-react";
 import { cx } from "@/components/utilities";
-import { use, useState, useEffect } from "react";
+import { use, useState, useEffect, useRef } from "react";
+import SheetViewer from "./sheet-viewer";
+import styles from "./sheets.module.css";
 import { useProject } from "@/components/project-context";
 import { useSession } from "@/components/session";
 import { hasCapability } from "@/server/auth/principal";
@@ -12,7 +14,6 @@ import {
   Field,
   Badge,
   Dialog,
-  FilePreview,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -40,6 +41,9 @@ export default function Drawings({
   const project = useProject();
   const readOnly = project?.is_archived === 1 || project?.status === "ARCHIVED";
   const feedback = useFeedback();
+  const request = useRef<AbortController | null>(null);
+  const [opening, setOpening] = useState(false);
+  const [linkError, setLinkError] = useState("");
   const [registerView, setRegisterView] = useState("CARDS");
   const [drawings, setDrawings] = useState<any[]>([]);
   const [detail, setDetail] = useState<any>(null);
@@ -55,7 +59,7 @@ export default function Drawings({
   const [modal, setModal] = useState<"drawing" | "revision" | "review" | null>(
     null,
   );
-  const [form, setForm] = useState({
+  const emptyForm = {
     number: "",
     title: "",
     discipline: "ARCHITECTURAL",
@@ -65,7 +69,8 @@ export default function Drawings({
     reviewers: [] as string[],
     decision: "APPROVED",
     reason: "",
-  });
+  };
+  const [form, setForm] = useState(emptyForm);
   const manager = !readOnly && hasCapability(principal, "MANAGER", id);
   const author =
     !readOnly && (manager || hasCapability(principal, "TEAM_MEMBER", id));
@@ -73,45 +78,129 @@ export default function Drawings({
   function field(key: string, value: any) {
     setForm((f) => ({ ...f, [key]: value }));
   }
-  async function load() {
+  async function load(signal?: AbortSignal) {
     setLoading(true);
     setError("");
     try {
       const data = await readResponse(
-        await fetch(`/api/projects/${id}/drawings?discipline=${discipline}`),
+        await fetch(`/api/projects/${id}/drawings?discipline=${discipline}`, {
+          signal,
+        }),
       );
-      setDrawings(data.drawings || []);
+      if (!signal?.aborted) setDrawings(data.drawings || []);
     } catch (e: any) {
-      setError(e.message);
+      if (!signal?.aborted) setError(e.message);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }
   useEffect(() => {
-    load();
+    const controller = new AbortController();
+    load(controller.signal);
+    return () => controller.abort();
   }, [id, discipline]);
-  async function openDrawing(drawingId: string) {
-    setSelected(drawingId);
+
+  useEffect(() => {
+    const search = new URLSearchParams(window.location.search);
+    if (search.has("versionId") || search.has("version")) {
+      const query = new URLSearchParams();
+      for (const name of ["versionId", "drawingId", "version"]) {
+        if (search.has(name)) query.set(name, search.get(name)!);
+      }
+      openDrawing("", "", query);
+    }
+    return () => request.current?.abort();
+  }, [id]);
+
+  function setLink(next: string) {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("drawingId");
+    url.searchParams.delete("version");
+    if (next) url.searchParams.set("versionId", next);
+    else url.searchParams.delete("versionId");
+    window.history.replaceState(null, "", url);
+  }
+
+  function closeSheet() {
+    if (busy) return;
+    request.current?.abort();
+    setSelected("");
+    setLink("");
     setDetail(null);
     setError("");
+    setLinkError("");
+    setOpening(false);
+  }
+
+  async function openDrawing(
+    drawingId: string,
+    preferred = "",
+    link?: URLSearchParams,
+  ) {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    setSelected(drawingId);
+    setOpening(true);
+    setDetail(null);
+    setError("");
+    setLinkError("");
     try {
+      const endpoint = link
+        ? `/api/projects/${id}/drawings?${link}`
+        : `/api/drawings/${encodeURIComponent(drawingId)}`;
       const data = await readResponse(
-        await fetch(`/api/drawings/${drawingId}`),
+        await fetch(endpoint, { signal: controller.signal }),
       );
+      if (controller.signal.aborted) return;
+      const target = link ? data.versionId : preferred;
+      const versions = data.versions || [];
+      if (
+        !data.drawing ||
+        (data.drawing.project_id && data.drawing.project_id !== id) ||
+        (drawingId && data.drawing.id !== drawingId) ||
+        (link &&
+          (!target ||
+            (link.has("versionId") && link.get("versionId") !== target))) ||
+        (target && !versions.some((v: any) => v.id === target))
+      ) {
+        throw new Error(
+          "This revision is unavailable. Return to the register for the current release.",
+        );
+      }
+      const current = data.drawing.current_released_version_id;
+      const forReview = versions.find(
+        (v: any) =>
+          (consultant &&
+            v.status === "IN_REVIEW" &&
+            v.reviews?.some(
+              (r: any) =>
+                r.consultant_user_id === principal?.id &&
+                r.status === "PENDING",
+            )) ||
+          (manager && v.status === "CONSULTANT_APPROVED"),
+      );
+      const next =
+        target ||
+        forReview?.id ||
+        versions.find((v: any) => v.id === current)?.id ||
+        versions[0]?.id ||
+        "";
+      setSelected(data.drawing.id);
       setDetail(data);
-      setVersionId(
-        data.versions?.find(
-          (v: any) => v.id === data.drawing?.current_released_version_id,
-        )?.id ||
-          data.versions?.[0]?.id ||
-          "",
-      );
+      setVersionId(next);
+      setLink(next);
     } catch (e: any) {
-      setError(e.message);
+      if (controller.signal.aborted) return;
+      setSelected("");
+      setLinkError(e.message);
+    } finally {
+      if (!controller.signal.aborted) setOpening(false);
     }
   }
   async function prepareRevision() {
     setError("");
+    setBusy(true);
     try {
       const [f, p] = await Promise.all([
         fetch(`/api/projects/${id}/files`).then(readResponse),
@@ -123,9 +212,12 @@ export default function Drawings({
           p.roles?.includes("CONSULTANT"),
         ),
       );
+      setForm(emptyForm);
       setModal("revision");
     } catch (e: any) {
       setError(e.message);
+    } finally {
+      setBusy(false);
     }
   }
   async function mutate(url: string, payload: any, success: string) {
@@ -133,7 +225,7 @@ export default function Drawings({
     setError("");
     setNotice("");
     try {
-      await readResponse(
+      const result = await readResponse(
         await fetch(url, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -143,7 +235,18 @@ export default function Drawings({
       setNotice(success);
       setModal(null);
       await load();
-      if (selected) await openDrawing(selected);
+      if (selected) {
+        if (payload.action === "WITHDRAW") {
+          setSelected("");
+          setLink("");
+          setDetail(null);
+        } else {
+          await openDrawing(
+            selected,
+            payload.action === "CREATE_VERSION" ? result.id : versionId,
+          );
+        }
+      }
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -152,54 +255,79 @@ export default function Drawings({
   }
   const version = detail?.versions?.find((v: any) => v.id === versionId);
   const drawing = detail?.drawing || drawings.find((d) => d.id === selected);
+  const current = detail?.versions.find(
+    (v: any) => v.id === drawing?.current_released_version_id,
+  );
   const assignedReview = version?.reviews?.find(
-    (r: any) => r.consultant_user_id === principal?.id,
+    (r: any) =>
+      r.consultant_user_id === principal?.id && r.status === "PENDING",
   );
   return (
-    <div className={ui.page}>
+    <div className={`${ui.page} ${styles.register}`}>
       <PageHeader
         title="Drawings"
-        description="Current releases and every drawing revision in one place."
         actions={
           author && (
-            <Button onClick={() => setModal("drawing")}>Add drawing</Button>
+            <Button
+              onClick={() => {
+                setForm(emptyForm);
+                setError("");
+                setModal("drawing");
+              }}
+            >
+              Add drawing
+            </Button>
           )
         }
       />
-      {error && <ErrorState message={error} retry={load} />}{" "}
-      {notice && (
+      {error && !selected && !modal && (
+        <ErrorState message={error} retry={() => load()} />
+      )}
+      {linkError && (
+        <ErrorState
+          message={linkError}
+          retry={() => window.location.reload()}
+        />
+      )}
+      {opening && !selected && (
+        <LoadingState label="Opening drawing revision…" />
+      )}
+      {notice && !selected && (
         <p role="status" className={cx("status-note")}>
           {notice}
         </p>
       )}
-      <Field label="Discipline">
-        <select
-          value={discipline}
-          onChange={(e) => setDiscipline(e.target.value)}
-        >
-          <option value="ALL">All disciplines</option>
-          {disciplines.map((d) => (
-            <option key={d} value={d}>
-              {d.toLowerCase()}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <div className={studio.tabs} aria-label="Drawing view">
-        <button
-          aria-pressed={registerView === "CARDS"}
-          onClick={() => setRegisterView("CARDS")}
-        >
-          <LayoutGrid size={15} />
-          Cards
-        </button>
-        <button
-          aria-pressed={registerView === "LIST"}
-          onClick={() => setRegisterView("LIST")}
-        >
-          <List size={15} />
-          List
-        </button>
+      <div className={styles.filters}>
+        <label>
+          Discipline
+          <select
+            value={discipline}
+            onChange={(e) => setDiscipline(e.target.value)}
+          >
+            <option value="ALL">All disciplines</option>
+            {disciplines.map((d) => (
+              <option key={d} value={d}>
+                {d.toLowerCase()}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className={studio.tabs} aria-label="Drawing view">
+          <button
+            aria-pressed={registerView === "CARDS"}
+            onClick={() => setRegisterView("CARDS")}
+          >
+            <LayoutGrid size={15} />
+            Cards
+          </button>
+          <button
+            aria-pressed={registerView === "LIST"}
+            onClick={() => setRegisterView("LIST")}
+          >
+            <List size={15} />
+            List
+          </button>
+        </div>
       </div>
       {loading ? (
         <LoadingState label="Loading drawing register…" variant="cards" />
@@ -210,7 +338,10 @@ export default function Drawings({
               key={d.id}
               aria-label={`Open drawing ${d.title}`}
               className={studio.drawingCard}
-              onClick={() => openDrawing(d.id)}
+              onClick={() => {
+                setNotice("");
+                openDrawing(d.id);
+              }}
             >
               <div className={studio.drawingThumbnail}>
                 {d.current_file_id &&
@@ -283,7 +414,13 @@ export default function Drawings({
                     {d.released_at ? formatBusinessDate(d.released_at) : "—"}
                   </td>
                   <td>
-                    <Button secondary onClick={() => openDrawing(d.id)}>
+                    <Button
+                      secondary
+                      onClick={() => {
+                        setNotice("");
+                        openDrawing(d.id);
+                      }}
+                    >
                       Open drawing
                     </Button>
                   </td>
@@ -309,21 +446,53 @@ export default function Drawings({
       {selected && (
         <Dialog
           title={drawing?.title || "Drawing details"}
-          onClose={() => setSelected("")}
-          side
+          onClose={closeSheet}
         >
-          <PageHeader
-            section
-            title={drawing?.title || "Drawing details"}
-            description={drawing?.drawing_number}
-            actions={
-              author && (
-                <Button secondary onClick={prepareRevision}>
-                  Add revision
-                </Button>
-              )
-            }
-          />
+          <div className={styles.revision}>
+            <strong>{drawing?.drawing_number}</strong>
+            {version && (
+              <label>
+                Revision
+                <select
+                  value={versionId}
+                  disabled={busy}
+                  onChange={(e) => {
+                    setVersionId(e.target.value);
+                    setLink(e.target.value);
+                    setNotice("");
+                    setError("");
+                  }}
+                >
+                  {detail.versions.map((v: any) => (
+                    <option value={v.id} key={v.id}>
+                      {v.version_label} ·{" "}
+                      {v.status.replaceAll("_", " ").toLowerCase()}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {detail && (
+              <span className={styles.meta}>
+                {current
+                  ? `Current release · ${current.version_label}`
+                  : drawing.current_released_version_id
+                    ? "Current release on file"
+                    : "No current release"}
+              </span>
+            )}
+            {author && detail && (
+              <Button secondary disabled={busy} onClick={prepareRevision}>
+                Add revision
+              </Button>
+            )}
+          </div>
+          {error && !modal && <ErrorState message={error} />}
+          {notice && (
+            <p role="status" className={ui.successNotice}>
+              {notice}
+            </p>
+          )}
           {!detail ? (
             <LoadingState label="Loading revisions…" />
           ) : !version ? (
@@ -332,144 +501,137 @@ export default function Drawings({
               description="Add a revision with a completed project file and designated reviewers."
             />
           ) : (
-            <>
-              <div className={ui.state} />
-              <Field label="Revision">
-                <select
-                  value={versionId}
-                  onChange={(e) => setVersionId(e.target.value)}
-                >
-                  {detail.versions.map((v: any) => (
-                    <option value={v.id} key={v.id}>
-                      {v.version_label} —{" "}
-                      {v.status.replaceAll("_", " ").toLowerCase()}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <div className={ui.state} />
-              <div className={ui.twoColumns}>
-                <FilePreview
-                  fileId={version.file_id}
-                  name={version.file_name || `Drawing ${version.version_label}`}
-                  mimeType={version.mime_type}
-                />
-                <div>
-                  <Badge>{version.status}</Badge>
-                  <h3>Revision {version.version_label}</h3>
-                  <p className={ui.meta}>
-                    Prepared {formatBusinessDate(version.created_at)}
-                    {version.author_name ? ` by ${version.author_name}` : ""}
-                  </p>
-                  {version.submission_note && <p>{version.submission_note}</p>}
-                  {version.status === "SUPERSEDED" && (
-                    <p className={cx("status-note")}>
-                      Previous release — use the current drawing for ongoing
-                      work.
-                    </p>
-                  )}
-                  <h3>Required reviews</h3>
-                  {version.reviews?.length ? (
-                    version.reviews.map((r: any) => (
-                      <div className={ui.row} key={r.id}>
-                        <div>
-                          <strong>
-                            {r.consultant_name ||
-                              r.reviewer_name ||
-                              "Assigned consultant"}
-                          </strong>
-                          {r.decision_reason && <p>{r.decision_reason}</p>}
-                        </div>
-                        <Badge>{r.status}</Badge>
-                      </div>
-                    ))
-                  ) : (
-                    <p className={ui.meta}>No reviewers recorded.</p>
-                  )}
-                  <div className={ui.state} />
-                  <div className={ui.actions}>
-                    {author && version.status === "DRAFT" && (
-                      <Button
-                        disabled={busy}
-                        onClick={() =>
-                          mutate(
-                            `/api/drawings/versions/${version.id}`,
-                            { action: "SUBMIT_REVIEW" },
-                            "Revision submitted for consultant review.",
-                          )
-                        }
-                      >
-                        Submit revision {version.version_label}
-                      </Button>
-                    )}
-                    {consultant &&
-                      assignedReview &&
-                      version.status === "IN_REVIEW" && (
-                        <Button onClick={() => setModal("review")}>
-                          Review revision {version.version_label}
-                        </Button>
+            <SheetViewer
+              key={version.id}
+              sheet={version}
+              versions={detail.versions}
+              currentId={drawing?.current_released_version_id}
+            >
+              <h3>Revision {version.version_label} details</h3>
+              <p className={ui.meta}>
+                Prepared {formatBusinessDate(version.created_at)}
+                {version.author_name ? ` by ${version.author_name}` : ""}
+              </p>
+              {version.submission_note && <p>{version.submission_note}</p>}
+              {version.status === "SUPERSEDED" && (
+                <p className={cx("status-note")}>
+                  Previous release — use the current drawing for ongoing work.
+                </p>
+              )}
+              {version.status === "WITHDRAWN" && (
+                <p role="status">Withdrawn. Do not use this sheet for work.</p>
+              )}
+              {version.reviews?.length > 0 && (
+                <>
+                  <h4>Required reviews</h4>
+                  {version.reviews.map((r: any) => (
+                    <div className={styles.review} key={r.id}>
+                      <strong>
+                        {r.consultant_name ||
+                          r.reviewer_name ||
+                          "Assigned consultant"}
+                      </strong>
+                      <Badge>{r.status}</Badge>
+                      {r.decision_reason && (
+                        <p className={ui.meta}>{r.decision_reason}</p>
                       )}
-                    {manager && version.status === "CONSULTANT_APPROVED" && (
-                      <Button
-                        disabled={busy}
-                        onClick={async () => {
-                          if (
-                            await feedback.confirm(
-                              `Release revision ${version.version_label} to the client? The existing release will be retained as superseded history.`,
-                            )
-                          )
-                            mutate(
-                              `/api/drawings/versions/${version.id}`,
-                              {
-                                action: "RELEASE",
-                                expectedCurrentVersionId:
-                                  drawing?.current_released_version_id ?? null,
-                              },
-                              "Drawing revision released to the client.",
-                            );
-                        }}
-                      >
-                        Release to client
-                      </Button>
-                    )}
-                    {manager && drawing?.current_released_version_id && (
-                      <Button
-                        secondary
-                        disabled={busy}
-                        onClick={async () => {
-                          const reason = await feedback.prompt(
-                            "Explain why the current drawing must be withdrawn. This does not release an older revision.",
-                          );
-                          if (reason)
-                            mutate(
-                              `/api/drawings/${selected}`,
-                              { action: "WITHDRAW", reason },
-                              "Current drawing withdrawn.",
-                            );
-                        }}
-                      >
-                        Withdraw release
-                      </Button>
-                    )}
-                    {version.status === "RELEASED" && (
-                      <ManualWhatsAppShare
-                        isPublishedOrReleased={version.status === "RELEASED"}
-                        input={{
-                          kind: "DRAWING_RELEASE",
-                          projectName: project?.name || "Project",
-                          title:
-                            `${drawing?.drawing_number || ""} ${drawing?.title || ""}`.trim(),
-                          revisionLabel: version.version_label,
-                          releasedAt: version.released_at || Date.now(),
-                          approvedSummary: version.submission_note,
-                          authenticatedPath: `/projects/${project.id}/drawings`,
-                        }}
-                      />
-                    )}
-                  </div>
-                </div>
+                    </div>
+                  ))}
+                </>
+              )}
+              <div className={ui.actions}>
+                {author && version.status === "DRAFT" && (
+                  <Button
+                    disabled={busy}
+                    onClick={() =>
+                      mutate(
+                        `/api/drawings/versions/${version.id}`,
+                        { action: "SUBMIT_REVIEW" },
+                        "Revision submitted for consultant review.",
+                      )
+                    }
+                  >
+                    Submit revision {version.version_label}
+                  </Button>
+                )}
+                {consultant &&
+                  assignedReview &&
+                  version.status === "IN_REVIEW" && (
+                    <Button
+                      onClick={() => {
+                        setForm(emptyForm);
+                        setError("");
+                        setModal("review");
+                      }}
+                    >
+                      Review revision {version.version_label}
+                    </Button>
+                  )}
+                {manager && version.status === "CONSULTANT_APPROVED" && (
+                  <Button
+                    disabled={busy}
+                    onClick={async () => {
+                      if (
+                        await feedback.confirm(
+                          `Release revision ${version.version_label} to the client?${current ? ` Revision ${current.version_label} will become a previous release.` : ""}`,
+                        )
+                      )
+                        mutate(
+                          `/api/drawings/versions/${version.id}`,
+                          {
+                            action: "RELEASE",
+                            expectedCurrentVersionId:
+                              drawing?.current_released_version_id ?? null,
+                          },
+                          "Drawing revision released to the client.",
+                        );
+                    }}
+                  >
+                    Release to client
+                  </Button>
+                )}
+                {manager && current?.id === version.id && (
+                  <Button
+                    secondary
+                    disabled={busy}
+                    onClick={async () => {
+                      const reason = await feedback.prompt(
+                        `Explain why revision ${version.version_label} must be withdrawn. An older revision will not be released automatically.`,
+                      );
+                      if (reason)
+                        mutate(
+                          `/api/drawings/${selected}`,
+                          {
+                            action: "WITHDRAW",
+                            expectedCurrentVersionId: version.id,
+                            reason,
+                          },
+                          "Current drawing withdrawn.",
+                        );
+                    }}
+                  >
+                    Withdraw release
+                  </Button>
+                )}
+                {version.status === "RELEASED" &&
+                  current?.id === version.id &&
+                  !readOnly &&
+                  version.released_at && (
+                    <ManualWhatsAppShare
+                      isPublishedOrReleased={version.status === "RELEASED"}
+                      input={{
+                        kind: "DRAWING_RELEASE",
+                        projectName: project?.name || "Project",
+                        title:
+                          `${drawing?.drawing_number || ""} ${drawing?.title || ""}`.trim(),
+                        revisionLabel: version.version_label,
+                        releasedAt: version.released_at,
+                        authenticatedPath: `/projects/${project.id}/drawings?versionId=${encodeURIComponent(version.id)}`,
+                      }}
+                    />
+                  )}
               </div>
-            </>
+            </SheetViewer>
           )}
         </Dialog>
       )}
@@ -482,7 +644,12 @@ export default function Drawings({
                 ? "Add revision"
                 : `Review revision ${version?.version_label}`
           }
-          onClose={() => setModal(null)}
+          onClose={() => {
+            if (!busy) {
+              setError("");
+              setModal(null);
+            }
+          }}
         >
           <form
             className={ui.form}
@@ -642,7 +809,15 @@ export default function Drawings({
                     ? `Record decision for revision ${version.version_label}`
                     : "Save"}
               </Button>
-              <Button secondary type="button" onClick={() => setModal(null)}>
+              <Button
+                secondary
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setError("");
+                  setModal(null);
+                }}
+              >
                 Cancel
               </Button>
             </div>

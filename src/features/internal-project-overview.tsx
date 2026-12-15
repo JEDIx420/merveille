@@ -1,45 +1,86 @@
 "use client";
-import { LoadingState } from "@/components/ui";
-import Link from "next/link";
-import { PermissionGate } from "@/components/permission-gate";
-import { cx } from "@/components/utilities";
-import { Dialog, readResponse } from "@/components/ui";
-import layout from "./internal-project-overview.module.css";
-import { useFeedback } from "@/components/ui";
 
-import { useState, useEffect, use } from "react";
-import { formatBusinessDate } from "@/shared/config";
+import { use, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { Check, MapPin, Pause, Play } from "lucide-react";
+import { useSession } from "@/components/session";
+import { hasCapability } from "@/server/auth/principal";
+import {
+  Badge,
+  Button,
+  Dialog,
+  ErrorState,
+  Field,
+  LoadingState,
+  PageHeader,
+  readResponse,
+  ui,
+  useFeedback,
+} from "@/components/ui";
+import { businessDateISO, formatBusinessDate } from "@/shared/config";
+import layout from "./internal-project-overview.module.css";
 
 interface Stage {
   id: string;
-  project_id: string;
   stage_order: number;
   name: string;
-  planned_start_date: string | null;
   planned_completion_date: string | null;
   actual_completion_date: string | null;
-  completed_by_user_id: string | null;
   status: "PENDING" | "IN_PROGRESS" | "COMPLETED";
   revision: number;
 }
 
-interface Member {
-  id: string;
-  user_id: string;
-  project_role: string;
-  display_name: string;
-  email: string;
-  assigned_at: number;
+interface Overview {
+  project: {
+    id: string;
+    name: string;
+    status: string;
+    is_archived: number;
+    stage: string;
+    pause_reason?: string;
+    site_location?: string;
+    manager_name?: string;
+    main_client_name?: string;
+  };
+  setup?: { mode: string; acceptedVersion: number | null; cleared: number };
+  onboarding?: object;
+  draftSetup?: boolean;
+  stages: Stage[];
+  members: { id: string; project_role: string; display_name: string }[];
+  events: {
+    id: string;
+    event_type: string;
+    reason: string | null;
+    created_at: number;
+    actor_name: string | null;
+  }[];
 }
 
-interface EventLog {
-  id: string;
-  event_type: string;
-  old_state: string | null;
-  new_state: string | null;
-  reason: string | null;
-  created_at: number;
-  actor_name: string | null;
+const humanize = (value: string) =>
+  value
+    .replaceAll("_", " ")
+    .toLowerCase()
+    .replace(/^./, (c) => c.toUpperCase());
+
+function setupStep(setup: Overview["setup"]) {
+  if (!setup)
+    return "The assigned manager can activate delivery after client acceptance and commercial clearance.";
+  if (!setup.acceptedVersion)
+    return "The main client needs to accept the quotation before delivery can begin.";
+  const version = "quotation v" + setup.acceptedVersion;
+  if (setup.mode !== "EXTERNAL")
+    return (
+      "The client accepted " +
+      version +
+      ". Activation checks the required advance against confirmed receipts."
+    );
+  return setup.cleared
+    ? "The client accepted " +
+        version +
+        " and an administrator confirmed clearance. The manager can activate delivery."
+    : "An administrator needs to confirm external clearance for the accepted " +
+        version +
+        ".";
 }
 
 export default function ProjectOverviewPage({
@@ -47,642 +88,379 @@ export default function ProjectOverviewPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const { id } = use(params);
+  const { principal } = useSession();
   const feedback = useFeedback();
-  const { id: projectId } = use(params);
-  const [data, setData] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<Overview>();
   const [error, setError] = useState("");
-  const [actionSuccess, setActionSuccess] = useState("");
+  const [success, setSuccess] = useState("");
+  const [dialog, setDialog] = useState<"PAUSE" | "RESUME" | null>(null);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const endpoint = "/api/projects/" + encodeURIComponent(id);
 
-  // Modals / forms
-  const [showPauseModal, setShowPauseModal] = useState(false);
-  const [showResumeModal, setShowResumeModal] = useState(false);
-  const [lifecycleReason, setLifecycleReason] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+  const load = useCallback(
+    async (signal?: AbortSignal) => {
+      setError("");
+      try {
+        const result: Overview = await readResponse(
+          await fetch(endpoint + "?setup=true", { signal, cache: "no-store" }),
+        );
+        if (signal?.aborted) return;
+        setData(result);
+        window.dispatchEvent(
+          new CustomEvent("merveille:project-updated", {
+            detail: result.project,
+          }),
+        );
+      } catch (err) {
+        if (signal?.aborted) return;
+        setData(undefined);
+        setError(
+          err instanceof Error ? err.message : "Could not load this project.",
+        );
+      }
+    },
+    [endpoint],
+  );
 
   useEffect(() => {
-    loadProject();
-  }, [projectId]);
+    const controller = new AbortController();
+    load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
 
+  const ready = data?.project.id === id;
   useEffect(() => {
-    if (!loading && data && window.location.hash === "#project-stages") {
-      document.getElementById("project-stages")?.scrollIntoView({block: "start"});
-    }
-  }, [loading, data]);
+    if (ready && window.location.hash === "#project-stages")
+      document
+        .getElementById("project-stages")
+        ?.scrollIntoView({ block: "start" });
+  }, [ready]);
 
-  async function loadProject() {
-    setLoading(true);
-    setError("");
-    try {
-      const res = await fetch(`/api/projects/${projectId}`);
-      const json: any = await readResponse(res);
-      if (!res.ok) throw new Error(json.error || "Failed to load project");
-      setData(json);
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function handleActivate() {
-    if (
-      !(await feedback.confirm(
-        "Are you sure you want to activate this project baseline? Commercial gates will be verified.",
-      ))
-    ) {
-      return;
-    }
-    setSubmitting(true);
-    setError("");
-    setActionSuccess("");
-    try {
-      const res = await fetch(`/api/projects/${projectId}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "ACTIVATE" }),
-      });
-      const resData: any = await readResponse(res);
-      if (!res.ok)
-        throw new Error(resData.error || "Failed to activate project");
-      setActionSuccess(
-        "Project successfully activated into active operations.",
-      );
-      loadProject();
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  async function handleUpdateStage(
-    stage: Stage,
-    newStatus: "IN_PROGRESS" | "COMPLETED",
+  async function save(
+    action: "ACTIVATE" | "UPDATE_STAGE" | "PAUSE" | "RESUME",
+    message: string,
+    stage?: Stage,
   ) {
-    setSubmitting(true);
+    if (busy) return;
+    setBusy(true);
     setError("");
-    setActionSuccess("");
+    setSuccess("");
     try {
-      const res = await fetch(`/api/projects/${projectId}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "UPDATE_STAGE",
-          stageId: stage.id,
-          status: newStatus,
-          expectedRevision: stage.revision,
-          actualCompletionDate: new Date().toISOString().split("T")[0],
+      await readResponse(
+        await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action,
+            ...(stage && {
+              stageId: stage.id,
+              status: "COMPLETED",
+              expectedRevision: stage.revision,
+              actualCompletionDate: businessDateISO(),
+            }),
+            ...(dialog && { reason: reason.trim() }),
+          }),
         }),
-      });
-      const resData: any = await readResponse(res);
-      if (!res.ok) throw new Error(resData.error || "Failed to advance stage");
-      setActionSuccess(`Stage '${stage.name}' updated to ${newStatus}.`);
-      loadProject();
-    } catch (err: any) {
-      setError(err.message);
+      );
+      setDialog(null);
+      setReason("");
+      setSuccess(message);
+      await load();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not save your changes.",
+      );
     } finally {
-      setSubmitting(false);
+      setBusy(false);
     }
   }
 
-  async function handlePauseSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setSubmitting(true);
-    setError("");
-    setActionSuccess("");
-    try {
-      const res = await fetch(`/api/projects/${projectId}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "PAUSE", reason: lifecycleReason }),
-      });
-      const resData: any = await readResponse(res);
-      if (!res.ok) throw new Error(resData.error || "Failed to pause project");
-      setShowPauseModal(false);
-      setLifecycleReason("");
-      setActionSuccess("Project delivery paused.");
-      loadProject();
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  async function handleResumeSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setSubmitting(true);
-    setError("");
-    setActionSuccess("");
-    try {
-      const res = await fetch(`/api/projects/${projectId}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "RESUME", reason: lifecycleReason }),
-      });
-      const resData: any = await readResponse(res);
-      if (!res.ok) throw new Error(resData.error || "Failed to resume project");
-      setShowResumeModal(false);
-      setLifecycleReason("");
-      setActionSuccess("Project delivery resumed.");
-      loadProject();
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  if (loading) {
-    return (
-      <LoadingState label="Loading project details and timeline…" variant="chart" />
+  if (!data || !ready)
+    return error ? (
+      <ErrorState message={error} retry={() => load()} />
+    ) : (
+      <LoadingState
+        label="Loading project details and timeline…"
+        variant="chart"
+      />
     );
-  }
 
-  if (error && !data) {
-    return (
-      <div className={cx(["card", layout.block2].join(" "))}>
-        <h2 className={cx(layout.block3)}>Access Denied or Not Found</h2>
-        <p className={cx("text-muted")}>{error}</p>
-        <a
-          href="/projects"
-          className={cx(["btn-secondary", layout.block4].join(" "))}
-        >
-          Back to Projects
-        </a>
-      </div>
-    );
-  }
-
-  const project = data.project;
-  const stages: Stage[] = data.stages || [];
-  const members: Member[] = data.members || [];
-  const events: EventLog[] = data.events || [];
-
-  const quoteAccepted = !!project.quote_accepted_at;
-  const advanceConfirmed = !!project.advance_confirmed_at;
+  const { project, stages = [], members = [], events = [], setup } = data;
+  const archived = !!project.is_archived;
+  const manager =
+    !archived && principal && hasCapability(principal, "MANAGER", id);
+  const paused = project.status === "PAUSED";
+  const draft = project.status === "DRAFT";
   const canActivate =
-    project.status === "DRAFT" && quoteAccepted && advanceConfirmed;
+    !!setup?.acceptedVersion && (setup.mode !== "EXTERNAL" || !!setup.cleared);
+  const completed = stages.filter((s) => s.status === "COMPLETED").length;
+  const stageKey = (name: string) => name?.toLowerCase().replaceAll("_", " ");
+  const currentId = (
+    stages.find((stage) => stageKey(stage.name) === stageKey(project.stage)) ||
+    stages.find((stage) => stage.status === "IN_PROGRESS") ||
+    stages.find((stage) => stage.status !== "COMPLETED")
+  )?.id;
+  const close = () => {
+    if (busy) return;
+    setDialog(null);
+    setReason("");
+    setError("");
+  };
 
   return (
-    <div className={cx(layout.block5)}>
-      {/* Breadcrumb & Navigation */}
-      <nav className={cx(layout.block6)}>
-        <a href="/projects" className={cx(layout.block7)}>
-          Projects
-        </a>
-        <span>/</span>
-        <span className={cx(layout.block8)}>{project.code}</span>
-      </nav>
-
-      {data.onboarding && <section className={cx("card")}><h2>Existing project setup</h2><p>Review the original handover and complete the commercial checks before manager activation.</p><Link href={`/projects/${projectId}/onboarding`}>View onboarding checklist and original records</Link></section>}
-      {/* Project Header */}
-      <header className={cx(layout.block9)}>
-        <div>
-          <div className={cx(layout.block10)}>
-            <span className={cx(layout.block11)}>{project.code}</span>
-            <span
-              className={cx(
-                `badge badge-${
-                  project.status === "ACTIVE"
-                    ? "active"
-                    : project.status === "PAUSED"
-                      ? "paused"
-                      : "draft"
-                }`,
-              )}
-            >
-              {project.status}
+    <div className={layout.overview}>
+      <PageHeader
+        title="Overview"
+        description={
+          project.site_location && (
+            <span className={layout.location}>
+              <MapPin size={15} aria-hidden />
+              {project.site_location}
             </span>
-            {project.is_archived === 1 && (
-              <span className={cx("badge badge-paused")}>ARCHIVED</span>
+          )
+        }
+        actions={
+          <div className={layout.actions}>
+            {archived && <Badge>Archived</Badge>}
+            {(data.onboarding || data.draftSetup) && (
+              <Link href={"/projects/" + id + "/onboarding"}>
+                Project setup
+              </Link>
+            )}
+            {manager && (project.status === "ACTIVE" || paused) && (
+              <Button
+                secondary
+                disabled={busy}
+                onClick={() => {
+                  setError("");
+                  setDialog(paused ? "RESUME" : "PAUSE");
+                }}
+              >
+                {paused ? (
+                  <Play size={14} aria-hidden />
+                ) : (
+                  <Pause size={14} aria-hidden />
+                )}
+                {paused ? "Resume delivery" : "Pause delivery"}
+              </Button>
             )}
           </div>
-          <h1 className={cx("text-display")}>{project.name}</h1>
-          <p className={cx(["text-muted", layout.block12].join(" "))}>
-            {project.site_location || "Site location not specified"}
-          </p>
-        </div>
-
-        {/* Manager Actions Bar */}
-        <div className={cx(layout.block13)}>
-          <a
-            href={`/projects/${projectId}/finance`}
-            className={cx(["btn-secondary", layout.block14].join(" "))}
-          >
-            Finance & Invoicing
-          </a>
-          <a
-            href={`/projects/${projectId}/updates`}
-            className={cx(["btn-secondary", layout.block15].join(" "))}
-          >
-            Updates
-          </a>
-          <a
-            href={`/projects/${projectId}/permits`}
-            className={cx(["btn-secondary", layout.block16].join(" "))}
-          >
-            Permits & K-SMART
-          </a>
-          <a
-            href={`/projects/${projectId}/drawings`}
-            className={cx(["btn-secondary", layout.block17].join(" "))}
-          >
-            Drawings
-          </a>
-          <a
-            href={`/projects/${projectId}/tasks`}
-            className={cx(["btn-secondary", layout.block18].join(" "))}
-          >
-            Tasks
-          </a>
-          <a
-            href={`/projects/${projectId}/documents`}
-            className={cx(["btn-secondary", layout.block19].join(" "))}
-          >
-            Documents & Media
-          </a>
-
-          {project.status === "DRAFT" && (
-            <PermissionGate projectId={projectId} roles={["MANAGER"]}>
-              <button
-                onClick={handleActivate}
-                disabled={submitting}
-                className={cx("btn-primary")}
-                style={{
-                  opacity: canActivate ? 1 : 0.6,
-                  cursor: canActivate ? "pointer" : "not-allowed",
-                }}
-                title={
-                  canActivate
-                    ? "Activate project into full production"
-                    : "Both quotation acceptance and advance receipt required before activation"
-                }
-              >
-                Activate Project Baseline
-              </button>
-            </PermissionGate>
-          )}
-
-          {project.status === "ACTIVE" && (
-            <PermissionGate projectId={projectId} roles={["MANAGER"]}>
-              <button
-                onClick={() => {
-                  setLifecycleReason("");
-                  setShowPauseModal(true);
-                }}
-                className={cx("btn-secondary")}
-              >
-                Pause Delivery
-              </button>
-            </PermissionGate>
-          )}
-
-          {project.status === "PAUSED" && (
-            <PermissionGate projectId={projectId} roles={["MANAGER"]}>
-              <button
-                onClick={() => {
-                  setLifecycleReason("");
-                  setShowResumeModal(true);
-                }}
-                className={cx("btn-primary")}
-              >
-                Resume Delivery
-              </button>
-            </PermissionGate>
-          )}
-        </div>
-      </header>
-
-      {/* Notifications / Alerts */}
-      {actionSuccess && (
-        <div className={cx(layout.block20)}>{actionSuccess}</div>
-      )}
-
-      {error && <div className={cx(layout.block21)}>{error}</div>}
-
-      {/* Pause banner if paused */}
-      {project.status === "PAUSED" && (
-        <div className={cx(["card", layout.block22].join(" "))}>
-          <strong className={cx(layout.block23)}>
-            Delivery Currently Paused
-          </strong>
-          <p className={cx(layout.block24)}>
-            Reason: {project.pause_reason || "Not specified"}
-          </p>
-        </div>
-      )}
-
-      {/* Commercial Activation Gate Card */}
-      <div className={cx("card")}>
-        <h2 className={cx(layout.block25)}>
-          Commercial Baseline & Activation Gates
-        </h2>
-        <p className={cx(["text-muted", layout.block26].join(" "))}>
-          Architectural delivery cannot proceed without an accepted quotation
-          from the client and confirmed advance fee receipt ().
+        }
+      />
+      {success && (
+        <p role="status" className={layout.success}>
+          {success}
         </p>
-
-        <div className={cx(layout.block27)}>
-          <div
-            style={{
-              border: `1px solid ${quoteAccepted ? "rgba(74, 222, 128, 0.3)" : "rgba(248, 113, 113, 0.3)"}`,
-            }}
-            className={cx(layout.block28)}
-          >
-            <div className={cx(layout.block29)}>Commercial Gate 1</div>
-            <div className={cx(layout.block30)}>Accepted Quotation</div>
-            <div
-              style={{
-                color: quoteAccepted ? "var(--ui-success)" : "var(--ui-danger)",
-              }}
-              className={cx(layout.block31)}
-            >
-              {quoteAccepted
-                ? `Accepted on ${formatBusinessDate(project.quote_accepted_at)}`
-                : "Awaiting Client Acceptance"}
-            </div>
-          </div>
-
-          <div
-            style={{
-              border: `1px solid ${advanceConfirmed ? "rgba(74, 222, 128, 0.3)" : "rgba(248, 113, 113, 0.3)"}`,
-            }}
-            className={cx(layout.block32)}
-          >
-            <div className={cx(layout.block33)}>Commercial Gate 2</div>
-            <div className={cx(layout.block34)}>
-              Advance Receipt Confirmation
-            </div>
-            <div
-              style={{
-                color: advanceConfirmed
-                  ? "var(--ui-success)"
-                  : "var(--ui-danger)",
-              }}
-              className={cx(layout.block35)}
-            >
-              {advanceConfirmed
-                ? `Confirmed on ${formatBusinessDate(project.advance_confirmed_at)}`
-                : "Awaiting Admin Confirmation"}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Stage Progression Timeline */}
-      <div id="project-stages" className={cx("card")}>
-        <div className={cx(layout.block36)}>
+      )}
+      {error && !dialog && <ErrorState message={error} retry={() => load()} />}
+      {!archived && (draft || paused) && (
+        <section className={layout.notice}>
           <div>
-            <h2 className={cx(layout.block37)}>
-              Architectural Practice Stages
+            <h2>
+              {paused
+                ? "Delivery paused"
+                : canActivate && setup.mode === "EXTERNAL"
+                  ? "Ready to activate"
+                  : "Before delivery"}
             </h2>
-            <p className={cx(["text-muted", layout.block38].join(" "))}>
-              Ordered phases from schematic conception to site supervision and
-              completion.
+            <p>
+              {paused
+                ? project.pause_reason ||
+                  "Contact the assigned manager for the next step."
+                : setupStep(setup)}
             </p>
           </div>
-          <span className={cx(["text-muted", layout.block39].join(" "))}>
-            Current:{" "}
-            <strong className={cx(layout.block40)}>{project.stage}</strong>
-          </span>
-        </div>
-
-        <div className={cx(layout.block41)}>
-          {stages.map((stg) => {
-            const isCurrent = project.stage === stg.name;
-            const isCompleted = stg.status === "COMPLETED";
-
-            return (
-              <div
-                key={stg.id}
-                style={{
-                  backgroundColor: isCurrent
-                    ? "var(--ui-surface-subtle)"
-                    : "var(--ui-divider)",
-                  border: isCurrent
-                    ? "1px solid var(--ui-surface-subtle)"
-                    : "1px solid var(--ui-divider)",
-                }}
-                className={cx(layout.block42)}
-              >
-                <div className={cx(layout.block43)}>
-                  <span
-                    style={{
-                      backgroundColor: isCompleted
-                        ? "rgba(74, 222, 128, 0.2)"
-                        : isCurrent
-                          ? "var(--ui-surface-subtle)"
-                          : "var(--ui-divider)",
-                      color: isCompleted
-                        ? "var(--ui-success)"
-                        : isCurrent
-                          ? "var(--ui-action)"
-                          : "var(--ui-text-muted)",
-                    }}
-                    className={cx(layout.block44)}
-                  >
-                    {isCompleted ? "✓" : stg.stage_order}
-                  </span>
-                  <div>
-                    <div
-                      style={{
-                        color: isCurrent
-                          ? "var(--ui-action)"
-                          : "var(--ui-text)",
-                      }}
-                      className={cx(layout.block45)}
-                    >
-                      {stg.name}
-                    </div>
-                    {stg.actual_completion_date && (
-                      <div className={cx(layout.block46)}>
-                        Completed: {stg.actual_completion_date}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className={cx(layout.block47)}>
-                  <span
-                    className={cx(
-                      `badge badge-${
-                        stg.status === "COMPLETED"
-                          ? "active"
-                          : stg.status === "IN_PROGRESS"
-                            ? "paused"
-                            : "draft"
-                      }`,
-                    )}
-                  >
-                    {stg.status}
-                  </span>
-
-                  {/* Actions for Manager */}
-                  {stg.status !== "COMPLETED" && (
-                    <PermissionGate projectId={projectId} roles={["MANAGER"]}>
-                      <button
-                        onClick={() => handleUpdateStage(stg, "COMPLETED")}
-                        disabled={submitting}
-                        className={cx(
-                          ["btn-secondary", layout.block48].join(" "),
-                        )}
-                      >
-                        Mark Completed
-                      </button>
-                    </PermissionGate>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Team Roster & Lifecycle Audit */}
-      <div className={cx(layout.block49)}>
-        {/* Project Team */}
-        <div className={cx("card")}>
-          <h2 className={cx(layout.block50)}>Assigned Project Team</h2>
-          <div className={cx(layout.block51)}>
-            {members.map((m) => (
-              <div key={m.id} className={cx(layout.block52)}>
-                <div>
-                  <div className={cx(layout.block53)}>{m.display_name}</div>
-                  <div className={cx(layout.block54)}>{m.email}</div>
-                </div>
-                <span
-                  className={cx(
-                    ["badge badge-draft", layout.block55].join(" "),
-                  )}
+          {draft && setup && (
+            <div className={layout.actions}>
+              <Link href={"/projects/" + id + "/finance"}>
+                Commercial history
+              </Link>
+              {manager && canActivate && (
+                <Button
+                  disabled={busy}
+                  onClick={async () => {
+                    if (
+                      await feedback.confirm(
+                        "Activate delivery for " +
+                          project.name +
+                          "? The accepted quotation and commercial clearance will be checked again.",
+                      )
+                    )
+                      await save("ACTIVATE", "Delivery activated.");
+                  }}
                 >
-                  {m.project_role}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Lifecycle Events */}
-        <div className={cx("card")}>
-          <h2 className={cx(layout.block56)}>Lifecycle & Stage Audit Log</h2>
-          {events.length === 0 ? (
-            <p className={cx(["text-muted", layout.block57].join(" "))}>
-              No lifecycle events recorded yet.
-            </p>
-          ) : (
-            <div className={cx(layout.block58)}>
-              {events.map((ev) => (
-                <div key={ev.id} className={cx(layout.block59)}>
-                  <div className={cx(layout.block60)}>
-                    <strong className={cx(layout.block61)}>
-                      {ev.event_type}
-                    </strong>
-                    <span className={cx(layout.block62)}>
-                      {formatBusinessDate(ev.created_at)}
-                    </span>
-                  </div>
-                  {ev.reason && (
-                    <div className={cx(layout.block63)}>{ev.reason}</div>
-                  )}
-                  {ev.actor_name && (
-                    <div className={cx(layout.block64)}>by {ev.actor_name}</div>
-                  )}
-                </div>
-              ))}
+                  Activate project
+                </Button>
+              )}
             </div>
           )}
+        </section>
+      )}
+      <div className={layout.columns}>
+        <div>
+          <section id="project-stages" className={layout.panel}>
+            <header>
+              <h2>Architectural Practice Stages</h2>
+              {stages.length > 0 && (
+                <span>
+                  {completed} of {stages.length} complete
+                </span>
+              )}
+            </header>
+            {!stages.length ? (
+              <p>No stages recorded.</p>
+            ) : (
+              <ol className={layout.stages}>
+                {stages.map((stage) => {
+                  const done = stage.status === "COMPLETED";
+                  const current = !done && stage.id === currentId;
+                  return (
+                    <li
+                      key={stage.id}
+                      data-done={done}
+                      aria-current={current ? "step" : undefined}
+                    >
+                      <span className={layout.order} aria-hidden>
+                        {done ? <Check size={15} /> : stage.stage_order}
+                      </span>
+                      <div className={layout.stage}>
+                        <strong>{stage.name}</strong>
+                        <span>
+                          {done
+                            ? "Completed"
+                            : current
+                              ? "Current stage"
+                              : humanize(stage.status)}
+                          {done &&
+                            stage.actual_completion_date &&
+                            " · " +
+                              formatBusinessDate(stage.actual_completion_date)}
+                          {!done &&
+                            stage.planned_completion_date &&
+                            " · Due " +
+                              formatBusinessDate(stage.planned_completion_date)}
+                        </span>
+                      </div>
+                      {manager && current && (
+                        <Button
+                          secondary
+                          disabled={busy}
+                          onClick={async () => {
+                            if (
+                              await feedback.confirm(
+                                "Mark " +
+                                  stage.name +
+                                  " complete today? This updates the project stage.",
+                              )
+                            )
+                              await save(
+                                "UPDATE_STAGE",
+                                stage.name + " completed.",
+                                stage,
+                              );
+                          }}
+                        >
+                          Mark completed
+                        </Button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </section>
+        </div>
+        <div className={layout.sidebar}>
+          <section className={layout.panel}>
+            <header>
+              <h2>Project team</h2>
+            </header>
+            <ul>
+              {members.map((member) => (
+                <li key={member.id + member.project_role}>
+                  <strong>{member.display_name}</strong>
+                  <span>{humanize(member.project_role)}</span>
+                </li>
+              ))}
+              {!members.length && (
+                <li>
+                  {project.manager_name || "No members listed"}
+                  {project.manager_name && <span>Manager</span>}
+                </li>
+              )}
+            </ul>
+          </section>
+          <section className={layout.panel}>
+            <header>
+              <h2>Activity</h2>
+            </header>
+            {!events.length ? (
+              <p>No changes recorded.</p>
+            ) : (
+              <ol className={layout.events}>
+                {events.map((event) => (
+                  <li key={event.id}>
+                    <strong>{humanize(event.event_type)}</strong>
+                    {event.reason && <p>{event.reason}</p>}
+                    <span>
+                      {event.actor_name && event.actor_name + " · "}
+                      {formatBusinessDate(event.created_at)}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
         </div>
       </div>
-
-      {/* Pause Modal */}
-      {showPauseModal && (
+      {dialog && (
         <Dialog
-          title="Pause Project Delivery"
-          onClose={() => setShowPauseModal(false)}
+          title={dialog === "PAUSE" ? "Pause delivery" : "Resume delivery"}
+          onClose={close}
         >
-          <div className={cx(["card", layout.block66].join(" "))}>
-            <h3 className={cx(layout.block67)}>Pause Project Delivery</h3>
-            <p className={cx(["text-muted", layout.block68].join(" "))}>
-              Please provide the reason for pausing this project. All team
-              members will be notified.
-            </p>
-            <form onSubmit={handlePauseSubmit}>
+          <form
+            className={ui.form}
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (reason.trim())
+                save(
+                  dialog,
+                  dialog === "PAUSE" ? "Delivery paused." : "Delivery resumed.",
+                );
+            }}
+          >
+            <Field
+              label={
+                dialog === "PAUSE"
+                  ? "Why is delivery on hold?"
+                  : "What changed so delivery can resume?"
+              }
+              help="Your reason will appear in project activity."
+            >
               <textarea
-                required
                 rows={3}
-                placeholder="e.g. Awaiting statutory municipal review or client design revision..."
-                value={lifecycleReason}
-                onChange={(e) => setLifecycleReason(e.target.value)}
-                className={cx(layout.block69)}
-              />
-              <div className={cx(layout.block70)}>
-                <PermissionGate projectId={projectId} roles={["MANAGER"]}>
-                  <button
-                    type="button"
-                    onClick={() => setShowPauseModal(false)}
-                    className={cx("btn-secondary")}
-                    disabled={submitting}
-                  >
-                    Cancel
-                  </button>
-                </PermissionGate>
-                <button
-                  type="submit"
-                  className={cx("btn-primary")}
-                  disabled={submitting}
-                >
-                  {submitting ? "Pausing..." : "Confirm Pause"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </Dialog>
-      )}
-
-      {/* Resume Modal */}
-      {showResumeModal && (
-        <Dialog
-          title="Resume Project Delivery"
-          onClose={() => setShowResumeModal(false)}
-        >
-          <div className={cx(["card", layout.block72].join(" "))}>
-            <h3 className={cx(layout.block73)}>Resume Project Delivery</h3>
-            <p className={cx(["text-muted", layout.block74].join(" "))}>
-              Confirm that the hold conditions have been resolved and active
-              delivery is ready to resume.
-            </p>
-            <form onSubmit={handleResumeSubmit}>
-              <textarea
                 required
-                rows={3}
-                placeholder="e.g. Statutory approval received / Client approved updated layout..."
-                value={lifecycleReason}
-                onChange={(e) => setLifecycleReason(e.target.value)}
-                className={cx(layout.block75)}
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                disabled={busy}
               />
-              <div className={cx(layout.block76)}>
-                <PermissionGate projectId={projectId} roles={["MANAGER"]}>
-                  <button
-                    type="button"
-                    onClick={() => setShowResumeModal(false)}
-                    className={cx("btn-secondary")}
-                    disabled={submitting}
-                  >
-                    Cancel
-                  </button>
-                </PermissionGate>
-                <button
-                  type="submit"
-                  className={cx("btn-primary")}
-                  disabled={submitting}
-                >
-                  {submitting ? "Resuming..." : "Confirm Resume"}
-                </button>
-              </div>
-            </form>
-          </div>
+            </Field>
+            {error && <ErrorState message={error} />}
+            <div className={layout.actions}>
+              <Button secondary type="button" onClick={close} disabled={busy}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={busy || !reason.trim()}>
+                {busy
+                  ? "Saving…"
+                  : dialog === "PAUSE"
+                    ? "Pause delivery"
+                    : "Resume delivery"}
+              </Button>
+            </div>
+          </form>
         </Dialog>
       )}
     </div>

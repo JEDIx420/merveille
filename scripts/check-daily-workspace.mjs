@@ -1,9 +1,10 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
-const base = "http://localhost:3021",
+const base = process.env.BASE_URL || "http://localhost:3021",
   bridge = "http://localhost:3035",
   out = ".private/daily-browser";
+if (!/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(base)) throw new Error("Browser fixtures require localhost");
 await fs.mkdir(out, { recursive: true });
 async function api(actor, path, body, method = body ? "POST" : "GET") {
   const r = await fetch(bridge, {
@@ -51,6 +52,7 @@ async function pageFor(actor, theme = "dark", width = 1440) {
 try {
   const m = await pageFor("manager");
   await m.goto(base + "/waiting");
+  await m.getByRole("button", { name: "Add task", exact: true }).click();
   await m
     .getByLabel("New task project", { exact: true })
     .selectOption("journey_project");
@@ -156,7 +158,7 @@ try {
     .getByRole("button", { name: "Daily child", exact: true })
     .click();
   await m
-    .getByRole("button", { name: "← Back to parent task", exact: true })
+    .getByRole("button", { name: "Back to parent task", exact: true })
     .click();
   await m
     .getByRole("dialog", { name: "Daily project task", exact: true })
@@ -165,6 +167,7 @@ try {
   await m.getByRole("button", { name: "Close dialog", exact: true }).click();
   const s = await pageFor("staff");
   await s.goto(base + "/waiting");
+  await s.getByRole("button", { name: "Add task", exact: true }).click();
   await s.getByLabel("Task name", { exact: true }).fill("Private daily task");
   await s.getByRole("button", { name: "Create task", exact: true }).click();
   await s
@@ -261,6 +264,7 @@ try {
   );
   await s.getByLabel("Celebrations", { exact: true }).selectOption("off");
   await s.goto(base + "/waiting");
+  await s.getByRole("button", { name: "Add task", exact: true }).click();
   await s.getByLabel("Task name", { exact: true }).fill("Silent private task");
   await s.getByRole("button", { name: "Create task", exact: true }).click();
   await s
@@ -278,6 +282,7 @@ try {
   await s.goto(base + "/profile");
   await s.getByLabel("Celebrations", { exact: true }).selectOption("reduced");
   await s.goto(base + "/waiting");
+  await s.getByRole("button", { name: "Add task", exact: true }).click();
   await s.getByLabel("Task name", { exact: true }).fill("Quiet private task");
   await s.getByRole("button", { name: "Create task", exact: true }).click();
   await s
@@ -309,6 +314,7 @@ try {
     for (const width of [1440, 768, 390]) {
       const p = await pageFor("manager", theme, width);
       await p.goto(base + "/waiting");
+      await p.getByRole("button", { name: "Add task", exact: true }).click();
       await p.getByLabel("New task project", { exact: true }).waitFor();
       await p.evaluate(() => document.fonts.ready);
       check(

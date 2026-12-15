@@ -1,122 +1,444 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Bell, Check, CheckCheck, Clock3, Search } from "lucide-react";
+import {
+  ArrowUpRight,
+  Bell,
+  CalendarDays,
+  Check,
+  CheckCheck,
+  Clock3,
+  FileCheck2,
+  Search,
+  X,
+} from "lucide-react";
 import { CompanyAnnouncements } from "@/features/company-announcements";
 import { PageHeader, LoadingState, EmptyState, ErrorState, readResponse } from "@/components/ui";
 import { TaskLink } from "@/components/workspace/task-panel";
 import { StudioSelect } from "@/components/workspace/view-controls";
 import { formatBusinessDate, formatBusinessTimestamp } from "@/shared/config";
-import styles from "./inbox.module.css";
 import { useSession } from "@/components/session";
 import { hasCapability } from "@/server/auth/principal";
-
 import type { InboxNotification as Notice } from "@/shared/inbox";
+import styles from "./inbox.module.css";
+
 const safePath = (s?: string) => !!s && s.startsWith("/") && !s.startsWith("//") && !s.includes("\\");
-const stateName = (s?: string) => ({TODO:"To do",IN_PROGRESS:"In progress",BLOCKED:"Blocked",IN_REVIEW:"In review",CONSULTANT_APPROVED:"Ready for release",RELEASED:"Released",PENDING:"Pending",ISSUED:"Issued"} as Record<string,string>)[s || ""] || (s || "").toLowerCase().replaceAll("_", " ");
-function stamp(value: number) {
-  return Number.isFinite(value) ? formatBusinessTimestamp(value) : "";
+const stateName = (s?: string) =>
+  (
+    ({
+      TODO: "To do",
+      IN_PROGRESS: "In progress",
+      BLOCKED: "Blocked",
+      IN_REVIEW: "In review",
+      CONSULTANT_APPROVED: "Ready for release",
+      RELEASED: "Released",
+      PENDING: "Pending",
+      ISSUED: "Issued",
+      PENDING_ASSIGNMENT: "Awaiting confirmation",
+    }) as Record<string, string>
+  )[s || ""] || (s || "").toLowerCase().replaceAll("_", " ");
+const labels = { OVERDUE: "Overdue", TODAY: "Due today", REVIEW: "Review needed", INFO: "Update" };
+const icons = { OVERDUE: Clock3, TODAY: CalendarDays, REVIEW: FileCheck2, INFO: Bell };
+function projectKey(n: Notice) {
+  const c = n.context;
+  return c?.projectName ? [c.projectCode, c.projectName].filter(Boolean).join(" / ") : "";
 }
+
+function NotificationDetails({
+  notice: n,
+  busy,
+  onRead,
+}: {
+  notice: Notice;
+  busy: boolean;
+  onRead: () => void;
+}) {
+  const c = n.context,
+    target = c?.targetUrl || n.target_url;
+  const urgency = c?.urgency || "INFO",
+    Icon = icons[urgency];
+  return (
+    <article className={styles.item} aria-label={c?.title || n.title}>
+      <div className={styles.meta}>
+        <span className={styles.tag} data-urgency={urgency}>
+          <Icon size={15} aria-hidden="true" />
+          {labels[urgency]}
+        </span>
+        {projectKey(n) && <span>{projectKey(n)}</span>}
+      </div>
+      <h2>{c?.title || n.title}</h2>
+      <p className={styles.summary}>{c?.summary || n.body_text}</p>
+      {c && (
+        <div className={styles.properties}>
+          {c.assigneeName && (
+            <span>
+              <span className={styles.avatar} aria-hidden="true">
+                {c.assigneeName
+                  .split(/\s+/)
+                  .map((s) => s[0])
+                  .slice(0, 2)
+                  .join("")}
+              </span>
+              {c.assigneeName}
+            </span>
+          )}
+          {c.proposedAssigneeName && <span>Requested owner · {c.proposedAssigneeName}</span>}
+          {c.dueDate && <span>Due {formatBusinessDate(c.dueDate)}</span>}
+          {c.proposedDueDate && <span>Requested date {formatBusinessDate(c.proposedDueDate)}</span>}
+          {c.status && <span>{stateName(c.status)}</span>}
+        </div>
+      )}
+      <div className={styles.actions}>
+        {safePath(target) && (
+          <TaskLink className={styles.open} href={target!}>
+            {c?.actionLabel || "Open item"}
+            <ArrowUpRight size={15} aria-hidden="true" />
+          </TaskLink>
+        )}
+        {!n.is_read ? (
+          <button type="button" className={styles.read} disabled={busy} onClick={onRead}>
+            <Check size={15} aria-hidden="true" />
+            Mark read
+          </button>
+        ) : (
+          <span className={styles.readDone}>
+            <CheckCheck size={15} aria-hidden="true" />
+            Read
+          </span>
+        )}
+      </div>
+      <div className={styles.timestamp}>
+        {Number.isFinite(n.created_at) && (
+          <time dateTime={new Date(n.created_at).toISOString()}>
+            Latest reminder {formatBusinessTimestamp(n.created_at)}
+          </time>
+        )}
+        {n.occurrenceCount > 1 && <span>{n.occurrenceCount} reminders combined</span>}
+      </div>
+    </article>
+  );
+}
+
 export default function Inbox() {
-  const { principal } = useSession();
-  const internal = !!principal && (hasCapability(principal,"ADMIN") || hasCapability(principal,"OWNER") || principal.projectMemberships.some(m => (m.roles || [m.projectRole]).some(r => ["MANAGER","TEAM_MEMBER","STAFF"].includes(r || ""))));
-  const workHref = internal ? "/insights" : "/projects";
-  const [items, setItems] = useState<Notice[]>([]), [loading, setLoading] = useState(true),
-    [error, setError] = useState(""), [filter, setFilter] = useState("UNREAD"),
-    [search, setSearch] = useState(""), [project, setProject] = useState(""),
-    [busy, setBusy] = useState(false), [feedback, setFeedback] = useState("");
-  async function load() {
-    try {
-      const d = await readResponse(await fetch("/api/notifications"));
-      setItems(d.notifications || []); setError("");
-    } catch (e: any) { setError(e.message); }
-    finally { setLoading(false); }
-  }
+  const { principal, readWorkspace } = useSession();
+  const internal =
+    !!principal &&
+    (hasCapability(principal, "ADMIN") ||
+      hasCapability(principal, "OWNER") ||
+      principal.projectMemberships.some((m) =>
+        (m.roles || [m.projectRole]).some((r) => ["MANAGER", "TEAM_MEMBER", "STAFF"].includes(r || "")),
+      ));
+  const [items, setItems] = useState<Notice[]>([]),
+    [loading, setLoading] = useState(true),
+    [error, setError] = useState(""),
+    [filter, setFilter] = useState("UNREAD"),
+    [search, setSearch] = useState(""),
+    [project, setProject] = useState(""),
+    [busy, setBusy] = useState(false),
+    [feedback, setFeedback] = useState(""),
+    [selected, setSelected] = useState(""),
+    [refresh, setRefresh] = useState(0);
+  const rail = useRef<HTMLDivElement>(null);
+  const markFocus = useRef(false);
+  const tab = useRef<HTMLButtonElement>(null);
+  const detail = useRef<HTMLDivElement>(null);
+  const retry = () => setRefresh((v) => v + 1);
   useEffect(() => {
-    load();
-    const refresh = () => { void load(); };
-    window.addEventListener("workspace:changed", refresh);
-    return () => window.removeEventListener("workspace:changed", refresh);
-  }, []);
+    if (!principal) return;
+    const controller = new AbortController();
+    readWorkspace("/api/notifications", controller.signal)
+      .then((d) => {
+        if (!controller.signal.aborted) {
+          setItems(d.notifications || []);
+          setError("");
+        }
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) {
+          setItems([]);
+          setError(e.message);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    window.addEventListener("workspace:changed", retry);
+    return () => {
+      controller.abort();
+      window.removeEventListener("workspace:changed", retry);
+    };
+  }, [readWorkspace, principal?.id, refresh]);
+
+  const projects = useMemo(() => [...new Set(items.map(projectKey).filter(Boolean))].sort(), [items]);
+  const needle = search.trim().toLowerCase();
+  const visible = items.filter((n) => {
+    const c = n.context;
+    return (
+      (filter === "ALL" || (filter === "ACTION" ? c && c.urgency !== "INFO" : !n.is_read)) &&
+      (!project || projectKey(n) === project) &&
+      (!needle ||
+        [
+          c?.title,
+          c?.summary,
+          c?.projectName,
+          c?.projectCode,
+          c?.assigneeName,
+          c?.proposedAssigneeName,
+          n.title,
+          n.body_text,
+        ]
+          .join(" ")
+          .toLowerCase()
+          .includes(needle))
+    );
+  });
+  const unread = items.filter((n) => !n.is_read).length;
+  const unreadShown = visible.filter((n) => !n.is_read).slice(0, 20);
+  const current = visible.find((n) => n.id === selected) || visible[0];
+  const filtered = !!needle || !!project;
+
+  useEffect(() => {
+    if (busy || !markFocus.current) return;
+    markFocus.current = false;
+    const target =
+      (rail.current?.offsetWidth
+        ? rail.current.querySelector<HTMLButtonElement>('[aria-pressed="true"]')
+        : null) ||
+      detail.current?.querySelector<HTMLElement>("a,button,select") ||
+      tab.current;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "nearest" });
+  }, [busy]);
+
   async function read(ids: string[]) {
     if (busy) return;
-    setBusy(true); setFeedback(""); setError("");
+    setBusy(true);
+    setFeedback("");
+    setError("");
     let done = 0;
     try {
-      // Keep a single request bounded; each group rechecks current eligibility on the server.
-      for (const id of ids.slice(0, 20)) {
-        await readResponse(await fetch("/api/notifications", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "mark_read", notificationId: id }),
-        }));
+      for (const id of ids) {
+        await readResponse(
+          await fetch("/api/notifications", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "mark_read", notificationId: id }),
+          }),
+        );
         done++;
-        setItems(old => old.map(n => n.id === id ? { ...n, is_read: 1 } : n));
+        setItems((old) => old.map((n) => (n.id === id ? { ...n, is_read: 1 } : n)));
       }
-      setFeedback(`${done} ${done === 1 ? "item marked" : "items marked"} read. The work itself stays open.`);
+      setFeedback(`${done} ${done === 1 ? "item marked" : "items marked"} read.`);
     } catch (e: any) {
-      setError(`${done ? `${done} items marked read. ` : ""}${e.message}`);
-    } finally { setBusy(false); }
+      setError(`${done ? done + " marked read. " : ""}${e.message}`);
+    } finally {
+      if (filter === "UNREAD" && current && ids.slice(0, done).includes(current.id)) {
+        const index = visible.indexOf(current);
+        const remaining = visible.filter((n) => !ids.slice(0, done).includes(n.id));
+        setSelected(remaining[Math.min(index, remaining.length - 1)]?.id || "");
+      }
+      markFocus.current = true;
+      setBusy(false);
+    }
   }
-  const projects = useMemo(() => [...new Set(items.map(n => n.context?.projectName).filter(Boolean))].sort() as string[], [items]);
-  const visible = items.filter(n => {
-    const c = n.context;
-    return (filter === "ALL" || (filter === "ACTION" ? c && c.urgency !== "INFO" : !n.is_read))
-      && (!project || c?.projectName === project)
-      && (!search.trim() || [c?.title, c?.summary, c?.projectName, c?.projectCode, c?.assigneeName, n.title, n.body_text].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
-  });
-  const unread = items.filter(n => !n.is_read).length;
-  const actionable = items.filter(n => n.context && n.context.urgency !== "INFO").length;
-  const unreadShown = visible.filter(n => !n.is_read).slice(0, 20);
+  function chooseView(view: string) {
+    setFeedback("");
+    setFilter(view);
+    setSelected("");
+  }
   return (
     <div className={styles.inbox}>
-      <PageHeader title="Inbox" description="The work, the context, and what to do next."
-        actions={<Link className={styles.helpLink} href="/help?article=inbox">How Inbox works <ArrowUpRight size={15} aria-hidden="true" /></Link>} />
-      <div className={styles.brief}>
-        <span className={styles.briefIcon}><Bell size={19} aria-hidden="true" /></span>
-        <div><strong>{loading ? "Gathering your updates…" : actionable ? `${actionable} ${actionable === 1 ? "item needs" : "items need"} attention` : "Room to focus"}</strong>
-          <p>{loading ? "Checking current project activity." : "Repeated reminders are grouped by item. Opening one takes you straight to the work."}</p></div>
-        <Link href={workHref} className={styles.briefLink}>{internal ? "Work insights" : "Your projects"} <ArrowUpRight size={15} aria-hidden="true" /></Link>
-      </div>
+      <PageHeader
+        title="Inbox"
+        actions={
+          <Link className={styles.helpLink} href="/help?article=inbox">
+            How Inbox works
+            <ArrowUpRight size={15} aria-hidden="true" />
+          </Link>
+        }
+      />
       <div className={styles.toolbar}>
-        <div className={styles.tabs} aria-label="Inbox views">
-          {[["UNREAD", `Unread (${unread})`], ["ACTION", "Needs action"], ["ALL", "All activity"]].map(([key, label]) =>
-            <button type="button" key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>{label}</button>)}
+        <div role="group" className={styles.tabs} aria-label="Inbox views">
+          {[
+            ["UNREAD", `Unread (${unread})`],
+            ["ACTION", "Needs action"],
+            ["ALL", "All activity"],
+          ].map(([key, label]) => (
+            <button
+              type="button"
+              key={key}
+              ref={filter === key ? tab : undefined}
+              aria-pressed={filter === key}
+              onClick={() => chooseView(key)}
+            >
+              {label}
+            </button>
+          ))}
         </div>
         <div className={styles.filters}>
-          <label className={styles.search}><Search size={16} aria-hidden="true" /><input type="search" name="inbox-search" autoComplete="off" aria-label="Search Inbox" placeholder="Find a task or project…" value={search} onChange={e => setSearch(e.target.value)} /></label>
-          <StudioSelect aria-label="Inbox project" value={project} onChange={e => setProject(e.target.value)}><option value="">All projects</option>{projects.map(p => <option key={p}>{p}</option>)}</StudioSelect>
+          <label className={styles.search}>
+            <Search size={16} aria-hidden="true" />
+            <input
+              type="search"
+              name="inbox-search"
+              autoComplete="off"
+              aria-label="Search Inbox"
+              placeholder="Find a task or project…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </label>
+          <StudioSelect
+            aria-label="Inbox project"
+            value={project}
+            onChange={(e) => setProject(e.target.value)}
+          >
+            <option value="">All projects</option>
+            {projects.map((p) => (
+              <option key={p}>{p}</option>
+            ))}
+            {project && !projects.includes(project) && <option>{project}</option>}
+          </StudioSelect>
         </div>
       </div>
-      <div className={styles.listHeading}><span aria-live="polite">{loading ? "" : `${visible.length} ${visible.length === 1 ? "item" : "items"}`}</span>
-        {!!unreadShown.length && <button type="button" className={styles.markAll} disabled={busy} onClick={() => read(unreadShown.map(n => n.id))}><CheckCheck size={16} aria-hidden="true" />{busy ? "Marking read…" : `Mark shown read${unreadShown.length === 20 ? " (20)" : ""}`}</button>}
-      </div>
-      {feedback && <p role="status" className={styles.feedback}><Check size={16} aria-hidden="true" />{feedback}</p>}
-      {error && <ErrorState message={error} retry={load} />}
-      {loading ? <LoadingState label="Loading Inbox…" variant="inbox" /> : visible.length ? <div className={styles.list}>{visible.map(n => {
-        const c = n.context, target = c?.targetUrl || n.target_url;
-        const urgency = c?.urgency || "INFO";
-        const label = urgency === "OVERDUE" ? "Overdue" : urgency === "TODAY" ? "Due today" : urgency === "REVIEW" ? "Review needed" : "Update";
-        return <article key={n.id} className={`${styles.item} ${!n.is_read ? styles.unread : ""}`} aria-label={c?.title || n.title}>
-          <div className={styles.itemIcon} data-urgency={urgency}><Clock3 size={19} aria-hidden="true" /></div>
-          <div className={styles.itemContent}>
-            <div className={styles.meta}><span className={styles.tag} data-urgency={urgency}>{label}</span>{c?.projectName && <span>{c.projectCode ? `${c.projectCode} / ` : ""}{c.projectName}</span>}{!n.is_read && <span className={styles.newDot} aria-label="Unread" />}</div>
-            <h2>{c?.title || n.title}</h2>
-            <p className={styles.summary}>{c?.summary || n.body_text}</p>
-            <div className={styles.properties}>
-              {c?.assigneeName && <span><span className={styles.avatar} aria-hidden="true">{c.assigneeName.split(/\s+/).map(s => s[0]).slice(0,2).join("")}</span>{c.assigneeName}</span>}
-              {c?.dueDate && <span>Due {formatBusinessDate(c.dueDate)}</span>}
-              {c?.status && <span>{stateName(c.status)}</span>}
+      {feedback && (
+        <p role="status" className={styles.feedback}>
+          <Check size={16} aria-hidden="true" />
+          {feedback}
+        </p>
+      )}
+      {error && <ErrorState message={error} retry={retry} />}
+      {loading ? (
+        <LoadingState label="Loading Inbox…" variant="inbox" />
+      ) : current ? (
+        <>
+          <div className={styles.listHeading}>
+            <span aria-live="polite">
+              {visible.length} {visible.length === 1 ? "item" : "items"}
+            </span>
+            {!!unreadShown.length && (
+              <button type="button" disabled={busy} onClick={() => read(unreadShown.map((n) => n.id))}>
+                <CheckCheck size={16} aria-hidden="true" />
+                {busy ? "Marking read…" : `Mark shown read${unreadShown.length === 20 ? " (20)" : ""}`}
+              </button>
+            )}
+          </div>
+          <div className={styles.reader} data-split={visible.length > 1}>
+            {visible.length > 1 && (
+              <div ref={rail} className={styles.rail} role="group" aria-label="Inbox updates">
+                {visible.map((n) => {
+                  const c = n.context;
+                  return (
+                    <button
+                      key={n.id}
+                      type="button"
+                      aria-pressed={current.id === n.id}
+                      aria-controls="inbox-details"
+                      onClick={() => setSelected(n.id)}
+                      onKeyDown={(e) => {
+                        if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+                        e.preventDefault();
+                        const next =
+                          e.key === "ArrowDown"
+                            ? e.currentTarget.nextElementSibling
+                            : e.currentTarget.previousElementSibling;
+                        if (next instanceof HTMLButtonElement) {
+                          next.focus();
+                          next.click();
+                        }
+                      }}
+                    >
+                      <span className={styles.meta}>
+                        {!n.is_read && <span className={styles.dot} role="img" aria-label="Unread" />}
+                        <span className={styles.tag} data-urgency={c?.urgency}>
+                          {labels[c?.urgency || "INFO"]}
+                        </span>
+                        {c?.projectName}
+                      </span>
+                      <strong>{c?.title || n.title}</strong>
+                      <span className={styles.line}>{c?.summary || n.body_text}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <div className={styles.details} id="inbox-details" ref={detail} aria-live="polite">
+              {visible.length > 1 && (
+                <div className={styles.mobilePicker}>
+                  <StudioSelect
+                    aria-label="Choose an update"
+                    value={current.id}
+                    onChange={(e) => setSelected(e.target.value)}
+                  >
+                    {visible.map((n, index) => (
+                      <option value={n.id} key={n.id}>
+                        {index + 1}. {n.context?.title || n.title}
+                        {n.context?.projectName && " · " + n.context.projectName}
+                      </option>
+                    ))}
+                  </StudioSelect>
+                </div>
+              )}
+              <NotificationDetails
+                key={current.id}
+                notice={current}
+                busy={busy}
+                onRead={() => read([current.id])}
+              />
             </div>
-            <div className={styles.timestamp}><time dateTime={new Date(n.created_at).toISOString()}>Latest reminder {stamp(n.created_at)}</time>{(n.occurrenceCount || 1) > 1 && <span>{n.occurrenceCount} reminders combined</span>}</div>
           </div>
-          <div className={styles.actions}>
-            {safePath(target) && <TaskLink className={styles.open} href={target!}>{c?.actionLabel || "Open item"}<ArrowUpRight size={15} aria-hidden="true" /></TaskLink>}
-            {!n.is_read ? <button type="button" className={styles.read} disabled={busy} title={`Mark ${c?.title || n.title} read`} onClick={() => read([n.id])}><Check size={15} aria-hidden="true" />Mark read</button> : <span className={styles.readDone}><CheckCheck size={15} aria-hidden="true" />Read</span>}
-          </div>
-        </article>;
-      })}</div> : <EmptyState title={search || project ? "No matching updates" : filter === "UNREAD" ? "You're up to date" : "No items in this view"} description={search || project ? "Try another task name or clear the project filter." : (internal ? "See Work insights for open work and assignment requests, even when there are no new reminders." : "Open your projects to see the latest released work and decisions available to you.")} action={<Link className="btn-secondary" href={workHref}>{internal ? "Open Work insights" : "Open your projects"}</Link>} />}
-      <footer className={styles.footer}><p>Marking a reminder read doesn’t complete its task.</p><Link href="/help?article=assignment">Waiting for an assignment? Get the next step</Link></footer>
-      <details className={styles.announcements}><summary>Company announcements</summary><CompanyAnnouncements /></details>
+          {!!unreadShown.length && (
+            <p className={styles.tip}>Marking a reminder read keeps the task open.</p>
+          )}
+        </>
+      ) : (
+        !error && (
+          <EmptyState
+            title={
+              filtered
+                ? "No matching updates"
+                : filter === "UNREAD"
+                  ? "You're up to date"
+                  : "No items in this view"
+            }
+            description={
+              filtered
+                ? "Try another task name or clear the project filter."
+                : items.length
+                  ? "View earlier reminders in All activity."
+                  : internal
+                    ? "Check Work insights for pending tasks and assignment requests."
+                    : "Check Projects for released work and decisions."
+            }
+            action={
+              filtered ? (
+                <button
+                  className="btn-secondary"
+                  onClick={() => {
+                    setSearch("");
+                    setProject("");
+                  }}
+                >
+                  <X size={15} aria-hidden="true" />
+                  Clear filters
+                </button>
+              ) : items.length ? (
+                <button className="btn-secondary" onClick={() => chooseView("ALL")}>
+                  View all activity
+                </button>
+              ) : (
+                <Link className="btn-secondary" href={internal ? "/insights" : "/projects"}>
+                  {internal ? "Open Work insights" : "Open your projects"}
+                </Link>
+              )
+            }
+          />
+        )
+      )}
+      <details className={styles.announcements}>
+        <summary>Company announcements</summary>
+        <CompanyAnnouncements />
+      </details>
     </div>
   );
 }

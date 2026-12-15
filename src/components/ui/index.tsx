@@ -180,7 +180,9 @@ export function Dialog({
       dialog?.close();
       feedback.dismissNotice();
       requestAnimationFrame(() => {
-        if (prior?.isConnected) prior.focus();
+        // A newly opened dialog or a keyboard move owns focus already.
+        if (prior?.isConnected && document.activeElement === document.body)
+          prior.focus({ preventScroll: true });
       });
     };
   }, [open]);

@@ -24,7 +24,15 @@ export function StudioSelect({
 export function ToolPopover({
   label,
   children,
+  icon,
+  open,
+  onOpenChange,
+  description,
 }: {
+  icon?: ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  description?: string;
   label: string;
   children: ReactNode;
 }) {
@@ -32,16 +40,27 @@ export function ToolPopover({
   const [container, setContainer] = useState<HTMLElement | undefined>();
   return (
     <Popover.Root
-      onOpenChange={(open) => {
-        if (open) setContainer(trigger.current?.closest("dialog") || undefined);
+      open={open}
+      onOpenChange={(next) => {
+        if (next) setContainer(trigger.current?.closest("dialog") || undefined);
+        onOpenChange?.(next);
       }}
     >
-      <Popover.Trigger ref={trigger} type="button" className={styles.trigger}>
-        {label}
-        <ChevronDown size={14} aria-hidden="true" />
+      <Popover.Trigger
+        ref={trigger}
+        type="button"
+        className={styles.trigger}
+        aria-label={label}
+        title={icon ? label : undefined}
+        data-icon={!!icon}
+      >
+        {icon}
+        <span>{label}</span>
+        {!icon && <ChevronDown size={14} aria-hidden="true" />}
       </Popover.Trigger>
       <Popover.Portal container={container}>
         <Popover.Content
+          aria-label={description || label}
           className={styles.popover}
           sideOffset={8}
           collisionPadding={16}

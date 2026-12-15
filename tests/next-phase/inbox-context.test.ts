@@ -23,6 +23,19 @@ beforeEach(async()=>{
  await db.prepare("INSERT INTO tasks(id,org_id,project_id,title,description,status,creator_user_id,assignee_user_id,effective_due_date,created_at) VALUES('inbox_task',?,?,'Review courtyard sections','Compare revised section heights with the site survey.','TODO',?,?,'2020-01-01',1)").bind(org,project,manager.id,staff.id).run();
 });
 describe("Current, actionable Inbox context",()=>{
+ it("labels an automation's proposed owner and date as requests without manufacturing a due reminder",async()=>{
+  await db.prepare("INSERT INTO tasks(id,org_id,project_id,title,status,creator_user_id,proposed_assignee_user_id,proposed_due_date,created_at) VALUES('proposal',?,?,'Review soffit','PENDING_ASSIGNMENT',?,?,'2020-04-12',1)").bind(org,project,manager.id,staff.id).run();
+  await db.prepare("INSERT INTO automation_rules(id,org_id,project_id,owner_id,name,draft_json,created_at,updated_at) VALUES('source',?,?,?,'Fictional rule','{}',1,1)").bind(org,project,manager.id).run();
+  await db.prepare("INSERT INTO automation_publications VALUES('source',1,?,?,1)").bind(JSON.stringify({actions:[{}]}),manager.id).run();
+  await db.prepare("INSERT INTO automation_runs(id,rule_id,revision,source_key,status,detail,created_at) VALUES('run','source',1,'proposal','SUCCESS','OK',1)").run();
+  await insertNotification("new-task",manager,1,"AUTOMATION","source");
+  await db.prepare("INSERT INTO automation_effects VALUES('run',0,'new-task',1)").run();
+  await db.prepare("INSERT INTO automation_notification_sources VALUES('new-task','source','TASK_CREATED','proposal',NULL,?)").bind(manager.id).run();
+  const [item]=await NotificationService.listUserNotifications(db,manager);
+  expect(item.context).toMatchObject({title:"Review soffit",dueDate:undefined,assigneeName:undefined,proposedDueDate:"2020-04-12",proposedAssigneeName:staff.name,urgency:"REVIEW"});
+  await db.prepare("UPDATE project_memberships SET is_active=0 WHERE user_id=?").bind(manager.id).run();
+  expect(await NotificationService.listUserNotifications(db,manager)).toEqual([]);
+ });
  it("repairs legacy generic escalations from current task data and groups daily repeats without deleting history",async()=>{
   for(const [id,time] of [["old",1],["new",2],["latest",3]] as const)await insertNotification(id,admin,time);
   await db.prepare("UPDATE notifications SET is_read=1 WHERE id='latest'").run();

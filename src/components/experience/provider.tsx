@@ -29,7 +29,7 @@ function apply(v: Appearance) {
   document.documentElement.dataset.motion = v.celebrations;
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute("content", theme === "dark" ? "#101216" : "#f6f7f9");
+    ?.setAttribute("content", theme === "dark" ? "#191919" : "#ffffff");
   try {
     localStorage.setItem(CACHE, JSON.stringify(v));
   } catch {}

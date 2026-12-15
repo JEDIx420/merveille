@@ -22,8 +22,14 @@ export async function GET(request: NextRequest) {
       query: q,
       stage,
       includeArchived,
+      includeHandoff: searchParams.get("handoff") === "true",
     });
-    return NextResponse.json({ ok: true, projects });
+    return NextResponse.json(
+      { ok: true, projects },
+      {
+        headers: { "Cache-Control": "private, no-store" },
+      },
+    );
   } catch (err: any) {
     return NextResponse.json(
       { error: publicError(err), code: err.code || "FORBIDDEN" },

@@ -102,7 +102,16 @@ export default {
         const task = await createTask(person("manager"), {projectId, title:"Resolve courtyard dimensions", description:"Check the west courtyard measurements against the latest structural plan.", proposedAssigneeId:"journey_staff", proposedDueDate:due}, db);
         for (let i=0;i<3;i++) await db.prepare("INSERT INTO notifications(id,org_id,user_id,project_id,source_entity_type,source_entity_id,dedupe_key,channel,title,body_text,target_url,status,created_at) VALUES(?,?,?,?,'TASK',?,?,'PORTAL','Overdue work needs attention','An unresolved item requires administrative follow-up.',?,'DELIVERED',?)")
           .bind("inbox_journey_"+i,org,"journey_admin",projectId,task.id,"inbox_journey_"+i,`/projects/${projectId}/tasks`,Date.now()-i*86400000).run();
-        return Response.json({taskId:task.id,due});
+        if(body.multiple){
+          const second=await createTask(person("manager"), {
+            projectId, title:"Check entrance levels", description:"Verify the ramp slope against the survey.",
+            proposedAssigneeId:"journey_staff", proposedDueDate:due,
+          }, db);
+          await db.prepare(`INSERT INTO notifications(id,org_id,user_id,project_id,source_entity_type,source_entity_id,dedupe_key,channel,title,body_text,target_url,status,created_at)
+            SELECT 'inbox_journey_entry',org_id,user_id,project_id,source_entity_type,?,'inbox_journey_entry',channel,title,body_text,target_url,status,created_at-60000
+            FROM notifications WHERE id='inbox_journey_0'`).bind(second.id).run();
+        }
+        return Response.json({taskId:task.id,due,today});
       }
       if (route === "/seed") {
         await db.prepare("DELETE FROM task_dependencies WHERE org_id=? AND project_id=?").bind(org,projectId).run();

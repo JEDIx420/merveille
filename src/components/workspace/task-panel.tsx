@@ -10,10 +10,19 @@ import {
   readResponse,
   useFeedback,
 } from "@/components/ui";
-import { formatBusinessTimestamp } from "@/shared/config";
+import { formatBusinessDate, formatBusinessTimestamp } from "@/shared/config";
 import styles from "./workspace.module.css";
 import flow from "./task-flow.module.css";
+import { assignmentLine } from "./task-list-model";
+import {
+  Clock3,
+  Circle,
+  CircleCheck,
+  LockKeyhole,
+  ArrowLeft,
+} from "lucide-react";
 import { TaskComposer } from "./task-composer";
+import { TaskDraftProvider } from "./task-draft";
 import { StudioTaskControls } from "./studio-controls";
 import { TaskPlanningPanel } from "./task-planning";
 import { useSession } from "@/components/session";
@@ -61,7 +70,14 @@ export function TaskLink({
       href={href}
       className={className}
       onClick={async (e) => {
-        if (task && e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
+        if (
+          task &&
+          e.button === 0 &&
+          !e.ctrlKey &&
+          !e.metaKey &&
+          !e.shiftKey &&
+          !e.altKey
+        ) {
           e.preventDefault();
           if (beforeOpen && !(await beforeOpen())) return;
           panel.open(task);
@@ -73,16 +89,23 @@ export function TaskLink({
   );
 }
 export function TaskPanelProvider({ children }: { children: React.ReactNode }) {
+  const { principal } = useSession();
   const [selected, setSelected] = useState<TaskRef | null>(null);
+  const guard = useRef<(() => Promise<boolean>) | null>(null);
+  async function open(task: TaskRef) {
+    if (guard.current && !(await guard.current())) return;
+    setSelected(task);
+  }
   return (
-    <PanelContext.Provider
-      value={{ open: setSelected, selectedId: selected?.id || null }}
-    >
-      {children}
+    <PanelContext.Provider value={{ open, selectedId: selected?.id || null }}>
+      <TaskDraftProvider key={`${principal?.orgId}:${principal?.id}`}>
+        {children}
+      </TaskDraftProvider>
       {selected && (
         <TaskPanel
           key={selected.scope + selected.id}
           selected={selected}
+          guard={guard}
           close={() => setSelected(null)}
         />
       )}
@@ -91,9 +114,11 @@ export function TaskPanelProvider({ children }: { children: React.ReactNode }) {
 }
 function TaskPanel({
   selected,
+  guard,
   close,
 }: {
   selected: TaskRef;
+  guard: React.RefObject<(() => Promise<boolean>) | null>;
   close: () => void;
 }) {
   const [data, setData] = useState<any>(null),
@@ -105,40 +130,76 @@ function TaskPanel({
     [person, setPerson] = useState("");
   const [comment, setComment] = useState(""),
     [check, setCheck] = useState(""),
-    [child, setChild] = useState(""),
     [attachment, setAttachment] = useState("");
-  const [participants, setParticipants] = useState<any[]>([]),
+  const [participants, setParticipants] = useState<any[] | null>(null),
     [files, setFiles] = useState<any[]>([]),
     [projects, setProjects] = useState<any[]>([]),
     [project, setProject] = useState("");
   const panel = useTaskPanel();
   const [childDirty, setChildDirty] = useState(false);
-  const { principal } = useSession();
+  const [planningDirty, setPlanningDirty] = useState(false);
+  const [labelsDirty, setLabelsDirty] = useState(false);
+  const [details, setDetails] = useState<{
+    title: string;
+    description: string;
+    date: string;
+  } | null>(null);
+  const [actionDirty, setActionDirty] = useState(false);
+  const { principal, readWorkspace } = useSession();
   const feedback = useFeedback();
+  const dirty = !!(
+    text.trim() ||
+    comment.trim() ||
+    check.trim() ||
+    attachment ||
+    project ||
+    childDirty ||
+    planningDirty ||
+    actionDirty ||
+    labelsDirty ||
+    details
+  );
+  async function canLeave() {
+    return (
+      !busy &&
+      (!dirty || (await feedback.confirm("Discard unsaved task changes?")))
+    );
+  }
+  useEffect(() => {
+    guard.current = canLeave;
+    return () => {
+      guard.current = null;
+    };
+  });
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
   async function requestClose() {
-    if (
-      (text.trim() || comment.trim() || check.trim() || childDirty) &&
-      !(await feedback.confirm("Discard unsaved task changes?"))
-    )
-      return false;
+    if (!(await canLeave())) return false;
     close();
     return true;
   }
   const personal = selected.scope === "PERSONAL";
   const requestId = useRef(0);
   const assignmentLoaded = useRef(false);
+  const panelChange = useRef(new Event("workspace:changed"));
   async function load() {
     const n = ++requestId.current;
     try {
-      const d = await readResponse(
-        await fetch(
-          personal
-            ? `/api/workspace?personalTaskId=${encodeURIComponent(selected.id)}`
-            : `/api/tasks/${encodeURIComponent(selected.id)}`,
-        ),
+      const d = await readWorkspace(
+        personal
+          ? `/api/workspace?personalTaskId=${encodeURIComponent(selected.id)}`
+          : `/api/tasks/${encodeURIComponent(selected.id)}`,
       );
       if (n !== requestId.current) return;
       setData(d);
+      setError("");
       if (selected.target === "ASSIGN" && !assignmentLoaded.current) {
         setPerson(
           d.task.proposed_assignee_user_id || d.task.assignee_user_id || "",
@@ -147,40 +208,42 @@ function TaskPanel({
         assignmentLoaded.current = true;
       }
       if (personal) {
-        const result = await readResponse(await fetch("/api/my-tasks"));
-        setProjects(result.internalProjects || []);
+        const result = await readWorkspace("/api/my-tasks?scope=MY_WORK");
+        if (n === requestId.current) setProjects(result.internalProjects || []);
       } else if (d.allowedActions?.edit) {
-        const [p, f] = await Promise.all([
-          fetch(`/api/projects/${d.task.project_id}/participants`).then(
-            readResponse,
+        await Promise.all([
+          d.allowedActions.assign &&
+            readWorkspace(
+              `/api/projects/${d.task.project_id}/participants`,
+            ).then((p) => {
+              if (n !== requestId.current) return;
+              setParticipants(
+                (p.participants || []).filter((m: any) =>
+                  m.roles?.some((r: string) =>
+                    ["MANAGER", "TEAM_MEMBER", "STAFF"].includes(r),
+                  ),
+                ),
+              );
+            }),
+          readWorkspace(`/api/projects/${d.task.project_id}/files`).then(
+            (f) => {
+              if (n === requestId.current) setFiles(f.files || []);
+            },
           ),
-          fetch(`/api/projects/${d.task.project_id}/files`).then(readResponse),
         ]);
-        setParticipants(
-          (p.participants || []).filter((m: any) =>
-            m.roles?.some((r: string) =>
-              [
-                "MANAGER",
-                "TEAM_MEMBER",
-                "STAFF",
-                "ARCHITECT",
-                "DIRECTOR",
-                "PROJECT_MANAGER",
-              ].includes(r),
-            ),
-          ),
-        );
-        setFiles(f.files || []);
       }
     } catch (e: any) {
-      setError(e.message);
+      if (n === requestId.current) setError(e.message);
     }
   }
   useEffect(() => {
     load();
-    window.addEventListener("workspace:changed", load);
+    const refresh = (event: Event) => {
+      if (event !== panelChange.current) void load();
+    };
+    window.addEventListener("workspace:changed", refresh);
     return () => {
-      window.removeEventListener("workspace:changed", load);
+      window.removeEventListener("workspace:changed", refresh);
       requestId.current++;
     };
   }, []);
@@ -195,12 +258,12 @@ function TaskPanel({
           body: JSON.stringify(payload),
         }),
       );
-      window.dispatchEvent(new Event("workspace:changed"));
+      window.dispatchEvent(panelChange.current);
       if (url !== "/api/tasks/trash") await load();
       return true;
     } catch (e: any) {
-      setError(e.message);
       await load();
+      setError(e.message);
       return false;
     } finally {
       setBusy(false);
@@ -208,26 +271,83 @@ function TaskPanel({
   }
   const t = data?.task;
   const allowed = data?.allowedActions || {};
+  const pending = t?.status === "PENDING_ASSIGNMENT";
+  const due = t?.effective_due_date || t?.due_date;
   const writable = personal ? t?.status !== "PROMOTED" : allowed.edit;
-  const options = personal
-    ? [
-        ["TODO", "To do"],
-        ["IN_PROGRESS", "In progress"],
-        ["BLOCKED", "Blocked"],
-        ["COMPLETED", "Complete"],
-        ["CANCELLED", "Cancel task"],
-      ]
-    : [
-        ...(allowed.start ? [["START", "Start work"]] : []),
-        ...(allowed.complete ? [["COMPLETE", "Complete task"]] : []),
-        ...(allowed.block ? [["BLOCK", "Block task"]] : []),
-        ...(allowed.reopen ? [["REOPEN", "Reopen task"]] : []),
-        ...(allowed.assign ? [["ASSIGN", "Assign task"]] : []),
-        ...(allowed.deadline ? [["CHANGE_DEADLINE", "Change deadline"]] : []),
-        ...(allowed.cancel ? [["CANCEL", "Cancel task"]] : []),
-      ];
+  const options =
+    personal && !writable
+      ? []
+      : personal
+        ? [
+            ["TODO", "To do"],
+            ["IN_PROGRESS", "In progress"],
+            ["BLOCKED", "Blocked"],
+            ["COMPLETED", "Complete"],
+            ["CANCELLED", "Cancel task"],
+          ]
+        : [
+            ...(allowed.start ? [["START", "Start work"]] : []),
+            ...(allowed.complete ? [["COMPLETE", "Complete task"]] : []),
+            ...(allowed.block ? [["BLOCK", "Block task"]] : []),
+            ...(allowed.reopen ? [["REOPEN", "Reopen task"]] : []),
+            ...(allowed.assign ? [["ASSIGN", "Assign task"]] : []),
+            ...(allowed.deadline
+              ? [["CHANGE_DEADLINE", "Change deadline"]]
+              : []),
+            ...(allowed.cancel ? [["CANCEL", "Cancel task"]] : []),
+          ];
+  function editDetails(field: "title" | "description" | "date", value: string) {
+    const original = {
+      title: t.title,
+      description: t.description || "",
+      date: t.due_date || "",
+    };
+    const next = { ...(details || original), [field]: value };
+    setDetails(
+      next.title === original.title &&
+        next.description === original.description &&
+        next.date === original.date
+        ? null
+        : next,
+    );
+  }
+  async function selectAction(next: string) {
+    if (action === next || busy) return;
+    if (
+      (actionDirty || text.trim()) &&
+      !(await feedback.confirm("Discard unsaved changes to this action?"))
+    )
+      return;
+    setText("");
+    setAction(next);
+    setActionDirty(false);
+    if (next === "ASSIGN") {
+      setPerson(t.proposed_assignee_user_id || t.assignee_user_id || "");
+      setDate(t.proposed_due_date || t.effective_due_date || "");
+    } else
+      setDate(next === "CHANGE_DEADLINE" ? t.effective_due_date || "" : "");
+  }
   async function saveAction(e: React.FormEvent) {
     e.preventDefault();
+    const endsTask = ["CANCEL", "CANCELLED", "COMPLETE", "COMPLETED"].includes(
+      action,
+    );
+    if (
+      endsTask &&
+      childDirty &&
+      !(await feedback.confirm(
+        "Discard the unfinished subtask draft and continue?",
+      ))
+    )
+      return;
+    if (
+      action === "CANCEL" &&
+      (comment || check || labelsDirty || planningDirty) &&
+      !(await feedback.confirm(
+        "Cancel the task and discard other unsaved changes?",
+      ))
+    )
+      return;
     const ok = personal
       ? await mutate("/api/my-tasks", {
           action: "update",
@@ -244,23 +364,24 @@ function TaskPanel({
           dueDate: date,
         });
     if (ok) {
+      if (endsTask) setChildDirty(false);
+      if (action === "CANCEL") {
+        close();
+        return;
+      }
       setAction("");
+      setActionDirty(false);
       setText("");
     }
   }
-  async function add(kind: string, value: string) {
+  async function add(kind: "comment" | "checklist", value: string) {
     if (!value.trim()) return;
     const ok = await mutate(
       personal ? "/api/workspace" : `/api/tasks/${t.id}`,
       personal
         ? { action: kind, personalTaskId: t.id, text: value }
         : {
-            action:
-              kind === "comment"
-                ? "ADD_COMMENT"
-                : kind === "checklist"
-                  ? "ADD_CHECKLIST"
-                  : "CREATE_SUBTASK",
+            action: kind === "comment" ? "ADD_COMMENT" : "ADD_CHECKLIST",
             commentText: value,
             label: value,
             title: value,
@@ -271,8 +392,7 @@ function TaskPanel({
       if (kind === "comment") {
         setComment("");
         setAttachment("");
-      } else if (kind === "checklist") setCheck("");
-      else setChild("");
+      } else setCheck("");
     }
   }
   return (
@@ -290,120 +410,118 @@ function TaskPanel({
           <LoadingState label="Opening task…" variant="detail" />
         )
       ) : (
-        <div className={styles.detail}>
-          {t.parent_task_id && (
-            <button
-              className={styles.parentBack}
-              onClick={async () => {
-                if (
-                  (text.trim() ||
-                    comment.trim() ||
-                    check.trim() ||
-                    childDirty) &&
-                  !(await feedback.confirm("Discard unsaved task changes?"))
-                )
-                  return;
-                panel.open({ id: t.parent_task_id, scope: selected.scope });
-              }}
-            >
-              ← Back to parent task
-            </button>
-          )}
-          {((personal && t.status !== "PROMOTED") || allowed.trash) && (
-            <details>
-              <summary>Task actions</summary>
-              <Button
-                secondary
-                disabled={busy}
-                onClick={async () => {
-                  if (
-                    !(await feedback.confirm(
-                      `Move this task${data.subtasks?.length ? ` and ${data.subtasks.length} subtasks` : ""} to Trash? You can restore it later.`,
-                    ))
-                  )
-                    return;
-                  if (
-                    await mutate("/api/tasks/trash", {
-                      id: t.id,
-                      scope: selected.scope,
-                      expectedRevision: t.revision,
-                    })
-                  )
-                    close();
-                }}
+        <div className={`${styles.detail} ${flow.inspector}`}>
+          <div className={flow.context}>
+            {t.parent_task_id && (
+              <button
+                className={styles.parentBack}
+                onClick={() =>
+                  panel.open({ id: t.parent_task_id, scope: selected.scope })
+                }
               >
-                Move to Trash
-              </Button>
-            </details>
-          )}
-          <StudioTaskControls
-            id={selected.id}
-            scope={selected.scope}
-            editable={personal || !!allowed.assign || !!allowed.reopen}
-          />
-          <div className={styles.muted}>
-            {personal
-              ? "Only you can see this task"
-              : `${t.assignee_name || t.proposed_assignee_name || "No person selected"}${t.status === "PENDING_ASSIGNMENT" ? " · Awaiting manager confirmation" : " · Shared project task"}`}
-          </div>
-          {!personal && t.status === "PENDING_ASSIGNMENT" && (
-            <div className={styles.taskNotice} data-kind="pending">
-              <p>
-                Awaiting manager confirmation
-                {t.proposed_assignee_name
-                  ? ` · Suggested: ${t.proposed_assignee_name}`
-                  : ""}
-                {t.proposed_due_date ? ` · ${t.proposed_due_date}` : ""}
-              </p>
-              <small className={flow.hint}>
-                Review: {t.manager_name || "Project manager"}. Official
-                assignment is confirmed by this manager.
-              </small>
-              {allowed.assign && (
-                <button
-                  onClick={() => {
-                    setAction("ASSIGN");
-                    setPerson(t.proposed_assignee_user_id || "");
-                    setDate(t.proposed_due_date || "");
+                <ArrowLeft size={14} aria-hidden="true" /> Back to parent task
+              </button>
+            )}
+            {personal && (
+              <span className={flow.privacy}>
+                <LockKeyhole size={14} aria-hidden="true" />
+                Only you can see this task
+              </span>
+            )}
+            {((personal && t.status !== "PROMOTED") || allowed.trash) && (
+              <details>
+                <summary>Task actions</summary>
+                <Button
+                  secondary
+                  disabled={busy}
+                  onClick={async () => {
+                    if (
+                      !(await canLeave()) ||
+                      !(await feedback.confirm(
+                        `Move this task${data.subtasks?.length ? ` and ${data.subtasks.length} subtasks` : ""} to Trash? You can restore it later.`,
+                      ))
+                    )
+                      return;
+                    if (
+                      await mutate("/api/tasks/trash", {
+                        id: t.id,
+                        scope: selected.scope,
+                        expectedRevision: t.revision,
+                      })
+                    )
+                      close();
                   }}
+                >
+                  Move to Trash
+                </Button>
+              </details>
+            )}
+          </div>
+          {pending ? (
+            <div className={flow.reviewLine}>
+              <Clock3 size={17} aria-hidden="true" />
+              <span>
+                {assignmentLine({
+                  status: t.status,
+                  managerName: t.manager_name,
+                  proposedAssigneeName: t.proposed_assignee_name,
+                  proposedDueDate: t.proposed_due_date,
+                  dueDate: due,
+                })}
+              </span>
+              {allowed.assign && action !== "ASSIGN" && (
+                <button
+                  type="button"
+                  className={flow.review}
+                  onClick={() => selectAction("ASSIGN")}
                 >
                   Review assignment
                 </button>
               )}
             </div>
+          ) : (
+            <dl className={`${styles.facts} ${flow.meta}`}>
+              {!personal && (
+                <div>
+                  <dt>Assignee</dt>
+                  <dd>{t.assignee_name || "No owner"}</dd>
+                </div>
+              )}
+              <div>
+                <dt>Due date</dt>
+                <dd>{due ? formatBusinessDate(due) : "No date"}</dd>
+              </div>
+              <div>
+                <dt>Status</dt>
+                <dd>
+                  {t.status === "TODO"
+                    ? "To do"
+                    : t.status
+                        .replaceAll("_", " ")
+                        .toLowerCase()
+                        .replace(/^./, (c: string) => c.toUpperCase())}
+                </dd>
+              </div>
+              <div>
+                <dt>Priority</dt>
+                <dd>{t.priority?.toLowerCase() || "medium"}</dd>
+              </div>
+            </dl>
           )}
-          <p>{t.description || "No description yet."}</p>
-          <dl className={styles.facts}>
-            <div>
-              <dt>Status</dt>
-              <dd>
-                {t.status === "TODO"
-                  ? "To do"
-                  : t.status === "PENDING_ASSIGNMENT"
-                    ? "Awaiting confirmation"
-                    : t.status.replaceAll("_", " ").toLowerCase()}
-              </dd>
-            </div>
-            <div>
-              <dt>
-                {!t.effective_due_date && t.proposed_due_date
-                  ? "Requested due date"
-                  : "Due date"}
-              </dt>
-              <dd>
-                {t.effective_due_date ||
-                  t.due_date ||
-                  t.proposed_due_date ||
-                  "No date"}
-              </dd>
-            </div>
-            <div>
-              <dt>Priority</dt>
-              <dd>{t.priority?.toLowerCase()}</dd>
-            </div>
-          </dl>
-          {!personal && canReadInternalNotes(principal, t.project_id) && (
-            <TaskPlanningPanel projectId={t.project_id} taskId={t.id} onChanged={load} onNavigate={requestClose} />
+          {t.description && <p className={flow.description}>{t.description}</p>}
+          <StudioTaskControls
+            id={selected.id}
+            scope={selected.scope}
+            editable={
+              personal ? writable : !!allowed.assign || !!allowed.reopen
+            }
+            stored={t.studio_labels}
+            onDirty={setLabelsDirty}
+          />
+          {pending && t.priority && (
+            <span className={flow.priority} data-priority={t.priority}>
+              {t.priority.toLowerCase()} priority
+            </span>
           )}
           {error && (
             <div role="alert" className={styles.error}>
@@ -417,14 +535,9 @@ function TaskPanel({
             <form onSubmit={saveAction} className={styles.stack}>
               <Field label="Move to or update">
                 <select
+                  disabled={busy}
                   value={action}
-                  onChange={(e) => {
-                    setAction(e.target.value);
-                    if (e.target.value === "ASSIGN") {
-                      setPerson(t.proposed_assignee_user_id || "");
-                      setDate(t.proposed_due_date || "");
-                    }
-                  }}
+                  onChange={(e) => selectAction(e.target.value)}
                   required
                 >
                   <option value="">Choose an action…</option>
@@ -453,6 +566,7 @@ function TaskPanel({
                         }
                       >
                         <textarea
+                          disabled={busy}
                           value={text}
                           onChange={(e) => setText(e.target.value)}
                           required={action !== "COMPLETE"}
@@ -460,14 +574,32 @@ function TaskPanel({
                         />
                       </Field>
                     )}
-                  {!personal && action === "ASSIGN" && (
+                  {!personal &&
+                    action === "ASSIGN" &&
+                    !participants &&
+                    (error ? (
+                      <Button type="button" secondary onClick={load}>
+                        Retry people
+                      </Button>
+                    ) : (
+                      <LoadingState label="Loading people…" variant="detail" />
+                    ))}
+                  {!personal && action === "ASSIGN" && participants && (
                     <Field label="Assign to">
                       <select
                         required
+                        disabled={busy}
                         value={person}
-                        onChange={(e) => setPerson(e.target.value)}
+                        onChange={(e) => {
+                          setPerson(e.target.value);
+                          setActionDirty(true);
+                        }}
                       >
-                        <option value="">Choose person</option>
+                        <option value="">
+                          {participants.length
+                            ? "Choose person"
+                            : "No eligible people"}
+                        </option>
                         {participants.map((p) => (
                           <option value={p.id} key={p.id}>
                             {p.name}
@@ -482,240 +614,299 @@ function TaskPanel({
                         <input
                           type="date"
                           required
+                          disabled={busy}
                           value={date}
-                          onChange={(e) => setDate(e.target.value)}
+                          onChange={(e) => {
+                            setDate(e.target.value);
+                            setActionDirty(true);
+                          }}
                         />
                       </Field>
                     )}
-                  <Button type="submit" disabled={busy}>
+                  <Button
+                    type="submit"
+                    disabled={
+                      busy ||
+                      (action === "ASSIGN" &&
+                        !participants?.some((p) => p.id === person))
+                    }
+                  >
                     {busy ? "Saving…" : "Save change"}
                   </Button>
                 </>
               )}
             </form>
           )}
-          {personal && (
+          {!personal && canReadInternalNotes(principal, t.project_id) && (
+            <TaskPlanningPanel
+              projectId={t.project_id}
+              taskId={t.id}
+              onChanged={load}
+              onNavigate={requestClose}
+              onDirty={setPlanningDirty}
+            />
+          )}
+          {personal && writable && (
             <details>
               <summary>Edit details</summary>
               <form
-                key={t.revision}
                 className={styles.stack}
                 onSubmit={async (e) => {
                   e.preventDefault();
-                  const f = new FormData(e.currentTarget);
-                  await mutate("/api/my-tasks", {
+                  if (!details) return;
+                  const saved = await mutate("/api/my-tasks", {
                     action: "update",
                     personalTaskId: t.id,
                     patch: {
-                      title: f.get("title"),
-                      description: f.get("description"),
-                      dueDate: f.get("date") || null,
+                      title: details.title,
+                      description: details.description,
+                      dueDate: details.date || null,
                       expectedRevision: t.revision,
                     },
                   });
+                  if (saved) setDetails(null);
                 }}
               >
                 <Field label="Task name">
-                  <input name="title" defaultValue={t.title} required />
+                  <input
+                    name="title"
+                    disabled={busy}
+                    value={details?.title ?? t.title}
+                    onChange={(e) => editDetails("title", e.target.value)}
+                    required
+                    maxLength={300}
+                  />
                 </Field>
                 <Field label="Description">
                   <textarea
                     name="description"
-                    defaultValue={t.description || ""}
+                    disabled={busy}
+                    value={details?.description ?? t.description ?? ""}
+                    onChange={(e) => editDetails("description", e.target.value)}
                   />
                 </Field>
                 <Field label="Due date">
                   <input
                     name="date"
                     type="date"
-                    defaultValue={t.due_date || ""}
+                    disabled={busy}
+                    value={details?.date ?? t.due_date ?? ""}
+                    onChange={(e) => editDetails("date", e.target.value)}
                   />
                 </Field>
-                <Button disabled={busy}>Save details</Button>
+                <Button disabled={busy || !details}>Save details</Button>
               </form>
             </details>
           )}
-          <section className={styles.stack}>
-            <h3>Checklist</h3>
-            {(data.checklists || []).map((c: any) => (
-              <label className={styles.check} key={c.id}>
-                <input
-                  type="checkbox"
-                  checked={!!c.is_completed}
-                  disabled={busy || !writable}
-                  onChange={(e) =>
-                    mutate(
-                      personal ? "/api/workspace" : `/api/tasks/${t.id}`,
-                      personal
-                        ? {
-                            action: "toggle",
-                            personalTaskId: t.id,
-                            itemId: c.id,
-                            completed: e.target.checked,
-                          }
-                        : {
-                            action: "TOGGLE_CHECKLIST",
-                            itemId: c.id,
-                            isCompleted: e.target.checked,
-                          },
-                    )
-                  }
-                />
-                <span>{c.label}</span>
-              </label>
-            ))}
-            {writable && (
-              <form
-                className={styles.inline}
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  add("checklist", check);
-                }}
-              >
-                <input
-                  aria-label="New checklist item"
-                  placeholder="Add checklist item"
-                  value={check}
-                  onChange={(e) => setCheck(e.target.value)}
-                  maxLength={300}
-                />
-                <Button secondary disabled={busy || !check.trim()}>
-                  Add
-                </Button>
-              </form>
-            )}
-          </section>
-          <section className={styles.stack}>
-            <h3>Subtasks</h3>
-            {!!data.subtasks?.length && (
-              <small>
-                {
-                  data.subtasks.filter((c: any) => c.status === "COMPLETED")
-                    .length
-                }{" "}
-                of {data.subtasks.length} complete
-              </small>
-            )}
-            {data.subtasks?.map((c: any) => (
-              <div key={c.id} className={styles.subtaskRow}>
-                <button
-                  className={styles.completeCircle}
-                  aria-label={`Complete ${c.title}`}
-                  disabled={
-                    busy ||
-                    c.status === "COMPLETED" ||
-                    !(personal || c.allowedActions?.complete)
-                  }
-                  onClick={() =>
-                    mutate(
-                      personal ? "/api/my-tasks" : `/api/tasks/${c.id}`,
-                      personal
-                        ? {
-                            action: "update",
-                            personalTaskId: c.id,
-                            patch: {
-                              status: "COMPLETED",
-                              expectedRevision: c.revision,
-                            },
-                          }
-                        : { action: "COMPLETE", expectedRevision: c.revision },
-                    )
-                  }
-                >
-                  {c.status === "COMPLETED" ? "✓" : "○"}
-                </button>
-                <TaskLink
-                  href={
-                    personal
-                      ? `/waiting?personalTaskId=${c.id}`
-                      : `/projects/${t.project_id}/tasks?taskId=${c.id}`
-                  }
-                >
-                  {c.title}
-                </TaskLink>
-                <small>
-                  {personal
-                    ? "You"
-                    : c.assignee_name ||
-                      (c.proposed_assignee_name
-                        ? `${c.proposed_assignee_name} · requested`
-                        : "No person selected")}{" "}
-                  ·{" "}
-                  {c.effective_due_date ||
-                    c.due_date ||
-                    (c.proposed_due_date
-                      ? `${c.proposed_due_date} · requested`
-                      : "No date")}
-                </small>
+          {(writable || !!data.checklists?.length) && (
+            <details
+              className={flow.checklist}
+              open={!!data.checklists?.length || !!check}
+            >
+              <summary>Checklist</summary>
+              <div className={styles.stack}>
+                {(data.checklists || []).map((c: any) => (
+                  <label className={styles.check} key={c.id}>
+                    <input
+                      type="checkbox"
+                      checked={!!c.is_completed}
+                      disabled={busy || !writable}
+                      onChange={(e) =>
+                        mutate(
+                          personal ? "/api/workspace" : `/api/tasks/${t.id}`,
+                          personal
+                            ? {
+                                action: "toggle",
+                                personalTaskId: t.id,
+                                itemId: c.id,
+                                completed: e.target.checked,
+                              }
+                            : {
+                                action: "TOGGLE_CHECKLIST",
+                                itemId: c.id,
+                                isCompleted: e.target.checked,
+                              },
+                        )
+                      }
+                    />
+                    <span>{c.label}</span>
+                  </label>
+                ))}
+                {writable && (
+                  <form
+                    className={styles.inline}
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      add("checklist", check);
+                    }}
+                  >
+                    <input
+                      aria-label="New checklist item"
+                      placeholder="Add checklist item"
+                      disabled={busy}
+                      value={check}
+                      onChange={(e) => setCheck(e.target.value)}
+                      maxLength={300}
+                    />
+                    <Button secondary disabled={busy || !check.trim()}>
+                      Add
+                    </Button>
+                  </form>
+                )}
               </div>
-            ))}
-            {!t.parent_task_id &&
-              writable &&
-              !["COMPLETED", "CANCELLED"].includes(t.status) && (
-                <TaskComposer
-                  projectId={personal ? undefined : t.project_id}
-                  parentTaskId={t.id}
-                  onDirty={setChildDirty}
-                  defaultAssignee={t.assignee_user_id}
-                  onCreated={() => load()}
-                />
-              )}
-          </section>
-          <section className={styles.stack}>
-            <h3>Comments</h3>
-            {data.comments?.map((c: any) => (
-              <article key={c.id} className={styles.comment}>
-                <strong>{c.author_name || "You"}</strong>
-                <p>{c.comment_text || c.body_text}</p>
-                {c.attachment_file_id && (
-                  <Link href={`/api/files/${c.attachment_file_id}/download`}>
-                    {c.attachment_name || "Attachment"}
-                  </Link>
+            </details>
+          )}
+          {!t.parent_task_id &&
+            (!!data.subtasks?.length ||
+              (writable && !["COMPLETED", "CANCELLED"].includes(t.status))) && (
+              <section className={styles.stack}>
+                <h3>Subtasks</h3>
+                {!!data.subtasks?.length && (
+                  <small>
+                    {
+                      data.subtasks.filter((c: any) => c.status === "COMPLETED")
+                        .length
+                    }{" "}
+                    of {data.subtasks.length} complete
+                  </small>
                 )}
-                <small className={styles.muted}>
-                  {formatBusinessTimestamp(c.created_at)}
-                </small>
-              </article>
-            ))}
-            {writable && (
-              <form
-                className={styles.stack}
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  add("comment", comment);
-                }}
-              >
-                <textarea
-                  aria-label="Comment"
-                  placeholder="Write a comment…"
-                  value={comment}
-                  onChange={(e) => setComment(e.target.value)}
-                  maxLength={5000}
-                  rows={3}
-                />
-                {!personal && files.length > 0 && (
-                  <details>
-                    <summary>Attach a project file</summary>
-                    <select
-                      aria-label="Comment attachment"
-                      value={attachment}
-                      onChange={(e) => setAttachment(e.target.value)}
+                {data.subtasks?.map((c: any) => (
+                  <div key={c.id} className={styles.subtaskRow}>
+                    <button
+                      className={`${styles.completeCircle} ${flow.complete}`}
+                      aria-label={`Complete ${c.title}`}
+                      disabled={
+                        busy ||
+                        !writable ||
+                        c.status === "COMPLETED" ||
+                        c.status === "CANCELLED" ||
+                        !(personal || c.allowedActions?.complete)
+                      }
+                      onClick={() =>
+                        mutate(
+                          personal ? "/api/my-tasks" : `/api/tasks/${c.id}`,
+                          personal
+                            ? {
+                                action: "update",
+                                personalTaskId: c.id,
+                                patch: {
+                                  status: "COMPLETED",
+                                  expectedRevision: c.revision,
+                                },
+                              }
+                            : {
+                                action: "COMPLETE",
+                                expectedRevision: c.revision,
+                              },
+                        )
+                      }
                     >
-                      <option value="">No attachment</option>
-                      {files.map((f) => (
-                        <option key={f.id} value={f.id}>
-                          {f.file_name}
-                        </option>
-                      ))}
-                    </select>
-                  </details>
-                )}
-                <Button secondary disabled={busy || !comment.trim()}>
-                  Add comment
-                </Button>
-              </form>
+                      {c.status === "COMPLETED" ? (
+                        <CircleCheck size={18} />
+                      ) : c.status === "PENDING_ASSIGNMENT" ? (
+                        <Clock3 size={18} />
+                      ) : (
+                        <Circle size={18} />
+                      )}
+                    </button>
+                    <TaskLink
+                      href={
+                        personal
+                          ? `/waiting?personalTaskId=${c.id}`
+                          : `/projects/${t.project_id}/tasks?taskId=${c.id}`
+                      }
+                    >
+                      {c.title}
+                    </TaskLink>
+                    <small>
+                      {personal
+                        ? "You"
+                        : c.assignee_name ||
+                          (c.proposed_assignee_name
+                            ? `${c.proposed_assignee_name} · requested`
+                            : "No person selected")}{" "}
+                      ·{" "}
+                      {c.effective_due_date || c.due_date
+                        ? formatBusinessDate(c.effective_due_date || c.due_date)
+                        : c.proposed_due_date
+                          ? formatBusinessDate(c.proposed_due_date) +
+                            " · requested"
+                          : "No date"}
+                    </small>
+                  </div>
+                ))}
+                {!t.parent_task_id &&
+                  writable &&
+                  !["COMPLETED", "CANCELLED"].includes(t.status) && (
+                    <TaskComposer
+                      projectId={personal ? undefined : t.project_id}
+                      parentTaskId={t.id}
+                      onDirty={setChildDirty}
+                      defaultAssignee={t.assignee_user_id}
+                      onCreated={() => load()}
+                    />
+                  )}
+              </section>
             )}
-          </section>
+          {(writable || !!data.comments?.length) && (
+            <section className={styles.stack}>
+              <h3>Comments</h3>
+              {data.comments?.map((c: any) => (
+                <article key={c.id} className={styles.comment}>
+                  <strong>{c.author_name || "You"}</strong>
+                  <p>{c.comment_text || c.body_text}</p>
+                  {c.attachment_file_id && (
+                    <Link href={`/api/files/${c.attachment_file_id}/download`}>
+                      {c.attachment_name || "Attachment"}
+                    </Link>
+                  )}
+                  <small className={styles.muted}>
+                    {formatBusinessTimestamp(c.created_at)}
+                  </small>
+                </article>
+              ))}
+              {writable && (
+                <form
+                  className={styles.stack}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    add("comment", comment);
+                  }}
+                >
+                  <textarea
+                    aria-label="Comment"
+                    placeholder="Write a comment…"
+                    disabled={busy}
+                    value={comment}
+                    onChange={(e) => setComment(e.target.value)}
+                    maxLength={5000}
+                    rows={3}
+                  />
+                  {!personal && files.length > 0 && (
+                    <details>
+                      <summary>Attach a project file</summary>
+                      <select
+                        aria-label="Comment attachment"
+                        disabled={busy}
+                        value={attachment}
+                        onChange={(e) => setAttachment(e.target.value)}
+                      >
+                        <option value="">No attachment</option>
+                        {files.map((f) => (
+                          <option key={f.id} value={f.id}>
+                            {f.file_name}
+                          </option>
+                        ))}
+                      </select>
+                    </details>
+                  )}
+                  <Button secondary disabled={busy || !comment.trim()}>
+                    Add comment
+                  </Button>
+                </form>
+              )}
+            </section>
+          )}
           {personal && projects.length > 0 && t.status !== "PROMOTED" && (
             <details>
               <summary>Move to a project</summary>
@@ -727,6 +918,17 @@ function TaskPanel({
                 className={styles.stack}
                 onSubmit={async (e) => {
                   e.preventDefault();
+                  if (
+                    dirty &&
+                    (comment ||
+                      check ||
+                      details ||
+                      labelsDirty ||
+                      childDirty ||
+                      actionDirty) &&
+                    !(await canLeave())
+                  )
+                    return;
                   if (
                     await mutate("/api/my-tasks", {
                       action: "promote",

@@ -3,6 +3,7 @@ import fs from "node:fs";
 const out = process.env.BROWSER_OUTPUT || new URL("../docs/evidence/remediation/ui", import.meta.url)
   .pathname + (process.env.BROWSER_THEME ? "/experience-"+process.env.BROWSER_THEME : "");
 const base = process.env.BASE_URL || "http://localhost:3021";
+if (!/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(base)) throw new Error("Browser fixtures require localhost");
 fs.mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ headless: true });
 const actions = [];
@@ -362,7 +363,10 @@ await page.route("**/api/**", async (route) => {
         },
       ],
     };
-  if (url.pathname === "/api/drawings/drawing_review")
+  const linkedRevision = url.pathname === "/api/projects/prj_review/drawings" && url.searchParams.get("versionId");
+  if (linkedRevision && !["version_review","version_old"].includes(linkedRevision))
+    return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({error: "This revision is unavailable."}) });
+  if (url.pathname === "/api/drawings/drawing_review" || linkedRevision)
     d = {
       drawing: {
         id: "drawing_review",
@@ -394,6 +398,19 @@ await page.route("**/api/**", async (route) => {
         },
       ],
     };
+  if (linkedRevision) {
+    d.versionId = linkedRevision;
+    d.versions.push({
+      id:"version_old", version_label:"B", status:"RELEASED",
+      file_id:"file_old", file_name:"Ground-floor-plan-B.svg", mime_type:"image/svg+xml",
+      created_at:1795381600000, released_at:1795491600000, reviews:[],
+    });
+  }
+  if (url.pathname.startsWith("/api/files/file_old/"))
+    return route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="760" height="620" viewBox="0 0 760 620"><rect width="760" height="620" fill="#fff"/><path stroke="#344054" fill="none" stroke-width="3" d="M80 80h600v460H80z M80 230h230v310 M450 80v320h230 M310 400h370 M310 230h140 M310 80v100 M80 400h230"/><text x="80" y="585">A-101 · Revision B</text></svg>',
+    });
   if (url.pathname.startsWith("/api/files/"))
     return route.fulfill({
       contentType: "image/svg+xml",
@@ -646,6 +663,47 @@ results.push({
       .count()) === 0,
 });
 mode = "manager";
+const registerPath = base + "/projects/prj_review/drawings";
+const beforeComparison = actions.length;
+await visit(registerPath + "?versionId=withdrawn");
+await page.getByRole("alert").filter({ hasText: "This revision is unavailable." }).waitFor();
+results.push({ case:"stale drawing link does not open another revision", closed: await page.getByRole("dialog").count() === 0 });
+await visit(registerPath + "?versionId=version_old");
+const sheet = page.getByRole("dialog", {name:"Ground floor plan"});
+await sheet.getByText("Revision B details", { exact:true }).waitFor();
+results.push({case:"linked current release does not authorize another release", visible: (await sheet.getByRole("button",{name:"Release to client"}).count()) === 0});
+await visit(registerPath + "?versionId=version_review");
+await sheet.getByText("Revision C details", { exact:true }).waitFor();
+await sheet.getByText("Current release · B", { exact:true }).waitFor();
+await sheet.getByRole("button",{name:"Compare", exact:true}).click();
+await sheet.getByRole("button",{name:"Zoom in", exact:true}).click();
+const zoomed = sheet.locator('[data-magnified="true"]');
+await page.waitForFunction(() => {
+  const images = [...document.querySelectorAll('dialog [data-magnified="true"] img')];
+  return images.length === 2 && images.every(image => image.complete && image.naturalWidth > 0);
+});
+await zoomed.first().evaluate(el => { el.scrollLeft=6; });
+await page.waitForFunction(() => {
+  const panes = [...document.querySelectorAll('dialog [data-magnified="true"]')];
+  return panes.length === 2 && panes.every(pane => Math.abs(pane.scrollLeft-6) < 2);
+});
+results.push({
+  case:"linked drawing comparison keeps C selected and pans both images at 125%",
+  visible: await sheet.getByLabel("Compare with revision").inputValue() === "version_old" &&
+    new URL(page.url()).searchParams.get("versionId") === "version_review" &&
+    await zoomed.evaluateAll(panes=>panes.every(pane=>pane.scrollWidth > pane.clientWidth)),
+  contained: await sheet.evaluate(el=>el.scrollWidth<=el.clientWidth+1 && el.querySelector(":scope > div").scrollWidth<=el.querySelector(":scope > div").clientWidth+1),
+});
+await page.screenshot({path:out+"/drawing-comparison.png",animations:"disabled"});
+await sheet.getByRole("button",{name:"Fit to view"}).click();
+await sheet.getByRole("button",{name:"End comparison"}).click();
+await sheet.getByText("Revision C details",{exact:true}).waitFor();
+await page.keyboard.press("Escape");
+await sheet.waitFor({state:"hidden"});
+results.push({
+  case:"closing comparison clears the deep link without a decision",
+  closed: !new URL(page.url()).searchParams.has("versionId") && actions.length===beforeComparison,
+});
 await visit(base + "/projects/prj_review/drawings");
 await page.getByRole("button", { name: /^Open drawing/ }).click();
 await page

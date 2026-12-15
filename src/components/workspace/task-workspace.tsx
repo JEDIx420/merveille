@@ -1,5 +1,7 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
+import Link from "next/link";
+import { ScrollStrip } from "@/components/ui/scroll-strip";
 import {
   Button,
   LoadingState,
@@ -8,7 +10,6 @@ import {
   useFeedback,
 } from "@/components/ui";
 import { useSession } from "@/components/session";
-import { hasCapability } from "@/server/auth/principal";
 import { useTaskPanel, TaskRef } from "./task-panel";
 import { businessDateISO, formatBusinessDate } from "@/shared/config";
 import styles from "./workspace.module.css";
@@ -20,15 +21,35 @@ import {
   Columns3,
   CalendarDays,
   SlidersHorizontal,
+  Plus,
+  X,
+  ListFilter,
+  Bookmark,
+  Search,
+  SquareCheck,
+  Circle,
+  CircleCheck,
+  Clock3,
+  Pencil,
+  LockKeyhole,
+  CornerDownRight,
+  Diamond,
+  GitBranch,
+  Pin,
+  Trash2,
+  UserRound,
+  ArrowUpRight,
   ChevronDown,
 } from "lucide-react";
+import { matchesTaskFilter, visibleGroupTasks } from "./task-list-model";
 import { StudioBoard } from "./studio-board";
 import { StudioSelect, ToolPopover } from "./view-controls";
 import { Avatar } from "./studio-controls";
 import { TaskComposer } from "./task-composer";
+import { useTaskDrafts, type TaskDraft } from "./task-draft";
 import { InlineTask } from "./inline-task";
 import { useAppearance } from "@/components/experience/provider";
-import { taskTemplates, labels } from "@/shared/studio/definitions";
+import { labels } from "@/shared/studio/definitions";
 type Item = TaskRef & {
   title: string;
   parentTaskId?: string;
@@ -45,6 +66,9 @@ type Item = TaskRef & {
   dueDate: string | null;
   assigneeName?: string;
   revision: number;
+  waitingDependencies?: number;
+  unblocksCount?: number;
+  isMilestone?: boolean;
   assigneeId?: string;
   labels?: string[];
   allowedActions?: Record<string, boolean>;
@@ -56,15 +80,26 @@ const columns = [
   ["BLOCKED", "Blocked"],
   ["COMPLETED", "Completed"],
 ];
-export function TaskWorkspace({
-  projectId,
-  compact = false,
-  readOnly = false,
-}: {
+type WorkspaceProps = {
   projectId?: string;
   compact?: boolean;
   readOnly?: boolean;
-}) {
+};
+export function TaskWorkspace(props: WorkspaceProps) {
+  const draftKey = props.projectId
+    ? "project:" + props.projectId
+    : props.compact
+      ? "home"
+      : "my-tasks";
+  return <TaskSurface {...props} key={draftKey} draftKey={draftKey} />;
+}
+
+function TaskSurface({
+  projectId,
+  compact = false,
+  readOnly = false,
+  draftKey,
+}: WorkspaceProps & { draftKey: string }) {
   const panel = useTaskPanel();
   const feedback = useFeedback();
   const [priorityFilter, setPriorityFilter] = useState("");
@@ -72,20 +107,49 @@ export function TaskWorkspace({
   const [selected, setSelected] = useState<string[]>([]);
   const [selecting, setSelecting] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
-  const { principal, readWorkspace } = useSession();
+  const { readWorkspace } = useSession();
+  const drafts = useTaskDrafts();
+  const [composing, setComposing] = useState(() => !!drafts?.has(draftKey));
+  const [composeDirty, setComposeDirty] = useState(composing);
+  const keepDraft = useCallback(
+    (draft: TaskDraft | null) => {
+      if (draft) drafts?.set(draftKey, draft);
+      else drafts?.delete(draftKey);
+      setComposeDirty(!!draft);
+    },
+    [drafts, draftKey],
+  );
+  const addButton = useRef<HTMLButtonElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const [savedMenu, setSavedMenu] = useState(false);
+  const [saveBusy, setSaveBusy] = useState(false);
+  const [viewError, setViewError] = useState("");
+  const [savedReady, setSavedReady] = useState(false);
+  const viewChanged = useRef(false);
+  function startComposing() {
+    if (team || readOnly) return;
+    if (composing)
+      document
+        .querySelector<HTMLInputElement>('input[aria-label="Task name"]')
+        ?.focus();
+    else setComposing(true);
+  }
+  async function closeComposer() {
+    if (composeDirty && !(await feedback.confirm("Discard this task draft?")))
+      return;
+    keepDraft(null);
+    setComposing(false);
+    addButton.current?.focus();
+  }
   const [items, setItems] = useState<Item[]>([]),
-    [members, setMembers] = useState<any[]>([]),
-    [participants, setParticipants] = useState<any[]>([]);
+    [members, setMembers] = useState<any[]>([]);
   const [team, setTeam] = useState(""),
     [view, setView] = useState("LIST"),
-    [filter, setFilter] = useState(compact ? "UPCOMING" : "ALL"),
+    [filter, setFilter] = useState(compact ? "OPEN" : "ALL"),
     [search, setSearch] = useState(""),
     [projectFilter, setProjectFilter] = useState("");
   const [workScope, setWorkScope] = useState("MY_WORK");
-  const [participantLoading, setParticipantLoading] = useState(false),
-    [participantError, setParticipantError] = useState("");
-  const [created, setCreated] = useState<TaskRef | null>(null),
-    [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState("");
   const pendingRef = useRef(new Set<string>());
   const [pending, setPending] = useState<string[]>([]);
   const [assigneeFilter, setAssigneeFilter] = useState("");
@@ -97,7 +161,7 @@ export function TaskWorkspace({
     ),
     [span, setSpan] = useState("MONTH");
   const requestSeq = useRef(0);
-  const participantSeq = useRef(0);
+
   const osReduce = useReducedMotion();
   const { appearance } = useAppearance();
   const reduce = osReduce || appearance.celebrations !== "full";
@@ -106,25 +170,49 @@ export function TaskWorkspace({
     [sort, setSort] = useState("DUE"),
     [savedViews, setSavedViews] = useState<any[]>([]),
     [viewName, setViewName] = useState("");
-  async function saveView() {
+  const currentView = {
+    view,
+    group,
+    density,
+    sort,
+    search,
+    filter,
+    labelFilter,
+    projectFilter,
+    assigneeFilter,
+    workScope,
+    priorityFilter,
+  };
+  const matchesView = (v: any) =>
+    !team &&
+    Object.entries(currentView).every(
+      ([key, value]) =>
+        (v[key] ?? (key === "workScope" ? "MY_WORK" : "")) === value,
+    );
+  function applyView(v: any) {
+    viewChanged.current = true;
+    setTeam("");
+    setWorkScope(v.workScope || "MY_WORK");
+    setView(v.view);
+    setGroup(v.group);
+    setDensity(v.density);
+    setSort(v.sort);
+    setSearch(v.search);
+    setFilter(v.filter);
+    setLabelFilter(v.labelFilter || "");
+    setPriorityFilter(v.priorityFilter || "");
+    setProjectFilter(v.projectFilter || "");
+    setAssigneeFilter(v.assigneeFilter || "");
+    setCollapsed([]);
+    setSelected([]);
+    setSelecting(false);
+    setSavedMenu(false);
+  }
+  async function persistViews(next: any[]) {
+    if (saveBusy || !savedReady) return;
+    setSaveBusy(true);
+    setViewError("");
     try {
-      const next = [
-        ...savedViews.filter((v) => v.name !== viewName),
-        {
-          name: viewName,
-          view,
-          group,
-          density,
-          sort,
-          search,
-          filter,
-          labelFilter,
-          projectFilter,
-          assigneeFilter,
-          workScope,
-          priorityFilter,
-        },
-      ];
       await readResponse(
         await fetch("/api/studio", {
           method: "POST",
@@ -137,26 +225,44 @@ export function TaskWorkspace({
       );
       setSavedViews(next);
       setViewName("");
+      setSavedMenu(false);
     } catch (e: any) {
-      setError(e.message);
+      setViewError(e.message);
+    } finally {
+      setSaveBusy(false);
     }
   }
   useEffect(() => {
-    if (!compact)
-      fetch(`/api/studio?scope=${encodeURIComponent(projectId || "personal")}`)
-        .then(readResponse)
-        .then((d) => setSavedViews(d.views || []))
-        .catch(() => {});
-  }, [projectId, compact]);
+    if (compact) return;
+    let active = true;
+    setSavedReady(false);
+    setSavedViews([]);
+    readWorkspace(
+      `/api/studio?scope=${encodeURIComponent(projectId || "personal")}`,
+    )
+      .then((d) => {
+        if (active) {
+          setSavedViews(d.views || []);
+          setSavedReady(true);
+          setViewError("");
+        }
+      })
+      .catch((e) => {
+        if (active) setViewError(e.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [projectId, compact, readWorkspace]);
   async function load() {
     const seq = ++requestSeq.current;
     try {
       const d = await readWorkspace(
-          projectId
-            ? `/api/projects/${projectId}/tasks`
-            : team
-              ? `/api/my-tasks?teamUserId=${encodeURIComponent(team)}`
-              : `/api/my-tasks?scope=${workScope}`,
+        projectId
+          ? `/api/projects/${projectId}/tasks`
+          : team
+            ? `/api/my-tasks?teamUserId=${encodeURIComponent(team)}`
+            : `/api/my-tasks?scope=${workScope}`,
       );
       if (seq !== requestSeq.current) return;
       setItems(
@@ -176,6 +282,9 @@ export function TaskWorkspace({
               managerName: t.manager_name,
               dueDate: t.effective_due_date,
               isOverdue: t.isOverdue,
+              waitingDependencies: t.unresolved_dependencies,
+              unblocksCount: t.unblocks_count,
+              isMilestone: !!t.is_milestone,
               assigneeName: t.assignee_name || "Unassigned",
               assigneeId: t.assignee_user_id,
               labels: JSON.parse(t.studio_labels || "[]"),
@@ -187,7 +296,10 @@ export function TaskWorkspace({
       if (!team) setMembers(d.teamMembers || []);
       setError("");
     } catch (e: any) {
-      if (seq === requestSeq.current) setError(e.message);
+      if (seq === requestSeq.current) {
+        setItems([]);
+        setError(e.message);
+      }
     } finally {
       if (seq === requestSeq.current) setLoading(false);
     }
@@ -203,41 +315,18 @@ export function TaskWorkspace({
     };
   }, [projectId, team, workScope, readWorkspace]);
   useEffect(() => {
-    if (!compact)
-      fetch("/api/workspace")
-        .then(readResponse)
-        .then((p) => setView(p.view || "LIST"))
-        .catch(() => {});
-    setParticipants([]);
-    if (projectId && !readOnly) loadParticipants();
+    if (compact) return;
+    let active = true;
+    viewChanged.current = false;
+    readWorkspace("/api/workspace")
+      .then((p) => {
+        if (active && !viewChanged.current) setView(p.view || "LIST");
+      })
+      .catch(() => {});
     return () => {
-      participantSeq.current++;
+      active = false;
     };
-  }, [projectId, readOnly]);
-  async function loadParticipants() {
-    const seq = ++participantSeq.current;
-    setParticipantLoading(true);
-    setParticipantError("");
-    try {
-      const d = await readResponse(
-        await fetch(`/api/projects/${projectId}/participants`),
-      );
-      if (seq !== participantSeq.current) return;
-      setParticipants(
-        (d.participants || []).filter((p: any) =>
-          p.roles?.some((r: string) =>
-            ["MANAGER", "TEAM_MEMBER", "STAFF"].includes(r),
-          ),
-        ),
-      );
-    } catch (e: any) {
-      if (seq !== participantSeq.current) return;
-      setParticipants([]);
-      setParticipantError(e.message);
-    } finally {
-      if (seq === participantSeq.current) setParticipantLoading(false);
-    }
-  }
+  }, [projectId, compact, readWorkspace]);
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
     const id = p.get(projectId ? "taskId" : "personalTaskId");
@@ -245,28 +334,7 @@ export function TaskWorkspace({
   }, [projectId]);
   const today = businessDateISO();
   const filtered = items.filter((t) => {
-    if (
-      filter === "REVIEW" &&
-      (t.status !== "PENDING_ASSIGNMENT" || !t.allowedActions?.assign)
-    )
-      return false;
-    if (
-      filter === "TODAY" &&
-      (t.dueDate !== today || ["COMPLETED", "CANCELLED"].includes(t.status))
-    )
-      return false;
-    const complete = t.status === "COMPLETED",
-      cancel = t.status === "CANCELLED";
-    if (filter === "COMPLETED" && !complete) return false;
-    if (filter === "CANCELLED" && !cancel) return false;
-    if (filter !== "CANCELLED" && cancel) return false;
-    if (filter === "OVERDUE" && (complete || !t.dueDate || t.dueDate >= today))
-      return false;
-    if (
-      filter === "UPCOMING" &&
-      (complete || (!!t.dueDate && t.dueDate < today))
-    )
-      return false;
+    if (!matchesTaskFilter(t, filter, today)) return false;
     return (
       (!priorityFilter || t.priority === priorityFilter) &&
       (!labelFilter || t.labels?.includes(labelFilter)) &&
@@ -303,7 +371,7 @@ export function TaskWorkspace({
   for (const t of visible) {
     const key =
       group === "STATUS"
-        ? t.status.replaceAll("_", " ").toLowerCase()
+        ? taskPresentation(t).status
         : group === "PRIORITY"
           ? (t.priority || "MEDIUM").toLowerCase()
           : group === "ASSIGNEE"
@@ -312,14 +380,17 @@ export function TaskWorkspace({
               ? taskPresentation(t).dateRequested
                 ? "Requested dates"
                 : t.dueDate
-                  ? t.dueDate < today
-                    ? "Overdue"
-                    : t.dueDate === today
-                      ? "Today"
-                      : "Upcoming"
+                  ? t.status === "COMPLETED" || t.status === "CANCELLED"
+                    ? "Closed"
+                    : t.dueDate < today
+                      ? "Overdue"
+                      : t.dueDate === today
+                        ? "Today"
+                        : "Upcoming"
                   : "No due date"
               : "";
-    groups.set(key, [...(groups.get(key) || []), t]);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push(t);
   }
   async function directMove(t: Item, target: string) {
     const key = t.scope + t.id;
@@ -327,7 +398,7 @@ export function TaskWorkspace({
     pendingRef.current.add(key);
     setPending([...pendingRef.current]);
     setError("");
-    setCreated(null);
+    setNotice("");
     setItems((current) =>
       current.map((x) =>
         x.id === t.id && x.scope === t.scope ? { ...x, status: target } : x,
@@ -359,8 +430,8 @@ export function TaskWorkspace({
             : ""
           : `Reopened: ${t.title}`,
       );
-      await load();
       window.dispatchEvent(new Event("workspace:changed"));
+      await load();
     } catch (e: any) {
       setItems((current) =>
         current.map((x) => (x.id === t.id && x.scope === t.scope ? t : x)),
@@ -403,8 +474,13 @@ export function TaskWorkspace({
       );
   }
   function canMove(t: Item, target: string) {
-    if (pending.includes(t.scope + t.id)) return false;
-    if (t.scope === "PERSONAL") return t.status !== "CANCELLED";
+    if (readOnly || pending.includes(t.scope + t.id) || target === t.status)
+      return false;
+    if (t.scope === "PERSONAL")
+      return (
+        t.status !== "CANCELLED" &&
+        ["TODO", "IN_PROGRESS", "BLOCKED", "COMPLETED"].includes(target)
+      );
     const k =
       target === "IN_PROGRESS"
         ? "start"
@@ -445,6 +521,7 @@ export function TaskWorkspace({
     setSelected([]);
     setSelecting(false);
   }, [
+    view,
     search,
     filter,
     priorityFilter,
@@ -460,9 +537,28 @@ export function TaskWorkspace({
   const reviewCount = items.filter(
     (t) => t.status === "PENDING_ASSIGNMENT" && t.allowedActions?.assign,
   ).length;
+  const activeFilters = [
+    search && `“${search}”`,
+    team && (members.find((m) => m.id === team)?.name || "Team tasks"),
+    projectFilter &&
+      (items.find((t) => t.projectId === projectFilter)?.projectName ||
+        "Selected project"),
+    assigneeFilter,
+    labelFilter,
+    priorityFilter && priorityFilter.toLowerCase() + " priority",
+  ].filter(Boolean);
+  function clearFilters() {
+    setSearch("");
+    setTeam("");
+    setProjectFilter("");
+    setAssigneeFilter("");
+    setLabelFilter("");
+    setPriorityFilter("");
+  }
   const canTrash = (t: Item) =>
     t.scope === "PERSONAL" || !!t.allowedActions?.trash;
-  const selectedTasks = filtered.filter((t) =>
+  const rendered = visibleGroupTasks(groups, collapsed);
+  const selectedTasks = rendered.filter((t) =>
     selected.includes(t.scope + t.id),
   );
   async function bulk(action: "COMPLETE" | "TRASH") {
@@ -528,8 +624,8 @@ export function TaskWorkspace({
       }
     }
     setSelected((current) => current.filter((id) => !succeeded.includes(id)));
-    await load();
     window.dispatchEvent(new Event("workspace:changed"));
+    await load();
     if (failures.length)
       setError(`${succeeded.length} updated. ${failures.join("; ")}`);
     else if (action === "TRASH" || appearance.celebrations === "off")
@@ -539,13 +635,27 @@ export function TaskWorkspace({
     setBulkBusy(false);
   }
   useEffect(() => {
-    if (compact || readOnly) return;
     const key = (e: KeyboardEvent) => {
+      if (
+        e.defaultPrevented ||
+        document.querySelector("[role=dialog][data-state=open], dialog[open]")
+      )
+        return;
+      if (
+        e.key === "Escape" &&
+        composing &&
+        !selecting &&
+        (e.target as HTMLElement)?.closest('form[aria-label="Create task"]')
+      ) {
+        e.preventDefault();
+        void closeComposer();
+        return;
+      }
+      if (compact || readOnly) return;
       if (
         e.metaKey ||
         e.ctrlKey ||
         e.altKey ||
-        document.querySelector("dialog[open]") ||
         (e.target as HTMLElement)?.closest(
           "input,textarea,select,[contenteditable=true]",
         )
@@ -553,15 +663,11 @@ export function TaskWorkspace({
         return;
       if (e.key.toLowerCase() === "n") {
         e.preventDefault();
-        document
-          .querySelector<HTMLInputElement>('input[aria-label="Task name"]')
-          ?.focus();
+        startComposing();
       }
       if (e.key === "/") {
         e.preventDefault();
-        document
-          .querySelector<HTMLInputElement>('input[aria-label="Search tasks"]')
-          ?.focus();
+        searchInput.current?.focus();
       }
       if (e.key === "Escape") {
         setSelected([]);
@@ -570,380 +676,473 @@ export function TaskWorkspace({
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [compact, readOnly]);
+  }, [compact, readOnly, composing, team, composeDirty, selecting]);
   return (
     <MotionConfig reducedMotion={reduce ? "always" : "user"}>
       <section
         className={[
           styles.workspace,
+          flow.surface,
           density === "COMPACT" ? styles.compact : "",
         ].join(" ")}
+        data-home={compact}
+        data-project={!!projectId}
+        data-density={density}
         aria-label={projectId ? "Project tasks" : "My tasks"}
       >
-        <div className={styles.toolbar}>
-          {compact ? (
-            <h2>My tasks</h2>
-          ) : (
-            <div className={flow.heading}>
-              <h1>{projectId ? "Tasks" : "My Tasks"}</h1>
-              <div className={flow.summary}>
-                <progress
-                  aria-label="Task completion progress"
-                  value={completed}
-                  max={total || 1}
-                />
-                <span>
-                  {completed} of {total} complete
-                </span>
-                <span className={flow.shortcuts}>N new task · / search</span>
-              </div>
-            </div>
-          )}
-          {!compact && (
-            <div className={styles.tabs} role="tablist" aria-label="Task view">
-              {["LIST", "BOARD", "CALENDAR"].map((v) => (
-                <button
-                  type="button"
-                  role="tab"
-                  tabIndex={view === v ? 0 : -1}
-                  onKeyDown={(e) => {
-                    if (["ArrowLeft", "ArrowRight"].includes(e.key)) {
-                      e.preventDefault();
-                      const tabs = Array.from(
-                        e.currentTarget.parentElement!.querySelectorAll<HTMLButtonElement>(
-                          "button",
-                        ),
-                      );
-                      const index = tabs.indexOf(e.currentTarget);
-                      const next =
-                        tabs[
-                          (index +
-                            (e.key === "ArrowRight" ? 1 : tabs.length - 1)) %
-                            tabs.length
-                        ];
-                      next.focus();
-                      next.click();
-                    }
-                  }}
-                  key={v}
-                  aria-selected={view === v}
-                  onClick={() => {
-                    setView(v);
-                    setSelected([]);
-                    setSelecting(false);
-                    fetch("/api/workspace", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ view: v }),
-                    }).catch(() => {});
-                  }}
-                >
-                  {v === "LIST" ? (
-                    <List size={15} />
-                  ) : v === "BOARD" ? (
-                    <Columns3 size={15} />
-                  ) : (
-                    <CalendarDays size={15} />
-                  )}{" "}
-                  {v[0] + v.slice(1).toLowerCase()}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-        {!projectId && !compact && (
-          <label className={styles.workScope}>
-            Show{" "}
-            <StudioSelect
-              aria-label="My work scope"
-              value={workScope}
-              onChange={(e) => {
-                setWorkScope(e.target.value);
-                setTeam("");
-                setProjectFilter("");
-                setAssigneeFilter("");
-                setLabelFilter("");
-                setPriorityFilter("");
-              }}
-            >
-              <option value="MY_WORK">My work</option>
-              <option value="ASSIGNED">Assigned to me</option>
-              <option value="CREATED">Created by me</option>
-              <option value="FOLLOWING">Following</option>
-            </StudioSelect>
-            <span>
-              {workScope === "MY_WORK"
-                ? "Private tasks and project work you create, follow or own."
-                : workScope === "CREATED"
-                  ? "Tasks you created, including those awaiting assignment."
-                  : workScope === "ASSIGNED"
-                    ? "Tasks assigned to you and your private tasks."
-                    : "Project tasks you explicitly follow."}
-            </span>
-          </label>
-        )}
-        <div className={styles.toolbar}>
-          <div className={styles.tabs} aria-label="Task filters">
-            {(compact
-              ? ["UPCOMING", "OVERDUE", "COMPLETED"]
-              : [
-                  "ALL",
-                  "TODAY",
-                  "UPCOMING",
-                  "OVERDUE",
-                  ...(reviewCount ? ["REVIEW"] : []),
-                  "COMPLETED",
-                  "CANCELLED",
-                ]
-            ).map((f) => (
-              <button
-                key={f}
-                type="button"
-                aria-pressed={f === filter}
-                onClick={() => setFilter(f)}
-              >
-                {f === "REVIEW"
-                  ? `Needs review (${reviewCount})`
-                  : f[0] + f.slice(1).toLowerCase()}
-              </button>
-            ))}
-          </div>
-          {!compact && (
-            <div className={styles.inline}>
-              <input
-                type="search"
-                aria-label="Search tasks"
-                placeholder="Find a task…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-              <ToolPopover
-                label={`Filters${[team, projectFilter, assigneeFilter, labelFilter, priorityFilter].filter(Boolean).length ? ` (${[team, projectFilter, assigneeFilter, labelFilter, priorityFilter].filter(Boolean).length})` : ""}`}
-              >
-                {members.length > 0 && !projectId && (
-                  <StudioSelect
-                    aria-label="Tasks for"
-                    value={team}
-                    onChange={(e) => setTeam(e.target.value)}
-                  >
-                    <option value="">My tasks</option>
-                    {members.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.name}
-                      </option>
-                    ))}
-                  </StudioSelect>
-                )}
-                {projectId && (
-                  <StudioSelect
-                    aria-label="Filter by assignee"
-                    value={assigneeFilter}
-                    onChange={(e) => setAssigneeFilter(e.target.value)}
-                  >
-                    <option value="">Everyone</option>
-                    {Array.from(
-                      new Set(items.map((t) => taskPresentation(t).person)),
-                    ).map((name) => (
-                      <option value={name} key={name}>
-                        {name}
-                      </option>
-                    ))}
-                  </StudioSelect>
-                )}
-                {!projectId && (
-                  <StudioSelect
-                    aria-label="Filter by project"
-                    value={projectFilter}
-                    onChange={(e) => setProjectFilter(e.target.value)}
-                  >
-                    <option value="">All projects</option>
-                    {Array.from(
-                      new Map(
-                        items
-                          .filter((t) => t.projectId)
-                          .map((t) => [t.projectId, t]),
-                      ).values(),
-                    ).map((t) => (
-                      <option key={t.projectId} value={t.projectId}>
-                        {t.projectName}
-                      </option>
-                    ))}
-                  </StudioSelect>
-                )}
-                <StudioSelect
-                  aria-label="Filter task priority"
-                  value={priorityFilter}
-                  onChange={(e) => setPriorityFilter(e.target.value)}
-                >
-                  <option value="">All priorities</option>
-                  {["URGENT", "HIGH", "MEDIUM", "LOW"].map((p) => (
-                    <option key={p} value={p}>
-                      {p[0] + p.slice(1).toLowerCase()}
-                    </option>
-                  ))}
-                </StudioSelect>
-                <StudioSelect
-                  aria-label="Filter task labels"
-                  value={labelFilter}
-                  onChange={(e) => setLabelFilter(e.target.value)}
-                >
-                  <option value="">All labels</option>
-                  {labels.map((l) => (
-                    <option key={l}>{l}</option>
-                  ))}
-                </StudioSelect>
-                <button
-                  className={styles.chip}
-                  onClick={() => {
-                    setTeam("");
-                    setProjectFilter("");
-                    setAssigneeFilter("");
-                    setLabelFilter("");
-                    setPriorityFilter("");
-                  }}
-                >
-                  Clear filters
-                </button>
-              </ToolPopover>
-            </div>
-          )}
-        </div>
-        {!compact && (
-          <>
-            {[
-              team,
-              projectFilter,
-              assigneeFilter,
-              labelFilter,
-              priorityFilter,
-            ].some(Boolean) && (
-              <div className={styles.activeFilters}>
-                <span>
-                  {[
-                    team &&
-                      (members.find((m) => m.id === team)?.name ||
-                        "Team tasks"),
-                    projectFilter &&
-                      (items.find((t) => t.projectId === projectFilter)
-                        ?.projectName ||
-                        "Selected project"),
-                    assigneeFilter,
-                    labelFilter,
-                    priorityFilter &&
-                      `${priorityFilter.toLowerCase()} priority`,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-                <button
-                  onClick={() => {
-                    setTeam("");
-                    setProjectFilter("");
-                    setAssigneeFilter("");
-                    setLabelFilter("");
-                    setPriorityFilter("");
-                  }}
-                >
-                  Clear filters
-                </button>
+        <div className={flow.controls}>
+          <div className={flow.header}>
+            {compact ? (
+              <h2>My tasks</h2>
+            ) : (
+              <div className={flow.heading}>
+                <h1>{projectId ? "Tasks" : "My Tasks"}</h1>
+                <div className={flow.summary}>
+                  <progress
+                    aria-label="Task completion progress"
+                    value={completed}
+                    max={total || 1}
+                  />
+                  <span>
+                    {completed} of {total} complete
+                  </span>
+                </div>
               </div>
             )}
-            <div className={styles.viewTools} data-expanded="true">
-              <ToolPopover label="Display">
-                <div className={flow.display}>
-                  <StudioSelect
-                    aria-label="Group tasks"
-                    value={group}
-                    onChange={(e) => setGroup(e.target.value)}
+            {!compact && (
+              <div className={flow.views} role="tablist" aria-label="Task view">
+                {["LIST", "BOARD", "CALENDAR"].map((v) => (
+                  <button
+                    type="button"
+                    role="tab"
+                    title={v[0] + v.slice(1).toLowerCase()}
+                    aria-label={v[0] + v.slice(1).toLowerCase()}
+                    tabIndex={view === v ? 0 : -1}
+                    onKeyDown={(e) => {
+                      if (["ArrowLeft", "ArrowRight"].includes(e.key)) {
+                        e.preventDefault();
+                        const tabs = Array.from(
+                          e.currentTarget.parentElement!.querySelectorAll<HTMLButtonElement>(
+                            "button",
+                          ),
+                        );
+                        const index = tabs.indexOf(e.currentTarget);
+                        const next =
+                          tabs[
+                            (index +
+                              (e.key === "ArrowRight" ? 1 : tabs.length - 1)) %
+                              tabs.length
+                          ];
+                        next.focus();
+                        next.click();
+                      }
+                    }}
+                    key={v}
+                    aria-selected={view === v}
+                    onClick={() => {
+                      viewChanged.current = true;
+                      setView(v);
+                      setSelected([]);
+                      setSelecting(false);
+                      fetch("/api/workspace", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ view: v }),
+                      }).catch(() => {});
+                    }}
                   >
-                    {[
-                      ["NONE", "Group: None"],
-                      ["STATUS", "Group: Status"],
-                      ["ASSIGNEE", "Group: Assignee"],
-                      ["DUE", "Group: Due date"],
-                      ["PRIORITY", "Group: Priority"],
-                    ].map(([v, l]) => (
-                      <option key={v} value={v}>
-                        {l}
+                    {v === "LIST" ? (
+                      <List size={15} />
+                    ) : v === "BOARD" ? (
+                      <Columns3 size={15} />
+                    ) : (
+                      <CalendarDays size={15} />
+                    )}{" "}
+                    <span>{v[0] + v.slice(1).toLowerCase()}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {(!team || composing) && !readOnly && (
+              <button
+                ref={addButton}
+                type="button"
+                className={flow.add}
+                aria-expanded={composing}
+                aria-label={composing ? "Close task editor" : "Add task"}
+                aria-keyshortcuts={compact ? undefined : "N"}
+                title={
+                  composing
+                    ? "Close task editor"
+                    : compact
+                      ? "Add task"
+                      : "Add task (N)"
+                }
+                onClick={composing ? closeComposer : startComposing}
+              >
+                {composing ? (
+                  <X size={16} aria-hidden="true" />
+                ) : (
+                  <Plus size={16} aria-hidden="true" />
+                )}
+                <span>{composing ? "Close" : "Add task"}</span>
+              </button>
+            )}
+          </div>
+          <div className={flow.toolbar}>
+            {!projectId && !compact && (
+              <div className={flow.scope}>
+                <StudioSelect
+                  aria-label="My work scope"
+                  value={workScope}
+                  title="My work includes private tasks and project work you create, follow, own or have been proposed for."
+                  onChange={(e) => {
+                    setWorkScope(e.target.value);
+                    clearFilters();
+                  }}
+                >
+                  <option value="MY_WORK">My work</option>
+                  <option value="ASSIGNED">Assigned to me</option>
+                  <option value="CREATED">Created by me</option>
+                  <option value="FOLLOWING">Following</option>
+                </StudioSelect>
+              </div>
+            )}
+            <ScrollStrip
+              className={flow.filters}
+              role="group"
+              aria-label="Task filters"
+            >
+              {!compact &&
+                savedViews
+                  .filter((v) => v.pinned === true)
+                  .map((v) => (
+                    <button
+                      type="button"
+                      key={"pinned-" + v.name}
+                      onClick={() => applyView(v)}
+                      aria-pressed={matchesView(v)}
+                      title={v.name}
+                    >
+                      <Bookmark size={13} aria-hidden="true" />
+                      <span>{v.name}</span>
+                    </button>
+                  ))}
+              {(compact
+                ? ["OPEN", "OVERDUE", "COMPLETED"]
+                : [
+                    "ALL",
+                    "TODAY",
+                    "UPCOMING",
+                    "OVERDUE",
+                    ...(reviewCount || filter === "REVIEW" ? ["REVIEW"] : []),
+                    "COMPLETED",
+                    "CANCELLED",
+                  ]
+              ).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  aria-pressed={
+                    f === filter &&
+                    !savedViews.some((v) => v.pinned === true && matchesView(v))
+                  }
+                  onClick={() => setFilter(f)}
+                >
+                  {f === "REVIEW"
+                    ? `Needs review (${reviewCount})`
+                    : f[0] + f.slice(1).toLowerCase()}
+                </button>
+              ))}
+            </ScrollStrip>
+            {!compact && (
+              <div className={flow.tools}>
+                <label
+                  className={flow.search}
+                  data-active={!!search}
+                  title={search || "Search tasks (/)"}
+                >
+                  <Search size={16} aria-hidden="true" />
+                  <input
+                    ref={searchInput}
+                    aria-keyshortcuts="/"
+                    autoComplete="off"
+                    name="task-search"
+                    maxLength={200}
+                    type="search"
+                    aria-label="Search tasks"
+                    placeholder="Find a task…"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                </label>
+                <ToolPopover
+                  icon={<ListFilter size={16} aria-hidden="true" />}
+                  label={`Filters${activeFilters.length ? ` (${activeFilters.length})` : ""}`}
+                >
+                  {members.length > 0 && !projectId && (
+                    <StudioSelect
+                      aria-label="Tasks for"
+                      value={team}
+                      onChange={(e) => setTeam(e.target.value)}
+                    >
+                      <option value="">My tasks</option>
+                      {members.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name}
+                        </option>
+                      ))}
+                    </StudioSelect>
+                  )}
+                  {projectId && (
+                    <StudioSelect
+                      aria-label="Filter by assignee"
+                      value={assigneeFilter}
+                      onChange={(e) => setAssigneeFilter(e.target.value)}
+                    >
+                      <option value="">Everyone</option>
+                      {Array.from(
+                        new Set(items.map((t) => taskPresentation(t).person)),
+                      ).map((name) => (
+                        <option value={name} key={name}>
+                          {name}
+                        </option>
+                      ))}
+                    </StudioSelect>
+                  )}
+                  {!projectId && (
+                    <StudioSelect
+                      aria-label="Filter by project"
+                      value={projectFilter}
+                      onChange={(e) => setProjectFilter(e.target.value)}
+                    >
+                      <option value="">All projects</option>
+                      {Array.from(
+                        new Map(
+                          items
+                            .filter((t) => t.projectId)
+                            .map((t) => [t.projectId, t]),
+                        ).values(),
+                      ).map((t) => (
+                        <option key={t.projectId} value={t.projectId}>
+                          {t.projectName}
+                        </option>
+                      ))}
+                    </StudioSelect>
+                  )}
+                  <StudioSelect
+                    aria-label="Filter task priority"
+                    value={priorityFilter}
+                    onChange={(e) => setPriorityFilter(e.target.value)}
+                  >
+                    <option value="">All priorities</option>
+                    {["URGENT", "HIGH", "MEDIUM", "LOW"].map((p) => (
+                      <option key={p} value={p}>
+                        {p[0] + p.slice(1).toLowerCase()}
                       </option>
                     ))}
                   </StudioSelect>
                   <StudioSelect
-                    aria-label="Sort tasks"
-                    value={sort}
-                    onChange={(e) => setSort(e.target.value)}
+                    aria-label="Filter task labels"
+                    value={labelFilter}
+                    onChange={(e) => setLabelFilter(e.target.value)}
                   >
-                    <option value="DUE">Sort: Due date</option>
-                    <option value="TITLE">Sort: Task name</option>
-                    <option value="PRIORITY">Sort: Priority</option>
+                    <option value="">All labels</option>
+                    {labels.map((l) => (
+                      <option key={l}>{l}</option>
+                    ))}
                   </StudioSelect>
-
-                  <label>
-                    Row density
+                  <button className={styles.chip} onClick={clearFilters}>
+                    Clear filters
+                  </button>
+                </ToolPopover>
+                <ToolPopover
+                  label="Display"
+                  icon={<SlidersHorizontal size={16} aria-hidden="true" />}
+                >
+                  <div className={flow.display}>
                     <StudioSelect
-                      aria-label="Task density"
-                      value={density}
-                      onChange={(e) => setDensity(e.target.value)}
+                      aria-label="Group tasks"
+                      value={group}
+                      onChange={(e) => setGroup(e.target.value)}
                     >
-                      <option value="COMFORTABLE">Comfortable</option>
-                      <option value="COMPACT">Compact</option>
+                      {[
+                        ["NONE", "Group: None"],
+                        ["STATUS", "Group: Status"],
+                        ["ASSIGNEE", "Group: Assignee"],
+                        ["DUE", "Group: Due date"],
+                        ["PRIORITY", "Group: Priority"],
+                      ].map(([v, l]) => (
+                        <option key={v} value={v}>
+                          {l}
+                        </option>
+                      ))}
                     </StudioSelect>
-                  </label>
-                </div>
-              </ToolPopover>
-              <ToolPopover label="Saved views">
-                <div className={styles.stack}>
-                  {savedViews.map((v) => (
-                    <button
-                      className={styles.chip}
-                      key={v.name}
-                      onClick={() => {
-                        setWorkScope(v.workScope || "MY_WORK");
-                        setView(v.view);
-                        setGroup(v.group);
-                        setDensity(v.density);
-                        setSort(v.sort);
-                        setSearch(v.search);
-                        setFilter(v.filter);
-                        setLabelFilter(v.labelFilter || "");
-                        setPriorityFilter(v.priorityFilter || "");
-                        setProjectFilter(v.projectFilter || "");
-                        setAssigneeFilter(v.assigneeFilter || "");
-                      }}
+                    <StudioSelect
+                      aria-label="Sort tasks"
+                      value={sort}
+                      onChange={(e) => setSort(e.target.value)}
                     >
-                      {v.name}
-                    </button>
-                  ))}
-                  <div className={styles.inline}>
-                    <input
-                      aria-label="Save view as"
-                      placeholder="Name this view"
-                      maxLength={40}
-                      value={viewName}
-                      onChange={(e) => setViewName(e.target.value)}
-                    />
-                    <Button
-                      secondary
-                      disabled={!viewName.trim() || savedViews.length >= 10}
-                      onClick={saveView}
-                    >
-                      Save view
-                    </Button>
+                      <option value="DUE">Sort: Due date</option>
+                      <option value="TITLE">Sort: Task name</option>
+                      <option value="PRIORITY">Sort: Priority</option>
+                    </StudioSelect>
+
+                    <label>
+                      Row density
+                      <StudioSelect
+                        aria-label="Task density"
+                        value={density}
+                        onChange={(e) => setDensity(e.target.value)}
+                      >
+                        <option value="COMFORTABLE">Comfortable</option>
+                        <option value="COMPACT">Compact</option>
+                      </StudioSelect>
+                    </label>
                   </div>
-                </div>
-              </ToolPopover>
-            </div>
-          </>
+                </ToolPopover>
+                <ToolPopover
+                  label="Saved views"
+                  icon={<Bookmark size={16} aria-hidden="true" />}
+                  open={savedMenu}
+                  onOpenChange={setSavedMenu}
+                >
+                  <div className={styles.stack}>
+                    {viewError && <p role="alert">{viewError}</p>}
+                    {!savedReady && !viewError && <p>Loading views…</p>}
+                    {savedViews.map((v) => (
+                      <div key={v.name} className={flow.saved}>
+                        <button
+                          className={styles.chip}
+                          onClick={() => applyView(v)}
+                        >
+                          {v.name}
+                        </button>
+                        <button
+                          title={v.pinned ? "Unpin view" : "Pin as tab"}
+                          aria-label={(v.pinned ? "Unpin " : "Pin ") + v.name}
+                          disabled={saveBusy}
+                          aria-pressed={v.pinned === true}
+                          onClick={() =>
+                            persistViews(
+                              savedViews.map((item) =>
+                                item === v ? { ...v, pinned: !v.pinned } : item,
+                              ),
+                            )
+                          }
+                        >
+                          <Pin size={15} aria-hidden="true" />
+                        </button>
+                        <button
+                          title="Remove saved view"
+                          aria-label={"Remove " + v.name}
+                          disabled={saveBusy}
+                          onClick={async () => {
+                            if (
+                              await feedback.confirm(
+                                `Remove the saved view “${v.name}”? Your tasks will stay in place.`,
+                              )
+                            )
+                              await persistViews(
+                                savedViews.filter((item) => item !== v),
+                              );
+                          }}
+                        >
+                          <Trash2 size={15} aria-hidden="true" />
+                        </button>
+                      </div>
+                    ))}
+                    {team ? (
+                      <p>Return to your tasks to save a view.</p>
+                    ) : (
+                      <form
+                        className={styles.stack}
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const name = viewName.trim();
+                          if (
+                            !name ||
+                            savedViews.length >= 10 ||
+                            savedViews.some((v) => v.name === name)
+                          )
+                            return;
+                          void persistViews([
+                            ...savedViews,
+                            { name, ...currentView, pinned: true },
+                          ]);
+                        }}
+                      >
+                        <input
+                          aria-label="Save view as"
+                          placeholder="Name this view…"
+                          autoComplete="off"
+                          maxLength={40}
+                          value={viewName}
+                          onChange={(e) => setViewName(e.target.value)}
+                        />
+                        {savedViews.some((v) => v.name === viewName.trim()) && (
+                          <small>Choose a different name.</small>
+                        )}
+                        {savedViews.length >= 10 && (
+                          <small>Remove a saved view to make room.</small>
+                        )}
+                        <Button
+                          secondary
+                          type="submit"
+                          disabled={
+                            !savedReady ||
+                            saveBusy ||
+                            !viewName.trim() ||
+                            savedViews.length >= 10 ||
+                            savedViews.some((v) => v.name === viewName.trim())
+                          }
+                        >
+                          Save view
+                        </Button>
+                      </form>
+                    )}
+                  </div>
+                </ToolPopover>
+                {view === "LIST" &&
+                  !readOnly &&
+                  !!visible.length &&
+                  !selecting && (
+                    <button
+                      className={flow.selectToggle}
+                      title="Select tasks"
+                      aria-label="Select tasks"
+                      onClick={() => setSelecting(true)}
+                    >
+                      <SquareCheck size={16} aria-hidden="true" />
+                    </button>
+                  )}
+              </div>
+            )}
+            {compact && (
+              <Link href="/waiting" className={flow.full}>
+                All tasks <ArrowUpRight size={14} aria-hidden="true" />
+              </Link>
+            )}
+          </div>
+        </div>
+        {!!activeFilters.length && !compact && (
+          <div className={styles.activeFilters}>
+            <span>{activeFilters.join(" · ")}</span>
+            <button onClick={clearFilters}>Clear filters</button>
+          </div>
         )}
-        {!team && !readOnly && (
+        {composing && !readOnly && (
           <TaskComposer
             projectId={projectId}
-            onCreated={(task) => {
-              setCreated(task);
+            initial={drafts?.get(draftKey)}
+            onDraft={keepDraft}
+            onCreated={() => {
+              keepDraft(null);
               setNotice("");
-              setFilter("ALL");
+              setFilter(compact ? "OPEN" : "ALL");
               setSearch("");
-              setProjectFilter("");
+              clearFilters();
+              setCollapsed([]);
               setWorkScope("MY_WORK");
             }}
           />
@@ -955,14 +1154,10 @@ export function TaskWorkspace({
             data-kind={notice.includes("Awaiting") ? "pending" : "success"}
           >
             {notice}
-            {created?.id && (
-              <button onClick={() => panel.open(created)}>Open task</button>
-            )}
             <button
               aria-label="Dismiss task notification"
               onClick={() => {
                 setNotice("");
-                setCreated(null);
               }}
             >
               Dismiss
@@ -977,38 +1172,35 @@ export function TaskWorkspace({
             </Button>
           </div>
         )}
-        {!compact && view === "LIST" && !readOnly && !!visible.length && (
-          <div className={selected.length ? flow.bulk : flow.selectionBar}>
-            {!selecting ? (
-              <button onClick={() => setSelecting(true)}>Select tasks</button>
-            ) : (
-              <label>
-                <input
-                  type="checkbox"
-                  aria-label="Select visible tasks"
-                  className={flow.selection}
-                  title="Select up to 20 filtered tasks"
-                  checked={
-                    !!visible.length &&
-                    visible
-                      .slice(0, 20)
-                      .every((t) => selected.includes(t.scope + t.id))
-                  }
-                  onChange={(e) =>
-                    setSelected(
-                      e.target.checked
-                        ? visible.slice(0, 20).map((t) => t.scope + t.id)
-                        : [],
-                    )
-                  }
-                />
-                Select up to 20 tasks
-              </label>
-            )}
+        {!compact && view === "LIST" && !readOnly && selecting && (
+          <div className={flow.bulk}>
+            <label>
+              <input
+                type="checkbox"
+                aria-label="Select visible tasks"
+                className={flow.selection}
+                disabled={bulkBusy || !rendered.length}
+                title="Select up to 20 visible tasks"
+                checked={
+                  !!rendered.length &&
+                  rendered
+                    .slice(0, 20)
+                    .every((t) => selected.includes(t.scope + t.id))
+                }
+                onChange={(e) =>
+                  setSelected(
+                    e.target.checked
+                      ? rendered.slice(0, 20).map((t) => t.scope + t.id)
+                      : [],
+                  )
+                }
+              />
+              Select up to 20 tasks
+            </label>
             <span>
               {selectedTasks.length
                 ? `${selectedTasks.length} selected`
-                : `${visible.length} tasks`}
+                : `${rendered.length} visible`}
             </span>
             {!!selectedTasks.length && (
               <>
@@ -1032,16 +1224,17 @@ export function TaskWorkspace({
                 >
                   Move selected to Trash
                 </Button>
-                <button
-                  onClick={() => {
-                    setSelected([]);
-                    setSelecting(false);
-                  }}
-                >
-                  Done
-                </button>
               </>
             )}
+            <button
+              disabled={bulkBusy}
+              onClick={() => {
+                setSelected([]);
+                setSelecting(false);
+              }}
+            >
+              Done
+            </button>
           </div>
         )}
         {loading ? (
@@ -1114,27 +1307,61 @@ export function TaskWorkspace({
                           title={
                             taskPresentation(t).dateRequested
                               ? "Requested date · awaiting manager confirmation"
-                              : undefined
+                              : t.title
                           }
                           onClick={() => open(t)}
                         >
                           {t.title}
+                          {taskPresentation(t).dateRequested && (
+                            <small className={flow.hint}>Requested</small>
+                          )}
                         </button>
                       ))}
                   </div>
                 ))}
               </div>
             </div>
-            <p className={styles.muted}>
-              {filtered.filter((t) => !taskPresentation(t).date).length} tasks
-              without a date. Switch to List to see them.
-            </p>
+            <div className={flow.agenda} aria-label="Agenda">
+              {days.map((d) =>
+                visible
+                  .filter((t) => taskPresentation(t).date === d)
+                  .map((t) => (
+                    <button key={t.id} onClick={() => open(t)}>
+                      <span>
+                        {formatBusinessDate(d)}
+                        {taskPresentation(t).dateRequested && (
+                          <small className={flow.hint}>Requested</small>
+                        )}
+                      </span>
+                      <span>{t.title}</span>
+                    </button>
+                  )),
+              )}
+            </div>
+            {filtered.some((t) => !taskPresentation(t).date) && (
+              <p className={styles.muted}>
+                {filtered.filter((t) => !taskPresentation(t).date).length}{" "}
+                without a date. Switch to List to see them.
+              </p>
+            )}
           </>
         ) : !visible.length ? (
-          <EmptyState
-            title="No tasks in this view"
-            description="Add a task or choose a different filter."
-          />
+          !error && (
+            <EmptyState
+              title={
+                filter === "OVERDUE"
+                  ? "No overdue tasks"
+                  : filter === "TODAY"
+                    ? "Nothing due today"
+                    : "No tasks in this view"
+              }
+              description={
+                readOnly || team
+                  ? "Try a different filter."
+                  : "Use Add task or choose another filter."
+              }
+            />
+          )
         ) : view === "BOARD" && !compact ? (
           <StudioBoard
             items={visible}
@@ -1159,13 +1386,15 @@ export function TaskWorkspace({
                   <button
                     className={flow.group}
                     aria-expanded={!collapsed.includes(heading)}
-                    onClick={() =>
+                    disabled={bulkBusy}
+                    onClick={() => {
+                      setSelected([]);
                       setCollapsed((c) =>
                         c.includes(heading)
                           ? c.filter((h) => h !== heading)
                           : [...c, heading],
-                      )
-                    }
+                      );
+                    }}
                   >
                     <ChevronDown size={14} />
                     {heading}
@@ -1173,187 +1402,235 @@ export function TaskWorkspace({
                   </button>
                 )}
                 {!collapsed.includes(heading) && (
-                  <div className={styles.list}>
-                    <div className={styles.listHeader}>
+                  <div className={flow.list}>
+                    <div className={flow.listHeader}>
                       <span />
                       <span>Task name</span>
                       <span>Assignee</span>
                       <span>Due date</span>
                       <span>Status</span>
                     </div>
-                    {tasks.map((t) => (
-                      <motion.div
-                        layout={!reduce}
-                        transition={{ layout: { duration: 0.22 } }}
-                        className={styles.row}
-                        data-child={!!t.parentTaskId}
-                        data-selected={
-                          panel.selectedId === t.id ||
-                          selected.includes(t.scope + t.id)
-                        }
-                        key={t.scope + t.id}
-                      >
-                        {t.status === "PENDING_ASSIGNMENT" ? (
-                          <span
-                            className={styles.pendingAssignment}
-                            role="img"
-                            aria-label="Awaiting manager assignment"
-                          >
-                            ◷
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            className={styles.completeCircle}
-                            aria-label={`${t.status === "COMPLETED" ? "Reopen" : "Complete"} ${t.title}`}
-                            disabled={
-                              readOnly ||
-                              pending.includes(t.scope + t.id) ||
-                              !canMove(
-                                t,
-                                t.status === "COMPLETED" ? "TODO" : "COMPLETED",
-                              )
-                            }
-                            aria-busy={pending.includes(t.scope + t.id)}
-                            onClick={() =>
-                              move(
-                                t,
-                                t.status === "COMPLETED" ? "TODO" : "COMPLETED",
-                              )
-                            }
-                          >
-                            {t.status === "COMPLETED" ? "✓" : "○"}
-                          </button>
-                        )}
-                        <div className={styles.titleCell}>
-                          {!compact && !readOnly && selecting && (
-                            <input
-                              className={flow.selection}
-                              type="checkbox"
-                              aria-label={`Select task ${t.title}`}
-                              title={`Select ${t.title}`}
-                              checked={selected.includes(t.scope + t.id)}
-                              disabled={bulkBusy}
-                              onChange={(e) =>
-                                setSelected((c) =>
-                                  e.target.checked
-                                    ? c.length < 20
-                                      ? [...c, t.scope + t.id]
-                                      : c
-                                    : c.filter((id) => id !== t.scope + t.id),
-                                )
-                              }
-                            />
-                          )}
-                          <button
-                            className={[
-                              styles.taskTitle,
-                              t.status === "COMPLETED" ? styles.done : "",
-                            ].join(" ")}
-                            aria-label={t.title}
-                            aria-description={
-                              t.projectName ||
-                              (!projectId ? "Private task" : undefined)
-                            }
-                            onClick={() => open(t)}
-                          >
-                            {t.title}
-                            <small>
-                              {t.parentTaskId
-                                ? `↳ ${t.parentTitle || items.find((p) => p.id === t.parentTaskId)?.title || "Subtask"}`
-                                : t.projectName ||
-                                  (!projectId ? "Only me" : "")}
-                            </small>
-                            {t.priority && t.priority !== "MEDIUM" && (
-                              <span
-                                className={flow.priority}
-                                data-priority={t.priority}
-                              >
-                                {t.priority.toLowerCase()}
-                              </span>
-                            )}
-                            {t.labels?.map((l) => (
-                              <span className={styles.projectChip} key={l}>
-                                {l}
-                              </span>
-                            ))}
-                          </button>
-                          <InlineTask task={t} field="title">
-                            <span aria-hidden="true">✎</span>
-                          </InlineTask>
-                        </div>
-                        <span className={styles.assignee}>
-                          <InlineTask
-                            task={t}
-                            field="assignee"
-                            members={participants}
-                          >
-                            <span className={flow.identity}>
-                              <Avatar name={taskPresentation(t).person} />
-                              <span>
-                                {taskPresentation(t).person}
-                                {t.status === "PENDING_ASSIGNMENT" && (
-                                  <small className={flow.hint}>
-                                    Requested · awaiting manager
-                                  </small>
-                                )}
-                              </span>
-                            </span>
-                          </InlineTask>
-                        </span>
-                        <span
-                          className={
-                            t.dueDate &&
-                            t.dueDate < today &&
-                            !["COMPLETED", "CANCELLED"].includes(t.status)
-                              ? styles.overdue
-                              : styles.muted
+                    {tasks.map((t) => {
+                      const info = taskPresentation(t);
+                      const done = t.status === "COMPLETED";
+                      const completeTarget = done ? "TODO" : "COMPLETED";
+                      const overdue =
+                        t.dueDate &&
+                        t.dueDate < today &&
+                        !done &&
+                        t.status !== "CANCELLED";
+                      return (
+                        <motion.div
+                          layout={!reduce}
+                          transition={{ layout: { duration: 0.22 } }}
+                          className={flow.row}
+                          data-status={t.status}
+                          data-child={!!t.parentTaskId}
+                          data-selected={
+                            panel.selectedId === t.id ||
+                            selected.includes(t.scope + t.id)
                           }
+                          key={t.scope + t.id}
                         >
-                          <InlineTask task={t} field="due">
-                            {taskPresentation(t).date
-                              ? formatBusinessDate(taskPresentation(t).date!)
-                              : "No date"}
-                            {taskPresentation(t).dateRequested && (
-                              <small className={flow.hint}>
-                                Requested date
-                              </small>
-                            )}
-                          </InlineTask>
-                        </span>
-                        <span
-                          className={[styles.muted, styles.status].join(" ")}
-                        >
-                          {taskPresentation(t).status}
-                          {t.status === "PENDING_ASSIGNMENT" && (
-                            <small className={flow.hint}>
-                              {t.managerName
-                                ? `Review: ${t.managerName}`
-                                : "Project manager review"}
-                            </small>
+                          {info.requested ? (
+                            <span
+                              className={flow.complete}
+                              role="img"
+                              aria-label="Awaiting manager assignment"
+                            >
+                              <Clock3 size={17} aria-hidden="true" />
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              className={`${styles.completeCircle} ${flow.complete}`}
+                              aria-label={`${done ? "Reopen" : "Complete"} ${t.title}`}
+                              disabled={!canMove(t, completeTarget)}
+                              title={
+                                t.waitingDependencies
+                                  ? "Finish prerequisite tasks first"
+                                  : undefined
+                              }
+                              aria-busy={pending.includes(t.scope + t.id)}
+                              onClick={() => move(t, completeTarget)}
+                            >
+                              {done ? (
+                                <CircleCheck size={18} aria-hidden="true" />
+                              ) : (
+                                <Circle size={17} aria-hidden="true" />
+                              )}
+                            </button>
                           )}
-                          {t.status === "PENDING_ASSIGNMENT" &&
-                            t.allowedActions?.assign && (
-                              <button
-                                className={flow.review}
-                                onClick={() =>
-                                  panel.open({ ...t, target: "ASSIGN" })
+                          <div className={flow.titleCell}>
+                            {!compact && !readOnly && selecting && (
+                              <input
+                                className={flow.selection}
+                                type="checkbox"
+                                aria-label={`Select task ${t.title}`}
+                                title={`Select ${t.title}`}
+                                checked={selected.includes(t.scope + t.id)}
+                                disabled={
+                                  bulkBusy ||
+                                  (selected.length >= 20 &&
+                                    !selected.includes(t.scope + t.id))
                                 }
-                              >
-                                Review assignment
-                              </button>
+                                onChange={(e) =>
+                                  setSelected((c) =>
+                                    e.target.checked
+                                      ? c.length < 20
+                                        ? [...c, t.scope + t.id]
+                                        : c
+                                      : c.filter((id) => id !== t.scope + t.id),
+                                  )
+                                }
+                              />
                             )}
-                        </span>
-                      </motion.div>
-                    ))}
+                            <button
+                              className={flow.taskTitle}
+                              aria-label={t.title}
+                              aria-description={
+                                t.projectName ||
+                                (!projectId ? "Private task" : undefined)
+                              }
+                              onClick={() => open(t)}
+                            >
+                              <span className={flow.name}>{t.title}</span>
+                              <span className={flow.tags}>
+                                {t.parentTaskId && (
+                                  <span>
+                                    <CornerDownRight
+                                      size={12}
+                                      aria-hidden="true"
+                                    />
+                                    {t.parentTitle ||
+                                      items.find((p) => p.id === t.parentTaskId)
+                                        ?.title ||
+                                      "Subtask"}
+                                  </span>
+                                )}
+                                {!projectId && (
+                                  <span>
+                                    {t.scope === "PERSONAL" ? (
+                                      <>
+                                        <LockKeyhole
+                                          size={11}
+                                          aria-hidden="true"
+                                        />
+                                        Only me
+                                      </>
+                                    ) : (
+                                      t.projectName
+                                    )}
+                                  </span>
+                                )}
+                                {t.priority && t.priority !== "MEDIUM" && (
+                                  <span
+                                    className={flow.priority}
+                                    data-priority={t.priority}
+                                  >
+                                    {t.priority.toLowerCase()}
+                                  </span>
+                                )}
+                                {t.isMilestone && (
+                                  <span>
+                                    <Diamond size={12} aria-hidden="true" />
+                                    Milestone
+                                  </span>
+                                )}
+                                {!!t.waitingDependencies && !done && (
+                                  <span>
+                                    <GitBranch size={12} aria-hidden="true" />
+                                    Waiting on {t.waitingDependencies}
+                                  </span>
+                                )}
+                                {!!t.unblocksCount && !done && (
+                                  <span>
+                                    <GitBranch size={12} aria-hidden="true" />
+                                    Unblocks {t.unblocksCount}
+                                  </span>
+                                )}
+                                {t.labels?.map((l) => (
+                                  <span className={styles.projectChip} key={l}>
+                                    {l}
+                                  </span>
+                                ))}
+                              </span>
+                            </button>
+                            <InlineTask
+                              task={t}
+                              field="title"
+                              readOnly={readOnly}
+                            >
+                              <Pencil size={13} aria-hidden="true" />
+                            </InlineTask>
+                          </div>
+                          <span className={flow.assignee}>
+                            <InlineTask
+                              task={t}
+                              field="assignee"
+                              readOnly={readOnly}
+                            >
+                              <span className={flow.identity}>
+                                {info.person === "No person selected" ? (
+                                  <UserRound size={16} aria-hidden="true" />
+                                ) : (
+                                  <Avatar name={info.person} />
+                                )}
+                                <span>
+                                  {info.person}
+                                  {info.requested && t.proposedAssigneeName && (
+                                    <small className={flow.hint}>
+                                      Requested
+                                    </small>
+                                  )}
+                                </span>
+                              </span>
+                            </InlineTask>
+                          </span>
+                          <span className={flow.due} data-overdue={!!overdue}>
+                            <InlineTask
+                              task={t}
+                              field="due"
+                              readOnly={readOnly}
+                            >
+                              {info.date
+                                ? formatBusinessDate(info.date)
+                                : "No date"}
+                              {info.dateRequested && (
+                                <small className={flow.hint}>
+                                  Requested date
+                                </small>
+                              )}
+                            </InlineTask>
+                          </span>
+                          <span className={flow.status}>
+                            <span>{info.status}</span>
+                            {info.requested &&
+                              (t.allowedActions?.assign && !readOnly ? (
+                                <button
+                                  className={flow.review}
+                                  onClick={() =>
+                                    panel.open({ ...t, target: "ASSIGN" })
+                                  }
+                                >
+                                  Review assignment
+                                </button>
+                              ) : (
+                                <small className={flow.hint}>
+                                  {t.managerName
+                                    ? t.managerName + " to confirm"
+                                    : "Manager to confirm"}
+                                </small>
+                              ))}
+                          </span>
+                        </motion.div>
+                      );
+                    })}
                   </div>
                 )}
               </section>
             ))}
           </div>
-        )}
-        {compact && filtered.length > 6 && (
-          <a href="/waiting">View all {filtered.length} tasks</a>
         )}
       </section>
     </MotionConfig>
