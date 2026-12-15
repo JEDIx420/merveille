@@ -1,0 +1,41 @@
+{
+  "date": "2026-12-15",
+  "sourceCommit": "74a7908",
+  "local": {
+    "unitTests": 244,
+    "workerdGroups": 19,
+    "privateHttp": 20,
+    "serviceBackedBrowserChecks": 221,
+    "studioRefresh": 112,
+    "studioWorkspace": 282,
+    "delayedLoading": 58,
+    "broadRenderedRecords": {
+      "light": 145,
+      "dark": 145
+    }
+  },
+  "hosted": {
+    "preview": "https://studio-merveille-web-staging.rhelo-bible.workers.dev",
+    "version": "3a8f9577-88b8-4acc-85f0-47d3724f09dd",
+    "accessRedirects": 20,
+    "invitedChromeReadOnly": true,
+    "liveTaskList": [
+      {
+        "width": 1470,
+        "height": 745,
+        "firstTitleY": 208,
+        "visibleTitles": 5,
+        "overflow": false
+      },
+      {
+        "width": 390,
+        "height": 844,
+        "firstTitleY": 229,
+        "visibleTitles": 5,
+        "overflow": false
+      }
+    ],
+    "originalUatUnchanged": true,
+    "teamAcceptance": "not-run"
+  }
+}
