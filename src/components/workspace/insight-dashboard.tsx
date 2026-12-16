@@ -72,6 +72,8 @@ function Schedule({
 function recommendation(task: InsightTask, today: string) {
   const detail = taskInsight(task, today);
   const manager = task.managerName || "the project manager";
+  if (detail.pending && !detail.review && task.reminderToday)
+    return `A reminder is in ${manager}’s Inbox today. You can check the request or add a comment.`;
   if (pastRequest(task, today)) {
     const date = formatBusinessDate(task.proposedDueDate!);
     return detail.review
@@ -159,7 +161,7 @@ function NextStep({ tasks, today, reset }: { tasks: InsightTask[]; today: string
             <button
               onClick={() => panel.open({ id: task.id, scope: task.scope, target: detail.target })}
             >
-              {detail.review ? "Review request" : detail.pending ? "Open request" : "View task"}
+              {detail.review ? "Review request" : detail.target ? detail.action : detail.pending ? "Open request" : "View task"}
               <ArrowRight size={15} aria-hidden="true" />
             </button>
             <span>{task.scope === "PERSONAL" ? "Private task" : task.projectName}</span>

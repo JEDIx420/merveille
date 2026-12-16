@@ -83,3 +83,19 @@
   .conflict button { min-height:0; }
   .bottlenecks button { gap:8px; }
 }
+.byStage {margin-bottom:18px}
+.phase {border-left:2px solid var(--ui-divider);padding-left:15px;margin-bottom:15px;min-width:0}
+.phase[data-current=true]{border-left-color:var(--studio-teal)}
+.phase>header,.phase h2,.move {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.phase>header {background:var(--ui-surface-subtle);border-radius:8px;padding:7px 11px;min-height:46px}
+.phase h2{min-width:0;flex:1 1 230px;flex-wrap:nowrap}
+.phase h2 span{height:24px;width:24px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--ui-surface);font-size:var(--type-caption)}
+.phase[data-current=true] h2 span{color:var(--studio-teal);background:var(--studio-teal-bg)}
+.phase small,.move{font-size:var(--type-caption);color:var(--ui-text-secondary)}
+.phase button[aria-label^="Add task"]{font-size:var(--type-small);border:0;color:var(--ui-link);min-height:32px;padding:3px 6px}
+.phase .axis {margin-top:8px}
+.phase:has(.move) .row {border-bottom:0;padding-bottom:3px}
+.move{padding:4px 0 10px;border-bottom:1px solid var(--ui-divider)}
+.move>span:last-child{flex:0 1 230px;min-width:0}
+.move [data-studio-select]{font-size:var(--type-small)}
+@media(max-width:650px){.phase{padding-left:9px}.phase>header{gap:4px 12px}.phase h2{flex-basis:100%}.phase button[aria-label^="Add task"]{margin-left:auto;min-height:44px}.move>span:last-child{flex:auto}}

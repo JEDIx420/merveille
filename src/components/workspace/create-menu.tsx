@@ -94,7 +94,12 @@ export function CreateMenu({ internal }: { internal: boolean }) {
                   setOpen(false);
                   if (path === href && action) {
                     e.preventDefault();
-                    window.dispatchEvent(new Event("workspace:" + action));
+                    // The shell can hydrate before Inbox or My Tasks. If no
+                    // mounted composer handles this yet, use its arrival URL.
+                    const unhandled = window.dispatchEvent(
+                      new Event("workspace:" + action, { cancelable: true }),
+                    );
+                    if (unhandled) window.location.assign(e.currentTarget.href);
                   }
                 }}
               >

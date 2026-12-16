@@ -1075,9 +1075,9 @@ export class DashboardService {
 
     const nextMilestone = await db
       .prepare(
-        "SELECT name,planned_completion_date AS targetDate FROM project_stages WHERE project_id=? AND status!='COMPLETED' ORDER BY stage_order LIMIT 1",
+        "SELECT name,planned_completion_date AS targetDate FROM project_stages WHERE project_id=? AND status!='COMPLETED' ORDER BY name=? DESC, status='IN_PROGRESS' DESC, stage_order LIMIT 1",
       )
-      .bind(projectId)
+      .bind(projectId,project.stage)
       .first<any>();
     // 1. Published progress updates ONLY (AC-022, AC-053)
     const updatesRes = await db

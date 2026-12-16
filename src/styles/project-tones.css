@@ -1,0 +1,71 @@
+/* Personal labels and project marks share one foreground/surface pair.
+   The Colorways 177 pigments are also used in the studio illustration. */
+:root {
+  --orchard: #802626;
+  --citrine: #96874d;
+  --dusk: #b5b1d8;
+}
+[data-project-tone="orchard"] {
+  --project-ink: light-dark(var(--orchard), #ffadbb);
+  --project-wash: light-dark(#f9e4e7, #4a242d);
+}
+[data-project-tone="coral"] {
+  --project-ink: var(--studio-coral);
+  --project-wash: var(--studio-coral-bg);
+}
+[data-project-tone="apricot"] {
+  --project-ink: light-dark(#944009, #ffba84);
+  --project-wash: light-dark(#ffe9da, #472f20);
+}
+[data-project-tone="honey"] {
+  --project-ink: light-dark(#7b4c00, #ffcf73);
+  --project-wash: light-dark(#fff0cf, #44341e);
+}
+[data-project-tone="citrine"] {
+  --project-ink: light-dark(#625815, #e6d384);
+  --project-wash: light-dark(#f5f0d7, #3e3928);
+}
+[data-project-tone="sage"] {
+  --project-ink: light-dark(#40612e, #b6da93);
+  --project-wash: light-dark(#e3f1dd, #303f29);
+}
+[data-project-tone="teal"] {
+  --project-ink: var(--studio-teal);
+  --project-wash: var(--studio-teal-bg);
+}
+[data-project-tone="lagoon"] {
+  --project-ink: light-dark(#00606b, #78deda);
+  --project-wash: light-dark(#d5f2f4, #1d4044);
+}
+[data-project-tone="sky"] {
+  --project-ink: var(--studio-sky);
+  --project-wash: var(--studio-sky-bg);
+}
+[data-project-tone="blue"] {
+  --project-ink: light-dark(#25529a, #95bdff);
+  --project-wash: light-dark(#e5eeff, #243757);
+}
+[data-project-tone="indigo"] {
+  --project-ink: light-dark(#4045a0, #a7b0ff);
+  --project-wash: light-dark(#e7e9ff, #30345b);
+}
+[data-project-tone="dusk"] {
+  --project-ink: light-dark(#534e80, var(--dusk));
+  --project-wash: light-dark(#eeecf9, #333045);
+}
+[data-project-tone="lavender"] {
+  --project-ink: var(--studio-lavender);
+  --project-wash: var(--studio-lavender-bg);
+}
+[data-project-tone="orchid"] {
+  --project-ink: light-dark(#823792, #e7a1ff);
+  --project-wash: light-dark(#f9e6fc, #47294d);
+}
+[data-project-tone="rose"] {
+  --project-ink: light-dark(#923264, #f3acd3);
+  --project-wash: light-dark(#fde7f1, #482738);
+}
+[data-project-tone="slate"] {
+  --project-ink: light-dark(#48596c, #bccbdb);
+  --project-wash: light-dark(#e6ecf1, #323c48);
+}

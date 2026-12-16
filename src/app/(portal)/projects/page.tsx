@@ -2,11 +2,13 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { ProjectMark } from "@/components/workspace/studio-controls";
+import { ClientShare } from "@/components/workspace/client-share";
 import { useProjectRefresh } from "@/components/workspace/progress";
 import {
   ArrowUpRight,
   Star,
   Columns3,
+  Layers,
   List,
   LayoutGrid,
   Tag,
@@ -180,9 +182,6 @@ function ProjectPortfolio() {
     );
   }
   function projectCard(p: any) {
-    const stageIndex = PROJECT_STAGES.indexOf(
-      stageName(p) as (typeof PROJECT_STAGES)[number],
-    );
     return (
       <article
         key={p.id}
@@ -193,6 +192,7 @@ function ProjectPortfolio() {
           <div className={styles.projectHeading}>
             <span className={styles.muted}>{p.code}</span>
             <Link
+              className={portfolio.openProject}
               href={`/projects/${p.id}/${internal(p) ? "tasks" : "overview"}`}
               title={p.name}
             >
@@ -217,8 +217,9 @@ function ProjectPortfolio() {
           {internal(p) && (!p.is_archived ? (
             <button
               className={portfolio.category}
+              data-tour="project-category"
               aria-label={`${p.category ? "Edit category for" : "Add category to"} ${p.name}${p.category ? ", " + p.category.name : ""}`}
-              data-tone={p.category?.color}
+              data-project-tone={p.category?.color}
               onClick={() => setEditing(p)}
               type="button"
             >
@@ -226,7 +227,7 @@ function ProjectPortfolio() {
               {p.category?.name || "Add category"}
             </button>
           ) : p.category && (
-            <span className={portfolio.category} data-tone={p.category.color}>{p.category.name}</span>
+            <span className={portfolio.category} data-project-tone={p.category.color}>{p.category.name}</span>
           ))}
           {view !== "BOARD" && (
             <span className={styles.stageBadge}>{stageName(p)}</span>
@@ -302,46 +303,44 @@ function ProjectPortfolio() {
             )}
           </div>
         )}
-        {hasCapability(principal, "MANAGER", p.id) &&
-          !p.is_archived &&
-          stageIndex >= 0 && (
-            <Link
-              className={styles.reviewStage}
-              href={`/projects/${p.id}/overview#project-stages`}
-            >
-              Review stage <ArrowUpRight size={13} aria-hidden />
-            </Link>
-          )}
+        {internal(p) && (
+          <div className={portfolio.shareActions}>
+            <ClientShare project={p} compact />
+            {hasCapability(principal, "MANAGER", p.id) && !p.is_archived && (
+              <Link
+                className={styles.reviewStage}
+                href={`/projects/${p.id}/overview#project-stages`}
+              >
+                Review stage <ArrowUpRight size={13} aria-hidden />
+              </Link>
+            )}
+          </div>
+        )}
       </article>
     );
   }
-  const stages = [
-    ...knownStages,
-    ...Array.from(new Set(filtered.map(stageName))).filter(
-      (s) => !knownStages.includes(s),
-    ),
-  ].map((stage, i) => ({
-    stage,
-    number: i + 1,
-    rows: filtered.filter((p) => stageName(p) === stage),
-  }));
-  const occupied = stages.filter((s) => s.rows.length);
-  const empty = stages.filter((s) => !s.rows.length);
-  function lane({ stage, number, rows }: (typeof stages)[number]) {
+  // Stage order belongs to each project's plan. Group the portfolio by the
+  // current stage without suggesting that every project follows the same steps.
+  const byStage = new Map<string, typeof filtered>();
+  for (const project of filtered) {
+    const name = stageName(project);
+    const rows = byStage.get(name);
+    if (rows) rows.push(project);
+    else byStage.set(name, [project]);
+  }
+  function lane(stage: string) {
+    const rows = byStage.get(stage);
+    if (!rows) return null;
     return (
       <section className={portfolio.stage} key={stage} aria-label={stage}>
         <header>
-          <span className={portfolio.number}>
-            {String(number).padStart(2, "0")}
+          <span className={portfolio.stageIcon}>
+            <Layers size={16} aria-hidden />
           </span>
           <h2>{stage}</h2>
           <span className={portfolio.count}>{rows.length}</span>
         </header>
-        {rows.length ? (
-          <div className={portfolio.contents}>{rows.map(projectCard)}</div>
-        ) : (
-          <p>No projects at this stage</p>
-        )}
+        <div className={portfolio.contents}>{rows.map(projectCard)}</div>
       </section>
     );
   }
@@ -413,7 +412,7 @@ function ProjectPortfolio() {
           </label>
           {showTeam && (
             <label>
-              Architectural stage
+              Project stage
               <StudioSelect value={selectedStage} onChange={(e)=>setStageFilter(e.target.value)}>
                 <option value="">All stages</option>
                 {stageOptions.map((stage)=><option key={stage} value={stage}>{stage}</option>)}
@@ -507,19 +506,16 @@ function ProjectPortfolio() {
         <div
           className={portfolio.board}
           role="region"
-          aria-label="Projects by architectural stage"
+          aria-label="Projects by current stage"
         >
-          {occupied.length > 0 ? (
-            <div className={portfolio.occupied}>{occupied.map(lane)}</div>
+          {byStage.size > 0 ? (
+            <div className={portfolio.occupied}>{stageOptions.map(lane)}</div>
           ) : (
             <p role="status">
               {projects.length
                 ? "No matches. Try a different view or clear your filters."
                 : "No projects available."}
             </p>
-          )}
-          {empty.length > 0 && (
-            <div className={portfolio.empty}>{empty.map(lane)}</div>
           )}
         </div>
       ) : !filtered.length ? (

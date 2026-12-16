@@ -27,6 +27,7 @@ import styles from "./task-composer.module.css";
 
 export function TaskComposer({
   projectId,
+  stageId,
   parentTaskId,
   defaultAssignee,
   initial,
@@ -35,6 +36,7 @@ export function TaskComposer({
   onDirty,
 }: {
   projectId?: string;
+  stageId?: string;
   parentTaskId?: string;
   defaultAssignee?: string;
   initial?: TaskDraft;
@@ -232,6 +234,7 @@ export function TaskComposer({
       parentTaskId,
       ...(project
         ? {
+            stageId: projectId && manager ? stageId : undefined,
             proposedAssigneeId: assignee || undefined,
             proposedDueDate: due || undefined,
           }

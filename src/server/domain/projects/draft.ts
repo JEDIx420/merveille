@@ -2,7 +2,7 @@ import { hasCapability, type UserPrincipal } from "@/server/auth/principal";
 import { AuthorizationError } from "@/server/auth/policy";
 import { FinanceService } from "../finance/service";
 import { atomicGuard } from "@/server/db/atomic";
-import { PROJECT_STAGES } from "@/shared/project-onboarding";
+import { projectStageNames } from "./stages";
 export async function createProjectDraft(
   actor: UserPrincipal,
   input: any,
@@ -26,11 +26,12 @@ export async function createProjectDraft(
       "Enter a project name and choose its manager.",
       "INVALID_INPUT",
     );
+  const stageNames = projectStageNames(input.stageNames);
   const name = input.name.trim(),
-    stage = input.stage || PROJECT_STAGES[0],
+    stage = input.stage || stageNames[0],
     site = input.siteLocation || "";
   if (
-    !PROJECT_STAGES.includes(stage) ||
+    !stageNames.includes(stage) ||
     typeof site !== "string" ||
     site.length > 250
   )
@@ -43,6 +44,7 @@ export async function createProjectDraft(
     manager: input.managerUserId,
     stage,
     site,
+    ...(input.stageNames !== undefined ? {stageNames} : {}),
   });
   const replay = async () => {
     const row = await db
@@ -83,7 +85,7 @@ export async function createProjectDraft(
       )
       .bind(id, actor.orgId, code, name, site, stage, input.managerUserId, now),
   );
-  for (const [i, s] of PROJECT_STAGES.entries())
+  for (const [i, s] of stageNames.entries())
     plan.push(
       db
         .prepare(

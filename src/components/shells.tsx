@@ -50,6 +50,7 @@ import {
 import styles from "./shell.module.css";
 import { Avatar, ProjectMark } from "./workspace/studio-controls";
 import { CreateMenu } from "./workspace/create-menu";
+import { ClientShare } from "./workspace/client-share";
 import { QuickNavigation } from "./workspace/quick-navigation";
 import { AppearanceControl } from "./experience/controls";
 import { TaskPanelProvider } from "./workspace/task-panel";
@@ -662,7 +663,7 @@ export function ProjectShell({
             </Link>
           ) : (
             <div className={styles.projectTitle}>
-              <ProjectMark name={projectId} />
+              <ProjectMark name={projectId} tone={projects.find((p) => p.id === projectId)?.category?.color} />
               <div>
                 <h2>
                   <span className={styles.projectCode}>{project.code}</span>{" "}
@@ -694,6 +695,7 @@ export function ProjectShell({
               </StudioSelect>
             </label>
           )}
+          {internal && <ClientShare project={project} />}
         </div>
         {project.is_archived === 1 && (
           <div className={styles.archive}>

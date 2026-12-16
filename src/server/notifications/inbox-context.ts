@@ -37,6 +37,20 @@ export async function currentInboxContext(db: D1Database, n: any): Promise<Inbox
     targetUrl: n.target_url,
     urgency: "INFO" as InboxContext["urgency"],
   };
+  if (n.source_entity_type === "ASSIGNMENT_REQUEST") {
+    const t = await queryFirst<any>(db,
+      `SELECT t.title,p.name AS project_name,p.code AS project_code,u.display_name AS creator_name
+       FROM tasks t JOIN projects p ON p.id=t.project_id AND p.org_id=t.org_id
+       JOIN users u ON u.id=t.creator_user_id
+       WHERE t.id=? AND t.org_id=? AND t.project_id=? AND p.manager_user_id=? AND p.is_archived=0
+         AND t.status='PENDING_ASSIGNMENT' AND t.trashed_at IS NULL AND t.assignee_user_id IS NULL`,
+      [n.source_entity_id,n.org_id,n.project_id,n.user_id]);
+    if (!t) return null;
+    return { ...base, title:t.title, projectName:t.project_name,projectCode:t.project_code,
+      summary:`${t.creator_name} asked you to confirm the owner and deadline.`,
+      actionLabel:"Review assignment", urgency:"REVIEW",
+      targetUrl:`/projects/${encodeURIComponent(n.project_id)}/tasks?taskId=${encodeURIComponent(n.source_entity_id)}&action=assign` };
+  }
   if (n.source_entity_type === "TASK") {
     const t = await queryFirst<any>(db,
       `SELECT t.title,t.description,t.blocker_reason,t.status,t.effective_due_date,u.display_name AS assignee_name,p.name AS project_name,p.code AS project_code

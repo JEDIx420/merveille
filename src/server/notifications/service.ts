@@ -453,6 +453,13 @@ export class NotificationService {
     );
     if (!project) return false;
     if (project.is_archived && n.source_entity_type !== "INVOICE") return false;
+    if (n.source_entity_type === "ASSIGNMENT_REQUEST") {
+      return memberRoles.has("MANAGER") && !!(await queryFirst(db,
+        `SELECT t.id FROM tasks t JOIN projects p ON p.id=t.project_id AND p.org_id=t.org_id
+         WHERE t.id=? AND t.org_id=? AND t.project_id=? AND t.status='PENDING_ASSIGNMENT'
+           AND t.trashed_at IS NULL AND t.assignee_user_id IS NULL AND p.manager_user_id=? AND p.is_archived=0`,
+        [n.source_entity_id,n.org_id,n.project_id,n.user_id]));
+    }
     if (n.source_entity_type === "TASK") {
       const t = await queryFirst<any>(
         db,

@@ -18,17 +18,9 @@ import {
   useFeedback,
 } from "@/components/ui";
 import { businessDateISO, formatBusinessDate } from "@/shared/config";
+import { EditStages } from "./project-stage-editor";
+import { currentStage, type ProjectStage as Stage } from "@/shared/project-onboarding";
 import layout from "./internal-project-overview.module.css";
-
-interface Stage {
-  id: string;
-  stage_order: number;
-  name: string;
-  planned_completion_date: string | null;
-  actual_completion_date: string | null;
-  status: "PENDING" | "IN_PROGRESS" | "COMPLETED";
-  revision: number;
-}
 
 interface Overview {
   project: {
@@ -37,6 +29,7 @@ interface Overview {
     status: string;
     is_archived: number;
     stage: string;
+    revision: number;
     pause_reason?: string;
     site_location?: string;
     manager_name?: string;
@@ -196,12 +189,7 @@ export default function ProjectOverviewPage({
   const canActivate =
     !!setup?.acceptedVersion && (setup.mode !== "EXTERNAL" || !!setup.cleared);
   const completed = stages.filter((s) => s.status === "COMPLETED").length;
-  const stageKey = (name: string) => name?.toLowerCase().replaceAll("_", " ");
-  const currentId = (
-    stages.find((stage) => stageKey(stage.name) === stageKey(project.stage)) ||
-    stages.find((stage) => stage.status === "IN_PROGRESS") ||
-    stages.find((stage) => stage.status !== "COMPLETED")
-  )?.id;
+  const currentId = currentStage(stages,project.stage)?.id;
   const close = () => {
     if (busy) return;
     setDialog(null);
@@ -300,9 +288,13 @@ export default function ProjectOverviewPage({
       )}
       <div className={layout.columns}>
         <div>
-          <section id="project-stages" className={layout.panel}>
+          <section id="project-stages" data-tour="project-stages" className={layout.panel}>
             <header>
-              <h2>Architectural Practice Stages</h2>
+              <h2>Project stages</h2>
+              <div className={layout.actions}>
+                <Link href={`/projects/${id}/timeline?view=stages`}>Tasks by stage</Link>
+                {manager && <EditStages stages={stages} project={project} onSaved={async()=>{setSuccess("Project stages updated.");await load();}}/>}
+              </div>
               {stages.length > 0 && (
                 <span>
                   {completed} of {stages.length} complete

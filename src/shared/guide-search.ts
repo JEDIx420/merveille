@@ -179,6 +179,31 @@ export function answerQuestion(question: string): Answer | null {
       "access",
       "Choose Continue securely. Use your exact invited email address with Google if offered, or request an email code. If the address is rejected, ask an administrator to check the invitation. Keep the code private. Sign out from the sidebar on shared devices.",
     );
+  if (client && !consultant && !drawing && !/\b(updates?|files?|documents?|approvals?|tasks?)\b/.test(q)
+    && /\b(share|sharing|invite|inviting|project link|give .{0,35}access)\b/.test(q))
+    return reply(
+      "people",
+      "Choose Share with client on the project card or in the project header. Copy project link works for existing clients after sign-in. An administrator can invite a new representative by exact email. Use People & access for existing accounts or main client access.",
+    );
+  if (/\b(categor(?:y|ies)|recolou?r|project colou?rs?)\b/.test(q) && !/\b(files?|documents?|leads?)\b/.test(q))
+    return reply(
+      "projects",
+      "On a project card, choose Add category or select the current label. Enter a name, pick a color and choose Save category. Only you see it on Projects and Home. Filters → Category finds other projects with that name.",
+    );
+  if (!client && !consultant && /\bstages?\b/.test(q) && !/\b(approv\w*|invoic\w*|pay\w*|clearance)\b/.test(q))
+    return reply(
+      "projects",
+      task || /\btimeline\b/.test(q)
+        ? "Open Timeline → By stage. The assigned manager can choose Add task in a stage or use Move to stage on an existing task. Use Schedule to check dates."
+        : "When creating a project, use Customize stages to edit suggestions or Start from scratch. For existing work, the assigned manager chooses Overview → Edit stages, selects the current stage and saves. Clients can see stage names.",
+    );
+  if (!client && !consultant && !drawing && !/\b(changes?|materials?|approvals?|access|leave|payments?)\b/.test(q)
+    && (/\b(open request|withdraw (?:my |a |the )?request|request now|follow up on (?:my |a |the )?request)\b/.test(q)
+      || (/\b(pending|assignment|request|insights?)\b/.test(q) && /\b(follow up|remind|withdraw|complete|close|finish|next step)\b/.test(q))))
+    return reply(
+      "assignment",
+      "Only the project manager can confirm the owner and date through Review assignment. For your own pending request, choose Follow up → Send reminder or Withdraw request with a reason when available. After assignment, use Complete task when the work is finished.",
+    );
   if (
     /\b(invite|inviting|invitation\w*|people access|grant access|give .{0,40}access|add (?:a |new )?(?:user|member|teammate|client|consultant|team member))\b/.test(
       q,

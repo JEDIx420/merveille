@@ -205,7 +205,8 @@ export default function Inbox() {
   const canPrepare =
     hasCapability(principal, "ADMIN") || hasCapability(principal, "MANAGER");
   const [teamRequest, setTeamRequest] = useState(0);
-  function newTeamAnnouncement() {
+  function newTeamAnnouncement(event?: Event) {
+    event?.preventDefault();
     chooseView("ANNOUNCEMENTS");
     setTeamRequest((v) => v + 1);
   }

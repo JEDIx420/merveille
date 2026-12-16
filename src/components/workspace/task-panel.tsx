@@ -11,9 +11,10 @@ import {
   readResponse,
   useFeedback,
 } from "@/components/ui";
-import { formatBusinessDate, formatBusinessTimestamp } from "@/shared/config";
+import { businessDateISO, formatBusinessDate, formatBusinessTimestamp } from "@/shared/config";
 import styles from "./workspace.module.css";
 import flow from "./task-flow.module.css";
+import drawer from "./task-drawer.module.css";
 import { assignmentLine } from "./task-list-model";
 import {
   Clock3,
@@ -53,6 +54,7 @@ export function taskReference(href: string): TaskRef | null {
       ? {
           id,
           scope: u.searchParams.has("personalTaskId") ? "PERSONAL" : "PROJECT",
+          ...(u.searchParams.get("action") === "assign" ? {target: "ASSIGN"} : {}),
         }
       : null;
   } catch {
@@ -99,15 +101,15 @@ export function TaskPanelProvider({ children }: { children: React.ReactNode }) {
   const { principal } = useSession();
   const [selected, setSelected] = useState<TaskRef | null>(null);
   const guard = useRef<(() => Promise<boolean>) | null>(null);
-  const [cancelled, setCancelled] = useState(false);
+  const [status, setStatus] = useState("");
   useEffect(() => {
-    if (!cancelled) return;
-    const timer = setTimeout(() => setCancelled(false), 3200);
+    if (!status) return;
+    const timer = setTimeout(() => setStatus(""), 3200);
     return () => clearTimeout(timer);
-  }, [cancelled]);
+  }, [status]);
   async function open(task: TaskRef) {
     if (guard.current && !(await guard.current())) return;
-    setCancelled(false);
+    setStatus("");
     setSelected(task);
   }
   return (
@@ -120,16 +122,16 @@ export function TaskPanelProvider({ children }: { children: React.ReactNode }) {
           key={selected.scope + selected.id}
           selected={selected}
           guard={guard}
-          close={(cancelled) => {
+          close={(message) => {
             setSelected(null);
-            if (cancelled) setCancelled(true);
+            if (message) setStatus(message);
           }}
           onMoved={(id) => setSelected({ id, scope: "PROJECT" })}
         />
       )}
-      {cancelled && (
+      {status && (
         <div role="status" className={flow.confirmation}>
-          Task cancelled. Its history is saved.
+          {status}
         </div>
       )}
     </PanelContext.Provider>
@@ -138,14 +140,28 @@ export function TaskPanelProvider({ children }: { children: React.ReactNode }) {
 function TaskPanel({
   selected,
   guard,
-  close,
+  close: dismiss,
   onMoved,
 }: {
   selected: TaskRef;
   guard: React.RefObject<(() => Promise<boolean>) | null>;
-  close: (cancelled?: boolean) => void;
+  close: (message?: string) => void;
   onMoved: (id: string) => void;
 }) {
+  const [leaving, setLeaving] = useState(false);
+  const exitTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(exitTimer.current), []);
+  function close(message?: string) {
+    if (leaving || exitTimer.current !== undefined) return;
+    if (document.documentElement.dataset.motion !== "full" ||
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      dismiss(message);
+      return;
+    }
+    setLeaving(true);
+    // Keep the modal and its focus boundary mounted until the slide finishes.
+    exitTimer.current = window.setTimeout(() => dismiss(message), 205);
+  }
   const [data, setData] = useState<any>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -190,7 +206,7 @@ function TaskPanel({
   );
   async function canLeave() {
     return (
-      !busy &&
+      !busy && !leaving &&
       (!dirty || (await feedback.confirm("Discard unsaved task changes?")))
     );
   }
@@ -229,11 +245,14 @@ function TaskPanel({
       if (n !== requestId.current) return;
       setData(d);
       setError("");
-      if (selected.target === "ASSIGN" && !assignmentLoaded.current) {
-        setPerson(
-          d.task.proposed_assignee_user_id || d.task.assignee_user_id || "",
-        );
-        setDate(d.task.proposed_due_date || d.task.effective_due_date || "");
+      if (selected.target && !assignmentLoaded.current) {
+        if (selected.target === "ASSIGN" && d.allowedActions?.assign) {
+          setPerson(d.task.proposed_assignee_user_id || d.task.assignee_user_id || "");
+          setDate(d.task.proposed_due_date || d.task.effective_due_date || "");
+        } else if (!personal) {
+          const keys: Record<string,string> = {FOLLOW_UP:"followUp", CHANGE_DEADLINE:"deadline",WITHDRAW_REQUEST:"withdrawRequest"};
+          if (!d.allowedActions?.[keys[selected.target] || selected.target.toLowerCase()]) setAction("");
+        }
         assignmentLoaded.current = true;
       }
       if (personal && d.task.status !== "PROMOTED") {
@@ -306,7 +325,7 @@ function TaskPanel({
       window.dispatchEvent(panelChange.current);
       if (result.projectTaskId && payload.action === "promote")
         onMoved(result.projectTaskId);
-      else if (url !== "/api/tasks/trash" && payload.action !== "CANCEL")
+      else if (url !== "/api/tasks/trash" && !["CANCEL", "WITHDRAW_REQUEST"].includes(payload.action))
         await load();
       return true;
     } catch (e: any) {
@@ -320,6 +339,13 @@ function TaskPanel({
   const t = data?.task;
   const allowed = data?.allowedActions || {};
   const pending = t?.status === "PENDING_ASSIGNMENT";
+  const remindedToday = pending && data?.events?.some((event: any) =>
+    event.event_type === "TASK_FOLLOWED_UP" &&
+    businessDateISO(new Date(event.created_at)) === businessDateISO(),
+  );
+  const canFollowUp = pending && allowed.followUp && !remindedToday;
+  const openChildren = data?.subtasks?.some((child:any) => !["COMPLETED","CANCELLED"].includes(child.status));
+  const canWithdraw = pending && allowed.withdrawRequest && !openChildren;
   const due = t?.effective_due_date || t?.due_date;
   const writable = personal ? t?.status !== "PROMOTED" : allowed.edit;
   const options =
@@ -334,6 +360,8 @@ function TaskPanel({
             ["CANCELLED", "Cancel task"],
           ]
         : [
+            ...(canFollowUp ? [["FOLLOW_UP", "Follow up"]] : []),
+            ...(canWithdraw ? [["WITHDRAW_REQUEST", "Withdraw request"]] : []),
             ...(allowed.start ? [["START", "Start work"]] : []),
             ...(allowed.complete ? [["COMPLETE", "Complete task"]] : []),
             ...(allowed.block ? [["BLOCK", "Block task"]] : []),
@@ -377,7 +405,11 @@ function TaskPanel({
   }
   async function saveAction(e: React.FormEvent) {
     e.preventDefault();
-    const endsTask = ["CANCEL", "CANCELLED", "COMPLETE", "COMPLETED"].includes(
+    if (busy || leaving || !options.some(([id]) => id === action)) return;
+    if (action === "WITHDRAW_REQUEST" && !await feedback.confirm(
+      "Withdraw this request? It will move to Cancelled. The team can still see its history.",
+    )) return;
+    const endsTask = ["WITHDRAW_REQUEST", "CANCEL", "CANCELLED", "COMPLETE", "COMPLETED"].includes(
       action,
     );
     if (
@@ -389,10 +421,10 @@ function TaskPanel({
     )
       return;
     if (
-      action === "CANCEL" &&
+      ["CANCEL", "WITHDRAW_REQUEST"].includes(action) &&
       (comment || check || attachment || labelsDirty || planningDirty) &&
       !(await feedback.confirm(
-        "Cancel the task and discard other unsaved changes?",
+        "Continue and discard other unsaved changes?",
       ))
     )
       return;
@@ -413,8 +445,8 @@ function TaskPanel({
         });
     if (ok) {
       if (endsTask) setChildDirty(false);
-      if (action === "CANCEL") {
-        close(true);
+      if (action === "CANCEL" || action === "WITHDRAW_REQUEST") {
+        close(action === "CANCEL" ? "Task cancelled. Its history is saved." : "Request withdrawn. Its history is saved in Cancelled.");
         return;
       }
       setAction("");
@@ -444,7 +476,8 @@ function TaskPanel({
     }
   }
   return (
-    <Dialog title={t?.title || "Task details"} onClose={requestClose} side>
+    <Dialog title={t?.title || "Task details"} onClose={requestClose} side
+      className={drawer.panel + (leaving ? " " + drawer.exiting : "")}>
       {!data ? (
         error ? (
           <ErrorState
@@ -653,27 +686,34 @@ function TaskPanel({
             </form>
           )}
           {pending ? (
-            <div className={flow.reviewLine}>
-              <Clock3 size={17} aria-hidden="true" />
-              <span>
-                {assignmentLine({
-                  status: t.status,
-                  managerName: t.manager_name,
-                  proposedAssigneeName: t.proposed_assignee_name,
-                  proposedDueDate: t.proposed_due_date,
-                  dueDate: due,
-                })}
-              </span>
-              {allowed.assign && action !== "ASSIGN" && (
-                <button
-                  type="button"
-                  className={flow.review}
-                  onClick={() => selectAction("ASSIGN")}
-                >
-                  Review assignment
-                </button>
-              )}
-            </div>
+            <section className={drawer.request} aria-label="Assignment request">
+              <h3><Clock3 size={16} aria-hidden="true" />
+                {allowed.assign ? "Confirm owner and deadline" : "Awaiting assignment"}
+              </h3>
+              <p>{assignmentLine({
+                status: t.status,
+                managerName: t.manager_name,
+                proposedAssigneeName: t.proposed_assignee_name,
+                proposedDueDate: t.proposed_due_date,
+                dueDate: due,
+              })}</p>
+              <small>{t.proposed_due_date && t.proposed_due_date < businessDateISO()
+                ? "The requested date has passed. "
+                : ""}
+                {allowed.assign
+                  ? "Choose an owner and date to add this task to the schedule."
+                  : "Work can start once a project manager confirms the assignment."}</small>
+              {remindedToday && <p role="status">A reminder was added to the manager’s Inbox today.</p>}
+              <div className={drawer.decisions}>
+                {allowed.assign && action !== "ASSIGN" &&
+                  <Button type="button" disabled={busy} onClick={() => selectAction("ASSIGN")}>Review assignment</Button>}
+                {canFollowUp && action !== "FOLLOW_UP" &&
+                  <Button type="button" disabled={busy} onClick={() => selectAction("FOLLOW_UP")}>Follow up</Button>}
+                {canWithdraw && action !== "WITHDRAW_REQUEST" &&
+                  <Button secondary type="button" disabled={busy} onClick={() => selectAction("WITHDRAW_REQUEST")}>Withdraw request</Button>}
+              </div>
+              {allowed.withdrawRequest && openChildren && <small>Finish or cancel open subtasks before withdrawing this request.</small>}
+            </section>
           ) : (
             <dl className={`${styles.facts} ${flow.meta}`}>
               {!personal && (
@@ -726,9 +766,9 @@ function TaskPanel({
               </p>
             </div>
           )}
-          {options.length > 0 && (
+          {options.length > 0 && (!pending || allowed.assign || action) && (
             <form onSubmit={saveAction} className={styles.stack}>
-              <Field label="Move to or update">
+              {(!pending || allowed.assign) && <Field label="Move to or update">
                 <StudioSelect
                   disabled={busy}
                   value={action}
@@ -742,22 +782,26 @@ function TaskPanel({
                     </option>
                   ))}
                 </StudioSelect>
-              </Field>
-              {action && (
+              </Field>}
+              {action && options.some(([id]) => id === action) && (
                 <>
+                  {action === "FOLLOW_UP" && <p className={drawer.hint}>
+                    Add a reminder to {t.manager_name || "the project manager"}’s Inbox to confirm the owner and deadline. You can send one reminder per day.
+                  </p>}
                   {!personal &&
                     [
                       "COMPLETE",
                       "BLOCK",
                       "REOPEN",
                       "CHANGE_DEADLINE",
+                      "WITHDRAW_REQUEST",
                       "CANCEL",
                     ].includes(action) && (
                       <Field
                         label={
                           action === "COMPLETE"
                             ? "Completion note (optional)"
-                            : "Reason"
+                            : action === "WITHDRAW_REQUEST" ? "Reason for withdrawal" : "Reason"
                         }
                       >
                         <textarea
@@ -765,7 +809,7 @@ function TaskPanel({
                           value={text}
                           onChange={(e) => setText(e.target.value)}
                           required={action !== "COMPLETE"}
-                          maxLength={action === "CANCEL" ? 1000 : undefined}
+                          maxLength={["CANCEL","WITHDRAW_REQUEST"].includes(action) ? 1000 : undefined}
                           rows={2}
                         />
                       </Field>
@@ -823,17 +867,21 @@ function TaskPanel({
                     type="submit"
                     disabled={
                       busy ||
-                      (action === "CANCEL" && !text.trim()) ||
+                      (["CANCEL","WITHDRAW_REQUEST"].includes(action) && !text.trim()) ||
                       (action === "ASSIGN" &&
                         !participants?.some((p) => p.id === person))
                     }
                   >
                     {busy
                       ? "Saving…"
+                      : action === "FOLLOW_UP" ? "Send reminder"
+                      : action === "WITHDRAW_REQUEST" ? "Withdraw request"
                       : action === "CANCEL" || action === "CANCELLED"
                         ? "Cancel task"
                         : "Save change"}
                   </Button>
+                  {pending && !allowed.assign &&
+                    <Button secondary type="button" disabled={busy} onClick={() => selectAction("")}>Back</Button>}
                 </>
               )}
             </form>

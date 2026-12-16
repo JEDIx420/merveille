@@ -72,3 +72,23 @@ describe("Planning by schedule", () => {
     expect(pastRequest({...old, status:"TODO"},today)).toBe(false);
   });
 });
+
+describe("Role-specific next steps", () => {
+  const today = "2026-12-16";
+  it("keeps manager review separate from the creator’s reminder", () => {
+    const pending = {status:"PENDING_ASSIGNMENT", dueDate:null};
+    expect(taskInsight(task("admin", {...pending, allowedActions:{followUp:true}}),today))
+      .toMatchObject({action:"Follow up",target:"FOLLOW_UP"});
+    expect(taskInsight(task("manager", {...pending, allowedActions:{assign:true, followUp:true}}),today))
+      .toMatchObject({action:"Review assignment",target:"ASSIGN"});
+    expect(taskInsight(task("observer", {...pending, allowedActions:{complete:true}}),today))
+      .toMatchObject({action:"Open task",target:undefined});
+  });
+  it("offers the completion form for authorized work with no pending dependencies", () => {
+    const active = {status:"TODO",allowedActions:{complete:true}};
+    expect(taskInsight(task("assigned",active),today)).toMatchObject({action:"Complete task",target:"COMPLETE"});
+    expect(taskInsight(task("private",{scope:"PERSONAL",status:"TODO"}),today)).toMatchObject({target:"COMPLETED"});
+    expect(taskInsight(task("blocked",{...active,waitingDependencies:1}),today)).toMatchObject({action:"Review prerequisites",target:undefined});
+    expect(taskInsight(task("viewer",{status:"TODO",allowedActions:{complete:false}}),today)).toMatchObject({action:"Open task",target:undefined});
+  });
+});

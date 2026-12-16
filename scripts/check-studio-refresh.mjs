@@ -70,12 +70,15 @@ function check(name, pass, details) {
 }
 async function run(width, height, theme) {
   const tag = theme + "-" + width,
-    mobile = width < 700;
+    mobile = width < 700,
+    motion = theme === "dark" ? "full" : mobile ? "off" : "reduced",
+    deviceReduced = width === 1366 && theme === "dark",
+    expectSlide = motion === "full" && !deviceReduced;
   const context = await browser.newContext({
     viewport: { width, height },
     colorScheme: theme,
     hasTouch: mobile,
-    reducedMotion: "reduce",
+    reducedMotion: deviceReduced ? "reduce" : "no-preference",
   });
   const page = await context.newPage();
   page.setDefaultTimeout(90000);
@@ -116,7 +119,7 @@ async function run(width, height, theme) {
     let data = { ok: true };
     if (path === "/api/session") data = { principal: person };
     else if (path === "/api/preferences/appearance")
-      data = { theme, celebrations: "off" };
+      data = { theme, celebrations: motion };
     else if (path === "/api/celebrations") data = { events: [] };
     else if (path === "/api/workspace") data = { view: "LIST", favorites: [] };
     else if (path === "/api/projects") data = { projects };
@@ -297,6 +300,15 @@ async function run(width, height, theme) {
       panel = page.getByRole("dialog", { name: titles[0], exact: true });
     const labelButton = btn(panel, "Labels"),
       menu = page.getByRole("dialog", { name: "Task labels", exact: true });
+    await page.evaluate(() => {
+      window.drawerMotion = [];
+      document.addEventListener("animationstart", (event) => {
+        if (event.target.tagName !== "DIALOG" || event.pseudoElement) return;
+        const animation = event.target.getAnimations().find(a => a.animationName === event.animationName);
+        const frames = animation?.effect?.getKeyframes() || [];
+        if (frames.some(f => f.transform?.includes("100%"))) window.drawerMotion.push(event.animationName);
+      });
+    });
     await trigger.click();
     if (mobile) await labelButton.tap();
     else await labelButton.click();
@@ -357,6 +369,10 @@ async function run(width, height, theme) {
       titles[0],
     );
     check(tag + " task closes to the selected row", await trigger.isVisible());
+    const slides = await page.evaluate(() => window.drawerMotion);
+    check(tag + " panel entrance and exit honor app and system motion",
+      expectSlide ? slides.length === 2 && slides[0] !== slides[1] : slides.length === 0,
+      { motion, deviceReduced, slides });
     await page.reload();
     await rows.first().getByText("Architecture", { exact: true }).waitFor();
     check(
@@ -492,9 +508,11 @@ async function run(width, height, theme) {
       await btn(page, "Display").click();
       await chooseOption(field("Group tasks"), "PRIORITY");
       await btn(page, "Close Display").click();
+      await page.getByRole("dialog", { name: "Display" }).waitFor({state:"hidden"});
       await btn(page, "Saved views").click();
       await field("Save view as").fill("By priority");
       await btn(page, "Save view").click();
+      await page.getByRole("dialog", { name: "Saved views" }).waitFor({state:"hidden"});
       await btn(page, "By priority").waitFor();
       await page.reload();
       await btn(page, "By priority").click();
@@ -512,6 +530,7 @@ async function run(width, height, theme) {
       await btn(page, "Sort by priority").click();
       await btn(page, "Saved views").click();
       await btn(page, "Update “By priority”").click();
+      await page.getByRole("dialog", { name: "Saved views" }).waitFor({state:"hidden"});
       await btn(page, "Default list").click();
       await btn(page, "By priority").click();
       await medium.waitFor();

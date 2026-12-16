@@ -1,3 +1,4 @@
+import { businessDateISO } from "@/shared/config";
 import { unresolvedDependencySQL, blocksTaskSQL } from "./planning";
 import { assertTaskPriority } from "./priority";
 import { creationRequest } from "./creation-request";
@@ -565,7 +566,10 @@ export async function getMyTasksUnified(
 ) {
   const projectTasks = await query<any>(
     db,
-    `SELECT DISTINCT t.*, ${unresolvedDependencySQL()} AS unresolved_dependencies, ${blocksTaskSQL()} AS unblocks_count, (SELECT title FROM tasks parent WHERE parent.id=t.parent_task_id AND parent.org_id=t.org_id) AS parent_title, (SELECT labels_json FROM studio_task_labels l WHERE l.task_id=t.id AND l.org_id=t.org_id AND l.task_scope='PROJECT') AS studio_labels, p.name as project_name, p.code as project_code, u.display_name as assignee_name, suggested.display_name as proposed_assignee_name, manager.display_name as manager_name
+    `SELECT DISTINCT t.*,
+       CASE WHEN t.status='PENDING_ASSIGNMENT' THEN EXISTS(
+         SELECT 1 FROM notifications n WHERE n.dedupe_key=json_array('ASSIGNMENT_REQUEST',t.org_id,t.id,p.manager_user_id,?)
+       ) ELSE 0 END AS reminder_today, ${unresolvedDependencySQL()} AS unresolved_dependencies, ${blocksTaskSQL()} AS unblocks_count, (SELECT title FROM tasks parent WHERE parent.id=t.parent_task_id AND parent.org_id=t.org_id) AS parent_title, (SELECT labels_json FROM studio_task_labels l WHERE l.task_id=t.id AND l.org_id=t.org_id AND l.task_scope='PROJECT') AS studio_labels, p.name as project_name, p.code as project_code, u.display_name as assignee_name, suggested.display_name as proposed_assignee_name, manager.display_name as manager_name
      FROM tasks t
      JOIN projects p ON p.id = t.project_id
 
@@ -578,6 +582,7 @@ export async function getMyTasksUnified(
        AND p.is_archived = 0 AND p.org_id=t.org_id
      ORDER BY CASE WHEN t.effective_due_date IS NULL THEN 1 ELSE 0 END, t.effective_due_date ASC, t.created_at DESC`,
     [
+      businessDateISO(),
       actor.orgId,
       hasCapability(actor, "ADMIN") || hasCapability(actor, "OWNER") ? 1 : 0,
       actor.id,
@@ -628,7 +633,8 @@ export async function getMyTasksUnified(
       managerName: t.manager_name || null,
       assignmentPending: t.status === "PENDING_ASSIGNMENT",
       revision: t.revision,
-      allowedActions: taskActions(actor, t),
+      allowedActions: taskActions(actor,t),
+      reminderToday: !!t.reminder_today,
       link: `/projects/${t.project_id}/tasks?taskId=${t.id}`,
     })),
     ...personal.map((pt) => ({

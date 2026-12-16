@@ -887,20 +887,9 @@
   height: 42px;
   flex: none;
   border-radius: 11px;
-  color: var(--studio-lavender);
-  background: var(--studio-lavender-bg);
-}
-.projectMark[data-color="1"] {
-  color: var(--studio-sky);
-  background: var(--studio-sky-bg);
-}
-.projectMark[data-color="2"] {
-  color: var(--studio-teal);
-  background: var(--studio-teal-bg);
-}
-.projectMark[data-color="3"] {
-  color: var(--studio-coral);
-  background: var(--studio-coral-bg);
+  color: var(--project-ink);
+  background: var(--project-wash);
+  transition: color 160ms, background-color 160ms;
 }
 .projectLink {
   display: flex;
@@ -1394,6 +1383,7 @@
   }
   .portfolioRow {
     display: flex;
+    align-items: stretch;
   }
   .portfolioRow .projectBadges {
     justify-content: flex-start;

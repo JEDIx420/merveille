@@ -238,13 +238,29 @@ function StudioElevation() {
       stroke="currentColor"
       strokeWidth=".85"
     >
+      <defs>
+        <linearGradient id="studio-roof" x1="0" x2="1" y1="0" y2="0">
+          <stop stopColor="var(--orchard)" />
+          <stop offset=".46" stopColor="var(--citrine)" />
+          <stop offset="1" stopColor="var(--dusk)" />
+        </linearGradient>
+      </defs>
       <path
         opacity=".45"
         d="M0 65H370M26 69h308M62 7v65m88-70v70m75-67v67m61-47v47M41 32h284M108 11h186M96 39h216M36 14h61m-44-3v7m-3-2 6-5m101 0 6-5m-3-3v10"
       />
       <path d="M43 65V34h92V14h100v20h61v31M32 34h109v-4H32zM122 14h126v-4H122zM187 34h123v-4H187zM141 34h46v31h-46zM130 65v-8h57m-63 8v-4h63M52 38h59v23H52zM76 38v23m16 0V38m19 0h15v27M144 17h41v13h-41zm20 0v13m28 0V14m-42 51V41h19v16M200 65V39h76v26m-54 0V39m4 0v26m22 0V39m3 0v26m32-26v26M40 65h274" />
       <path
-        opacity=".65"
+        className={styles.roof}
+        stroke="url(#studio-roof)"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        pathLength="1"
+        d="M32 30H135V14H122V10H248V14H235V30H310"
+      />
+      <path
+        opacity=".75"
+        stroke="var(--citrine)"
         strokeWidth="2"
         d="M196 17v11m5 0V17m5 0v11m5 0V17m5 0v11m5 0V17m5 0v11m5 0V17M116 38v24m5-24v24"
       />

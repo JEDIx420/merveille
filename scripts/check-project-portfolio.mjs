@@ -9,7 +9,7 @@ const bridge = process.env.PORTFOLIO_BRIDGE || "http://localhost:3035";
 for (const url of [base, bridge])
   if (!/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(url))
     throw new Error("Only localhost fixtures are supported");
-const out = ".private/portfolio-browser";
+const out = process.env.BROWSER_OUTPUT || ".private/portfolio-browser";
 await fs.mkdir(out, { recursive: true });
 const id = "journey_project";
 const title = "Review courtyard planting";
@@ -89,14 +89,18 @@ try {
   await quick(/All projects/).click();
   await button("Add category to Courtyard House").click();
   await page.getByLabel("Category name").fill("Residential");
+  const palette = page.getByRole("dialog", { name: "Project category" });
+  const swatches = palette.getByRole("radio");
+  check("All sixteen named choices are available", await swatches.count() === 16);
   await page.getByRole("radio", { name: "Coral" }).check();
+  await page.screenshot({ path: out + "/palette.png", animations: "disabled" });
   await button("Save category").click();
   await button("Edit category for Courtyard House, Residential").waitFor();
   await page.reload();
   await button("Edit category for Courtyard House, Residential").waitFor();
   check(
     "Category survives page reload and changes the project mark",
-    (await page.locator('article [data-color="3"]').count()) === 1,
+    (await page.locator('article span[aria-hidden="true"][data-project-tone="coral"]').count()) === 1,
   );
   for (const actor of ["manager", "client"]) {
     const { projects } = await api(actor, "/api/projects");
@@ -167,7 +171,25 @@ try {
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   );
-  await page.screenshot({ path: out + "/editor.png" });
+  await palette.getByRole("radio", { name: "Coral" }).press("ArrowLeft");
+  check("Arrow keys change both selection and live project mark",
+    await palette.getByRole("radio", {name:"Orchard"}).isChecked()
+    && await palette.locator('span[aria-hidden="true"][data-project-tone="orchard"]').isVisible());
+  await page.screenshot({ path: out + "/editor.png", animations:"disabled" });
+  await button("Save category").click();
+  await palette.waitFor({state:"hidden"});
+  await page.reload();
+  await button("Edit category for Courtyard House, Residential").waitFor();
+  check("Recoloring an existing category survives reload",
+    await page.locator('article button[data-project-tone="orchard"]').isVisible());
+  await page.goto(base + "/overview");
+  await progress.waitFor();
+  await page.screenshot({path:out+"/mobile-home.png", animations:"disabled"});
+  await page.getByText(/Residential · JOURNEY/).waitFor();
+  check("Home uses the saved color",
+    await page.locator('a span[data-project-tone="orchard"]').isVisible());
+  await page.goto(base + "/projects");
+  await button("Edit category for Courtyard House, Residential").click();
   await button("Remove category").click();
   await button("Add category to Courtyard House").waitFor();
   check(
@@ -216,8 +238,15 @@ try {
   await button("Edit category for Alpine Pavilion, Homes").waitFor();
   check(
     "Choosing an existing category also reuses its color",
-    (await page.locator('article [data-color="1"]').count()) === 2,
+    (await page.locator('article span[aria-hidden="true"][data-project-tone="sky"]').count()) === 2,
   );
+  await button("Edit category for Alpine Pavilion, Homes").click();
+  await palette.getByRole("radio", {name:"Dusk"}).check();
+  await button("Save category").click();
+  await palette.waitFor({state:"hidden"});
+  check("A shared name does not recolor a second project",
+    await page.locator('article button[data-project-tone="dusk"]').count() === 1
+    && await page.locator('article button[data-project-tone="sky"]').count() === 1);
   check("Portfolio progress counts project tasks across the visible team projects",
     await summary.getByText("1 of 2 tasks complete", {exact:true}).isVisible());
   await quick(/Setup pending.*1/).click();
@@ -230,7 +259,7 @@ try {
   check("Changing project layout retains the active portfolio filter",await page.locator("article").count()===1);
   await button("Clear filters").click();
   await button("Filters").click();
-  await chooseOption(page.getByLabel("Architectural stage"), {label:"Design Development"});
+  await chooseOption(page.getByLabel("Project stage"), {label:"Design Development"});
   await page.keyboard.press("Escape");
   check("The stage filter narrows both the roll-up and project cards",
     await quick(/All projects.*1/).isVisible() && await page.locator("article").count()===1);

@@ -184,7 +184,7 @@ export function PaperFlight({ fold }: { fold: Fold }) {
           <path
             key={i}
             data-glint
-            fill={i % 2 ? "var(--ink)" : "#f6b951"}
+            fill={i % 2 ? "var(--ink)" : "var(--glint, #f6b951)"}
             d="M0-9Q1-1 7 0Q1 1 0 9Q-1 1-7 0Q-1-1 0-9Z"
           />
         ))}

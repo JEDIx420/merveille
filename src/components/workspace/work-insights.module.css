@@ -149,3 +149,11 @@
 }
 .layoutSwitch button[aria-pressed="true"] svg { color: var(--studio-teal); }
 .layoutSwitch button:hover { color: var(--ui-text); }
+.task .taskAction[data-decision="true"] {
+  background:color-mix(in srgb,var(--studio-teal) 8%,transparent);
+  color:var(--studio-teal);
+  border-radius:8px;
+  padding-inline:10px;
+  font-weight:550;
+}
+.task .taskAction[data-decision="true"]:hover { background:var(--studio-teal-bg); }

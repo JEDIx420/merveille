@@ -222,3 +222,14 @@
     width: 100%;
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  :global(html[data-motion="full"]) .roof {
+    stroke-dasharray: 1;
+    animation: traceRoof 1.15s cubic-bezier(.28,.65,.34,1) both;
+  }
+}
+@keyframes traceRoof {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}

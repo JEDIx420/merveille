@@ -1,3 +1,4 @@
+import { respondToOwnRequest } from "@/server/domain/tasks/request-actions";
 import { publicError } from "@/server/http/errors";
 import { NextRequest, NextResponse } from "next/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
@@ -61,6 +62,11 @@ export async function POST(
     const action = body.action;
 
     switch (action) {
+      case "WITHDRAW_REQUEST":
+      case "FOLLOW_UP": {
+        const result = await respondToOwnRequest(env.DB, auth.principal, taskId, body);
+        return NextResponse.json({ ok: true, ...result });
+      }
       case "ASSIGN": {
         const result = await assignTask(
           auth.principal,

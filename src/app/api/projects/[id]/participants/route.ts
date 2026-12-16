@@ -29,7 +29,10 @@ export async function GET(
       p.roles.push(r.project_role);
       grouped.set(r.id, p);
     }
-    return Response.json({ participants: [...grouped.values()] });
+    return Response.json(
+      { participants: [...grouped.values()] },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
   } catch {
     return Response.json(
       { error: "You cannot access participants for this project." },

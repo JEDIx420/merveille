@@ -288,7 +288,7 @@ export function WeekPlanner({
   }
   function inspect(task: InsightTask) {
     setPreview(undefined);
-    panel.open({ id: task.id, scope: task.scope, target: taskInsight(task, today).target });
+    panel.open({ id: task.id, scope: task.scope, target: taskInsight(task, today).review ? "ASSIGN" : undefined });
   }
   if (!open.length)
     return (

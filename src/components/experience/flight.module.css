@@ -60,15 +60,16 @@
 }
 .flight[data-flight="butterfly"] {
   --paper: #fff2e1;
-  --light: #efc9fa;
-  --middle: #b57df0;
-  --shade: #623b92;
-  --ink: #bc92ec;
+  --light: var(--dusk);
+  --middle: #9b78b9;
+  --shade: var(--orchard);
+  --ink: light-dark(#695590, var(--dusk));
+  --glint: light-dark(var(--citrine), #efd18a);
 }
 .flight[data-flight="dart"] {
   --paper: #fff2e7;
   --light: #ffae82;
   --middle: #fc7554;
-  --shade: #963d42;
+  --shade: var(--orchard);
   --ink: #eb805f;
 }

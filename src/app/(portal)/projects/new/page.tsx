@@ -17,7 +17,7 @@ import {
   readResponse,
   ui,
 } from "@/components/ui";
-import { PROJECT_STAGES } from "@/shared/project-onboarding";
+import { SetupStages } from "@/features/project-stage-editor";
 export default function AddProject() {
   const { principal, loading } = useSession(),
     router = useRouter();
@@ -55,6 +55,7 @@ export default function AddProject() {
             name: form.get("name"),
             siteLocation: form.get("siteLocation"),
             stage: form.get("stage"),
+            stageNames: form.getAll("stageNames"),
             managerUserId: form.get("manager"),
             mainClientUserId: form.get("client"),
             teamUserIds: form.getAll("team"),
@@ -111,6 +112,7 @@ export default function AddProject() {
                           name: form.get("name"),
                           managerUserId: form.get("manager"),
                           stage: form.get("stage"),
+                          stageNames: form.getAll("stageNames"),
                           siteLocation: form.get("site"),
                         }),
                       }),
@@ -146,15 +148,9 @@ export default function AddProject() {
                     ))}
                   </StudioSelect>
                 </Field>
+                <SetupStages />
                 <details>
-                  <summary>Stage & site (optional)</summary>
-                  <Field label="Stage">
-                    <StudioSelect name="stage">
-                      {PROJECT_STAGES.map((s) => (
-                        <option key={s}>{s}</option>
-                      ))}
-                    </StudioSelect>
-                  </Field>
+                  <summary>Site (optional)</summary>
                   <Field label="Site">
                     <input name="site" maxLength={250} />
                   </Field>
@@ -240,13 +236,7 @@ export default function AddProject() {
                 <Field label="Site location">
                   <input name="siteLocation" required maxLength={250} />
                 </Field>
-                <Field label="Current stage">
-                  <StudioSelect name="stage">
-                    {PROJECT_STAGES.map((s) => (
-                      <option key={s}>{s}</option>
-                    ))}
-                  </StudioSelect>
-                </Field>
+                <SetupStages/>
                 <Field label="Original start date (optional)">
                   <StudioDate
                     type="date"

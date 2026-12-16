@@ -1,5 +1,7 @@
 "use client";
 import { useState } from "react";
+import { Check } from "lucide-react";
+import { ProjectMark } from "@/components/workspace/studio-controls";
 import { Button, Dialog, Field, readResponse } from "@/components/ui";
 import {
   categoryColors,
@@ -79,12 +81,20 @@ export function CategoryEditor({
         className={styles.categoryForm}
         onSubmit={(e) => {
           e.preventDefault();
-          void save(match ?? { name, color });
+          void save({ name: match?.name ?? name, color });
         }}
       >
-        <div>
-          <strong>{project.name}</strong>
-          <p>Only you see these categories, on Projects and Home.</p>
+        <div className={styles.preview}>
+          <ProjectMark name={project.id} tone={color} />
+          <div>
+            <strong>{project.name}</strong>
+            <p>Only you see this color on Projects and Home.</p>
+          </div>
+          {name.trim() && (
+            <span className={styles.category} data-project-tone={color}>
+              {name.trim()}
+            </span>
+          )}
         </div>
         {existing.length > 0 && (
           <div className={styles.choices}>
@@ -93,8 +103,8 @@ export function CategoryEditor({
                 type="button"
                 key={item.name}
                 className={styles.category}
-                data-tone={item.color}
-                aria-pressed={item === match}
+                data-project-tone={item.color}
+                aria-pressed={item === match && item.color === color}
                 disabled={saving}
                 onClick={() => {
                   setName(item.name);
@@ -113,18 +123,19 @@ export function CategoryEditor({
             disabled={saving}
             placeholder="e.g. Residential"
             maxLength={40}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              const next = e.target.value;
+              const found = existing.find((item) => categoryKey(item.name) === categoryKey(next));
+              if (found && found !== match) setColor(found.color);
+              setName(next);
+            }}
           />
         </Field>
-        {match ? (
-          <p className={styles.category} data-tone={match.color}>
-            Uses the {match.color} color from your existing category.
-          </p>
-        ) : (
-          <fieldset className={styles.palette} disabled={saving}>
-            <legend>Color</legend>
+        <fieldset className={styles.palette} disabled={saving}>
+          <legend>Color</legend>
+          <div>
             {categoryColors.map((tone) => (
-              <label key={tone} className={styles.category} data-tone={tone}>
+              <label key={tone} data-project-tone={tone}>
                 <input
                   type="radio"
                   name="color"
@@ -132,10 +143,16 @@ export function CategoryEditor({
                   checked={color === tone}
                   onChange={() => setColor(tone)}
                 />
-                {tone}
+                <span aria-hidden="true">
+                  {color === tone && <Check size={14} strokeWidth={3} />}
+                </span>
+                {tone[0].toUpperCase() + tone.slice(1)}
               </label>
             ))}
-          </fieldset>
+          </div>
+        </fieldset>
+        {match && match.color !== color && (
+          <p>Only this project will change color.</p>
         )}
         {error && <p role="alert">{error}</p>}
         <div className={styles.choices}>

@@ -1,5 +1,10 @@
 /** Names match the theme's accessible pairs of foreground and surface colors. */
-export const categoryColors = ["lavender", "sky", "teal", "coral"] as const;
+export const categoryColors = [
+  "orchard", "coral", "apricot", "honey",
+  "citrine", "sage", "teal", "lagoon",
+  "sky", "blue", "indigo", "dusk",
+  "lavender", "orchid", "rose", "slate",
+] as const;
 export type CategoryColor = (typeof categoryColors)[number];
 export type ProjectCategory = { name: string; color: CategoryColor };
 

@@ -2,11 +2,11 @@ import { UserPrincipal, hasCapability } from "@/server/auth/principal";
 import { AuthorizationError } from "@/server/auth/policy";
 import { FinanceService } from "../finance/service";
 import { atomicGuard } from "@/server/db/atomic";
-import { PROJECT_STAGES } from "@/shared/project-onboarding";
+import { projectStageNames } from "./stages";
 
 export interface ExistingProjectInput {
   requestKey: string; code: string; name: string; siteLocation: string;
-  stage: string; managerUserId: string; mainClientUserId?: string;
+  stageNames?: string[]; stage: string; managerUserId: string; mainClientUserId?: string;
   teamUserIds?: string[]; reportedStartDate?: string;
   handoverNotes: string; commercialNotes: string;
 }
@@ -23,7 +23,9 @@ export async function onboardExistingProject(actor: UserPrincipal, input: Existi
     WHERE u.id=? AND u.status='ACTIVE' AND m.org_id=? AND m.is_active=1 AND r.role='ADMIN' AND r.scope='GLOBAL' AND r.revoked_at IS NULL`).bind(actor.id, actor.orgId).first();
   if (!currentAdmin) throw new AuthorizationError("Administrator access has changed. Sign in again.", "FORBIDDEN");
   if (!input || typeof input !== "object" || Array.isArray(input)) throw invalid("Supply project details.");
+  const stageNames = projectStageNames(input.stageNames);
   const v = {
+    ...(input.stageNames !== undefined ? {stageNames} : {}),
     requestKey: text(input.requestKey, "Request reference", 100),
     code: text(input.code, "Project code", 40), name: text(input.name, "Project name", 160),
     siteLocation: text(input.siteLocation, "Site location", 250), stage: text(input.stage, "Current stage", 80),
@@ -34,7 +36,7 @@ export async function onboardExistingProject(actor: UserPrincipal, input: Existi
     commercialNotes: text(input.commercialNotes, "Commercial handover", 5000),
     teamUserIds: input.teamUserIds ?? [],
   };
-  if (!PROJECT_STAGES.includes(v.stage as any)) throw invalid("Choose a supported project stage.");
+  if (!stageNames.includes(v.stage as any)) throw invalid("Choose a supported project stage.");
   if (!/^[a-zA-Z0-9][a-zA-Z0-9._/-]*$/.test(v.code)) throw invalid("Use letters, numbers, dots, hyphens or slashes for the project code.");
   if (v.reportedStartDate && (!/^\d{4}-\d{2}-\d{2}$/.test(v.reportedStartDate) || !Number.isFinite(Date.parse(v.reportedStartDate)) || new Date(v.reportedStartDate).toISOString().slice(0,10)!==v.reportedStartDate || v.reportedStartDate > new Date().toISOString().slice(0,10))) throw invalid("Enter a valid start date that is not in the future.");
   if (!Array.isArray(v.teamUserIds) || v.teamUserIds.length > 100 || v.teamUserIds.some(id=>typeof id!=="string" || id.length>100)) throw invalid("Choose active team members.");
@@ -55,7 +57,7 @@ export async function onboardExistingProject(actor: UserPrincipal, input: Existi
   plan.push(atomicGuard(db,`(${activePeopleSql}) = ?`,[JSON.stringify(people),actor.orgId,people.length]));
   const projectId=crypto.randomUUID(), now=Date.now();
   plan.push(db.prepare(`INSERT INTO projects(id,org_id,code,name,site_location,stage,status,manager_user_id,main_client_user_id,created_at) VALUES(?,?,?,?,?,?,'DRAFT',?,?,?)`).bind(projectId,actor.orgId,v.code,v.name,v.siteLocation,v.stage,v.managerUserId,v.mainClientUserId||null,now));
-  for (const [i,stage] of PROJECT_STAGES.entries()) plan.push(db.prepare("INSERT INTO project_stages(id,project_id,stage_order,name,status,revision) VALUES(?,?,?,?,'PENDING',1)").bind(crypto.randomUUID(),projectId,i+1,stage));
+  for (const [i,stage] of stageNames.entries()) plan.push(db.prepare("INSERT INTO project_stages(id,project_id,stage_order,name,status,revision) VALUES(?,?,?,?,'PENDING',1)").bind(crypto.randomUUID(),projectId,i+1,stage));
   for (const id of people) {
     const role=id===v.mainClientUserId?"MAIN_CLIENT":id===v.managerUserId?"MANAGER":"TEAM_MEMBER";
     plan.push(db.prepare("INSERT INTO project_memberships(id,org_id,project_id,user_id,project_role,is_active,assigned_at) VALUES(?,?,?,?,?,1,?)").bind(crypto.randomUUID(),actor.orgId,projectId,id,role,now));

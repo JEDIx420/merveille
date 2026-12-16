@@ -5,7 +5,7 @@ import flow from "./task-flow.module.css";
 import { useState, useEffect } from "react";
 import { Button, readResponse } from "@/components/ui";
 import { labels } from "@/shared/studio/definitions";
-import { categoryColors, type CategoryColor } from "@/shared/project-category";
+import type { CategoryColor } from "@/shared/project-category";
 import styles from "./workspace.module.css";
 export function Avatar({ name }: { name: string }) {
   const color = Array.from(name).reduce((n, c) => n + c.charCodeAt(0), 0) % 4;
@@ -159,9 +159,11 @@ export function StudioTaskControls({
   );
 }
 export function ProjectMark({ name, tone }: { name: string; tone?: CategoryColor }) {
-  const color = tone ? categoryColors.indexOf(tone) : Array.from(name).reduce((n, c) => n + c.charCodeAt(0), 0) % 4;
+  // Keep the original four defaults stable for projects without a personal category.
+  const defaults = ["lavender", "sky", "teal", "coral"] as const;
+  const color = tone ?? defaults[Array.from(name).reduce((n, c) => n + c.charCodeAt(0), 0) % defaults.length];
   return (
-    <span className={styles.projectMark} data-color={color} aria-hidden="true">
+    <span className={styles.projectMark} data-project-tone={color} aria-hidden="true">
       <svg
         viewBox="0 0 24 24"
         width="22"

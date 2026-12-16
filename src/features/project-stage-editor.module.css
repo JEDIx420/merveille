@@ -1,0 +1,119 @@
+.editor,
+.rows,
+.setup {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.setup {
+  gap: 5px;
+}
+.editor p,
+.error {
+  font-size: var(--type-small);
+  line-height: 1.5;
+  margin: 0;
+  color: var(--ui-text-secondary);
+}
+.error {
+  color: var(--ui-danger);
+}
+.rows {
+  gap: 5px;
+}
+.line {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+.line > span {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  height: 24px;
+  background: var(--ui-surface-subtle);
+  color: var(--ui-text-muted);
+  font-size: var(--type-caption);
+}
+.line[data-current="true"] > span {
+  color: var(--studio-teal);
+  background: var(--studio-teal-bg);
+}
+.line input {
+  width: 100%;
+  min-width: 0;
+  font-size: var(--type-body);
+}
+.line > div,
+.actions,
+.buttons {
+  display: flex;
+  align-items: center;
+}
+.actions,
+.buttons {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.actions {
+  justify-content: flex-end;
+  padding-top: 12px;
+  border-top: 1px solid var(--ui-divider);
+}
+.line button,
+.link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 0;
+  color: var(--ui-text-secondary);
+  background: none;
+  min-width: 32px;
+  min-height: 34px;
+  padding: 4px;
+  border-radius: 7px;
+}
+.link {
+  justify-self: start;
+  color: var(--ui-link);
+  font-size: var(--type-small);
+}
+.line button:hover:not(:disabled),
+.link:hover {
+  background: var(--ui-surface-subtle);
+  color: var(--ui-link);
+}
+.line button:disabled {
+  opacity: 0.34;
+}
+.editor summary {
+  font-size: var(--type-small);
+  cursor: pointer;
+}
+@media (max-width: 520px) {
+  .line {
+    grid-template-columns: 23px minmax(0, 1fr);
+    gap: 2px 5px;
+  }
+  .line > div {
+    grid-column: 2;
+    justify-content: flex-end;
+  }
+  .line button,
+  .link {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .line input {
+    font-size: 16px;
+  }
+  .rows {
+    gap: 6px;
+  }
+}

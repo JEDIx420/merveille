@@ -1,6 +1,7 @@
 import { addCalendarDays } from "@/shared/work-insights";
 
 export interface PlanTask {
+  stage_id?: string | null;
   id: string;
   title: string;
   status: string;
@@ -25,6 +26,8 @@ export interface Edge {
   task_trashed: number | null;
 }
 export interface Plan {
+  stages?: import("@/shared/project-onboarding").ProjectStage[];
+  currentStage?: string;
   tasks: PlanTask[];
   dependencies: Edge[];
   canManage: boolean;

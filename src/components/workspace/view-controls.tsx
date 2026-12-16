@@ -293,6 +293,7 @@ export function StudioSelect({
             className={styles.picker}
             data-studio-picker=""
             sideOffset={6}
+            collisionBoundary={container}
             collisionPadding={12}
             align="start"
             onOpenAutoFocus={(event) => {
@@ -422,6 +423,7 @@ export function ToolPopover({
           aria-label={description || label}
           className={styles.popover}
           sideOffset={8}
+          collisionBoundary={container}
           collisionPadding={16}
           align={icon ? "end" : "start"}
         >

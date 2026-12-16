@@ -3,6 +3,11 @@ import { hasCapability, type UserPrincipal } from "@/server/auth/principal";
 export type Step = [target: string, title: string, body: string];
 type Chapter = { title: string; guide: string; steps: Step[] };
 const heading = "main h1";
+const clientShare: Step = [
+  "client-share",
+  "Share with a client",
+  "Check who already has access, then copy the private project link. An administrator can invite a new representative. The link opens the client overview after sign-in.",
+];
 const tasks: Step[] = [
   [
     "task-add",
@@ -144,13 +149,19 @@ export const chapters: Record<string, Chapter> = {
       [
         '[aria-label="Project views"]',
         "Pick a layout",
-        "Board groups projects by architectural stage. List makes it easy to scan a larger portfolio. Cards keep more context beside each project.",
+        "Board groups projects by their current stage. List makes it easy to scan a larger portfolio. Cards keep more context beside each project.",
       ],
       [
         "project-card",
         "Go inside a project",
         "Open a project for its working tabs. Use the star to keep it close by. Choose Tour at the top of each section to explore its tools.",
       ],
+      [
+        "project-category",
+        "Color your own project list",
+        "Choose Add category, enter a label and pick a color. The preview shows how it will look on Home. You can change the color later without changing anyone else’s view.",
+      ],
+      clientShare,
       [
         'main a[href="/projects/new"]',
         "Start a draft",
@@ -178,9 +189,14 @@ export const chapters: Record<string, Chapter> = {
         "The selected manager takes responsibility for project assignments, deadlines and releases. Check the name before creating the workspace.",
       ],
       [
+        "customize-stages",
+        "Choose the stages for this project",
+        "Keep the suggested stages or choose Start from scratch. Add and arrange stages, select the current one, then choose Use stages. Clients can see stage names.",
+      ],
+      [
         "main form summary",
         "Add site details",
-        "Expand Stage & site if you know the current stage or location. A draft can hold tasks while the project awaits acceptance and activation.",
+        "Expand Site if you know the location. A draft can hold tasks while the project awaits acceptance and activation.",
       ],
       [
         "main details:not(form details) > summary",
@@ -305,7 +321,7 @@ export const chapters: Record<string, Chapter> = {
       [
         "next-step",
         "Work through the queue",
-        "Use the arrows to move between suggestions. Open the request to check the person and date. Only the assigned project manager can confirm them.",
+        "Use the arrows to review suggestions. Follow up reminds the manager about your request. The manager chooses Review assignment to confirm an owner and date. Use Complete task when the work is assigned and ready.",
       ],
       [
         "planner-switch",
@@ -733,6 +749,11 @@ const projectSteps: Record<string, Step[]> = {
   ],
   timeline: [
     [
+      "timeline-stages",
+      "Plan tasks by stage",
+      "Choose By stage to see the project in order. The assigned manager can add a task within a stage or move existing work. Check Schedule for dates.",
+    ],
+    [
       "schedule-options",
       "Find a conflict",
       "Start with Schedule. Switch to Dependencies to see linked tasks, then Date conflicts to find work planned before its prerequisites finish.",
@@ -821,6 +842,12 @@ export function chapterFor(path: string, user: UserPrincipal): Chapter {
           "Check project details",
           "Use the project information alongside the published updates to see who is responsible and which stage is current.",
         ],
+        ...(projectTeam && project[2] === "overview" ? [[
+          "project-stages",
+          "Set the order of work",
+          "The assigned manager can choose Edit stages to name and reorder stages for this project. Use Tasks by stage to organize the work on the timeline.",
+        ] as Step] : []),
+        ...(projectTeam ? [clientShare] : []),
         ...(projectSteps[project[2]] || []),
         ...(project[2] === "tasks"
           ? [

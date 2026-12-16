@@ -330,6 +330,14 @@
 .projectSelect [data-studio-select] {
   text-overflow: ellipsis;
 }
+.projectIdentity:has([data-tour="client-share"]) .projectSelect {
+  margin-inline-start: auto;
+  flex: none;
+}
+.projectTitle > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .archive {
   padding: 9px 14px;
   background: var(--ui-warning-bg);
@@ -656,6 +664,12 @@
   .project .projectIdentity {
     flex-wrap: nowrap;
   }
+  .project .projectIdentity:has([data-tour="client-share"]) {
+    gap: 8px;
+  }
+  .projectIdentity:has([data-tour="client-share"]) .projectTitle {
+    flex: 1 1 auto;
+  }
   .project .projectSelect {
     width: 44px;
     flex: none;
@@ -676,6 +690,11 @@
   }
 }
 
+@media (max-width: 520px) {
+  .projectIdentity:has([data-tour="client-share"]) .projectTitle > span:first-child {
+    display: none;
+  }
+}
 @media (max-width: 380px) {
   /* The navigation drawer retains Inbox on compact phones. */
   .mobileActions > a[href="/notifications"] { display: none; }

@@ -1,3 +1,4 @@
+import { respondToOwnRequest } from "../../src/server/domain/tasks/request-actions";
 import { getProjectPlanning, updateTaskPlanning } from "../../src/server/domain/tasks/planning";
 import { listRules, saveRule } from "../../src/server/automations/service";
 import { runPersonalRoutineNow } from "../../src/server/automations/manual";
@@ -6,7 +7,8 @@ import { UpdatesService } from "../../src/server/domain/updates/service";
 import { NotificationService } from "../../src/server/notifications/service";
 import { businessDateISO } from "../../src/shared/config";
 import { personalDetail, projectProgress } from "../../src/server/workspace/service";
-import { listProjects } from "../../src/server/domain/projects/service";
+import { saveProjectStages } from "../../src/server/domain/projects/stages";
+import { listProjects, getProject } from "../../src/server/domain/projects/service";
 import { saveProjectCategory } from "../../src/server/workspace/project-category";
 import { listTrash, taskTrash } from "../../src/server/domain/tasks/trash";
 import {
@@ -178,6 +180,10 @@ export default {
           .prepare("DELETE FROM tasks WHERE project_id=?")
           .bind(projectId)
           .run();
+        // The planning journey customizes this fictional project's stage list.
+        // Restore the original empty plan before any other journey runs.
+        await db.prepare("DELETE FROM project_stages WHERE project_id=?").bind(projectId).run();
+        await db.prepare("UPDATE projects SET stage='Design Development' WHERE id=?").bind(projectId).run();
         await db
           .prepare(
             "UPDATE project_memberships SET is_active=1 WHERE project_id=?",
@@ -294,13 +300,9 @@ export default {
       else if (route === `/api/projects/${projectId}/client-overview`)
         d = await DashboardService.getClientProjectOverview(db, p, projectId);
       else if (route === `/api/projects/${projectId}`)
-        d = {
-          project: await db
-            .prepare("SELECT * FROM projects WHERE id=?")
-            .bind(projectId)
-            .first(),
-          stages: [],
-        };
+        d = method === "POST" && body.action === "SAVE_STAGES"
+          ? await saveProjectStages(db,p,projectId,body)
+          : await getProject(p,projectId,db);
       else if (route === `/api/projects/${projectId}/planning`)
         d=method==='POST'?await updateTaskPlanning(db,p,projectId,body):await getProjectPlanning(db,p,projectId);
       else if (route.endsWith("/participants")) {
@@ -348,6 +350,8 @@ export default {
       } else if (route.startsWith("/api/tasks/")) {
         const id = route.split("/").at(-1)!;
         if (method === "GET") d = await getTask(p, id, db);
+        else if (["FOLLOW_UP","WITHDRAW_REQUEST"].includes(body.action))
+          d = await respondToOwnRequest(db, p, id, body);
         else if (body.action === "COMPLETE")
           d = await completeTask(p, id, body, db);
         else if (body.action === "CANCEL")

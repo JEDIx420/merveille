@@ -564,7 +564,7 @@ try {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(base + "/projects");
       await page
-        .getByRole("region", { name: "Projects by architectural stage" })
+        .getByRole("region", { name: "Projects by current stage" })
         .waitFor();
       for (const stage of stages)
         await check(
@@ -579,6 +579,17 @@ try {
           () => document.documentElement.scrollWidth <= innerWidth + 1,
         ),
       );
+      const cardLayout = await page.locator("article").evaluateAll((cards) =>
+        cards.map(card => {
+          const { x, top, bottom } = card.getBoundingClientRect();
+          const target = document.elementFromPoint(x + 9, top + 9);
+          return { top, bottom, linked: top + 9 >= innerHeight || !!target?.closest('a[href*="/projects/"]') };
+        }),
+      );
+      await check(`whole project cards open from their padding at ${width}`,
+        cardLayout.length === 6 && cardLayout.every(r => r.linked));
+      await check(`neighboring project cards share a baseline at ${width}`,
+        cardLayout.every(a => cardLayout.every(b => Math.abs(a.top-b.top) > 1 || Math.abs(a.bottom-b.bottom) < 1)));
       await page.screenshot({
         path: `${out}/${theme}-portfolio-board-${width}.png`,
         fullPage: true,
@@ -651,7 +662,7 @@ try {
     await page.getByRole("link", { name: "Review stage", exact: true }).click();
     await page
       .getByRole("heading", {
-        name: "Architectural Practice Stages",
+        name: "Project stages",
         exact: true,
       })
       .waitFor();
@@ -662,13 +673,13 @@ try {
     portfolio = [];
     await page.goto(base + "/projects");
     await page
-      .getByRole("region", { name: "Projects by architectural stage" })
+      .getByRole("region", { name: "Projects by current stage" })
       .waitFor();
     await check(
-      "empty portfolio retains six stage lanes",
-      (await page
-        .getByText("No projects at this stage", { exact: true })
-        .count()) === 6,
+      "empty portfolio does not impose suggested stages",
+      await page.getByText("No projects available.", { exact: true }).isVisible()
+        && await page.getByRole("region", { name: "Projects by current stage" })
+          .getByRole("heading").count() === 0,
     );
     portfolio = [p];
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -831,8 +842,9 @@ try {
     );
     failDetail = true;
     await page.getByRole("button", { name: task.title, exact: true }).click();
-    await page.getByRole("alert").waitFor();
-    await page.getByRole("button", { name: "Try again", exact: true }).click();
+    const taskError = page.getByRole("dialog").getByRole("alert");
+    await taskError.getByText("Task details are temporarily unavailable.").waitFor();
+    await taskError.getByRole("button", { name: "Try again", exact: true }).click();
     await page
       .getByRole("dialog")
       .getByRole("heading", { name: task.title, exact: true })

@@ -693,7 +693,8 @@ function TaskSurface({
   }
   useEffect(() => {
     if (compact || projectId || readOnly) return;
-    function createTask() {
+    function createTask(event?: Event) {
+      event?.preventDefault();
       setTeam("");
       setSelected([]);
       setSelecting(false);

@@ -1,4 +1,5 @@
-import { publicError } from "@/server/http/errors";
+import { saveProjectStages } from "@/server/domain/projects/stages";
+import { publicError, errorStatus } from "@/server/http/errors";
 import { NextRequest, NextResponse } from "next/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { getSessionPrincipal } from "@/server/auth/session";
@@ -62,6 +63,10 @@ export async function POST(
         const result = await activateProject(auth.principal, id, env.DB);
         return NextResponse.json({ ok: true, ...result });
       }
+      case "SAVE_STAGES": {
+        const result = await saveProjectStages(env.DB, auth.principal, id, body);
+        return NextResponse.json({ ok: true, ...result });
+      }
       case "UPDATE_STAGE": {
         const result = await updateProjectStage(
           auth.principal,
@@ -101,12 +106,7 @@ export async function POST(
         );
     }
   } catch (err: any) {
-    const status =
-      err.code === "NOT_FOUND"
-        ? 404
-        : err.code === "CONCURRENCY_CONFLICT"
-          ? 409
-          : 403;
+    const status = errorStatus(err);
     return NextResponse.json(
       { error: publicError(err), code: err.code || "OPERATION_FAILED" },
       { status },

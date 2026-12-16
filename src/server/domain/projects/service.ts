@@ -341,7 +341,7 @@ export async function updateProjectStage(
     input.status === "COMPLETED"
       ? await queryFirst<{ name: string }>(
           db,
-          "SELECT name FROM project_stages WHERE project_id=? AND stage_order>? ORDER BY stage_order LIMIT 1",
+          "SELECT name FROM project_stages WHERE project_id=? AND status!='COMPLETED' AND stage_order>? ORDER BY stage_order LIMIT 1",
           [projectId, stage.stage_order],
         )
       : null;

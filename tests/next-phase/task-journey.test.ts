@@ -1,4 +1,6 @@
-import { beforeEach, it, expect } from "vitest";
+import { respondToOwnRequest } from "@/server/domain/tasks/request-actions";
+import { NotificationService } from "@/server/notifications/service";
+import { describe, beforeEach, it, expect } from "vitest";
 import { setupMigratedTestDb } from "../test-db";
 import {
   createTask,
@@ -381,4 +383,65 @@ it("claims only the actor's successful task completion and honors Off", async ()
   expect(await claimTaskCompletion(db, staff, personal.id, "PERSONAL")).toBe(
     false,
   );
+});
+
+describe("Pending assignment decisions", () => {
+  beforeEach(async () => {
+    await db.prepare("UPDATE projects SET manager_user_id=? WHERE id=?").bind(manager.id,project).run();
+  });
+  const request = () => createTask(staff, {
+    projectId: project, title: "Check timber finish", proposedAssigneeId: manager.id,
+    proposedDueDate: "2026-12-04",
+  }, db);
+  const follow = {action:"FOLLOW_UP" as const,expectedRevision:1};
+  const withdraw = {action:"WITHDRAW_REQUEST" as const,expectedRevision:1,reason:"Client changed the finish"};
+  it("delivers at most one daily portal reminder, preserves proposals, and retires reminders on assignment", async () => {
+    const {id} = await request();
+    expect((await getTask(staff,id,db)).allowedActions).toMatchObject({followUp:true,withdrawRequest:true,assign:false,complete:false});
+    expect((await getTask(manager,id,db)).allowedActions).toMatchObject({followUp:false,withdrawRequest:false,assign:true,deadline:false,complete:false});
+    await respondToOwnRequest(db,staff,id,follow);
+    await respondToOwnRequest(db,staff,id,follow);
+    expect((await getMyTasksUnified(staff,db)).items[0]).toMatchObject({reminderToday:true});
+    const pending = await getTask(staff,id,db);
+    expect(pending.task).toMatchObject({status:"PENDING_ASSIGNMENT",effective_due_date:null,assignee_user_id:null,revision:1});
+    expect(pending.events.filter((event:any)=>event.event_type==="TASK_FOLLOWED_UP")).toHaveLength(1);
+    const inbox = await NotificationService.listUserNotifications(db, manager);
+    expect(inbox).toHaveLength(1);
+    expect(inbox[0]).toMatchObject({occurrenceCount:1,context:{title:"Check timber finish",actionLabel:"Review assignment",urgency:"REVIEW"}});
+    expect(await NotificationService.listUserNotifications(db, staff)).toHaveLength(0);
+    await db.prepare("UPDATE project_memberships SET is_active=0 WHERE user_id=?").bind(manager.id).run();
+    expect(await NotificationService.listUserNotifications(db, manager)).toHaveLength(0);
+    await db.prepare("UPDATE project_memberships SET is_active=1 WHERE user_id=?").bind(manager.id).run();
+    await assignTask(manager,id,{assigneeUserId:staff.id,dueDate:"2026-12-30",expectedRevision:1},db);
+    expect(await NotificationService.listUserNotifications(db, manager)).toHaveLength(0);
+    await expect(respondToOwnRequest(db,staff,id,withdraw)).rejects.toMatchObject({code:"INVALID_STATE"});
+    await expect(respondToOwnRequest(db,staff,id,follow)).rejects.toMatchObject({code:"INVALID_STATE"});
+  });
+  it("withdraws only the creator's unchanged, unassigned request and keeps the reason in history", async () => {
+    const {id} = await request();
+    for (const other of [manager,admin,client]) {
+      await expect(respondToOwnRequest(db,other,id,withdraw)).rejects.toThrow();
+      await expect(respondToOwnRequest(db,other,id,follow)).rejects.toThrow();
+    }
+    await expect(respondToOwnRequest(db,staff,id,{...withdraw,expectedRevision:2})).rejects.toMatchObject({code:"CONCURRENCY_CONFLICT"});
+    await expect(respondToOwnRequest(db,staff,id,{...withdraw,reason:" "})).rejects.toMatchObject({code:"INVALID_INPUT"});
+    await respondToOwnRequest(db,staff,id,withdraw);
+    const changed = await getTask(staff,id,db);
+    expect(changed.task).toMatchObject({status:"CANCELLED",revision:2,trashed_at:null});
+    expect(changed.events).toContainEqual(expect.objectContaining({event_type:"TASK_REQUEST_WITHDRAWN",actor_id:staff.id,reason:withdraw.reason}));
+    await expect(assignTask(manager,id,{assigneeUserId:staff.id,dueDate:"2026-12-30"},db)).rejects.toMatchObject({code:"INVALID_STATE"});
+    await expect(respondToOwnRequest(db,staff,id,withdraw)).rejects.toMatchObject({code:"INVALID_STATE"});
+  });
+  it("fails closed for revoked access, archived projects and unfinished subtasks", async () => {
+    const {id} = await request();
+    await db.prepare("UPDATE project_memberships SET is_active=0 WHERE user_id=?").bind(staff.id).run();
+    for (const command of [follow,withdraw]) await expect(respondToOwnRequest(db,staff,id,command)).rejects.toMatchObject({code:"CONCURRENCY_CONFLICT"});
+    await db.prepare("UPDATE project_memberships SET is_active=1 WHERE user_id=?").bind(staff.id).run();
+    await createTask(staff,{projectId:project,parentTaskId:id,title:"Test sample"},db);
+    await expect(respondToOwnRequest(db,staff,id,withdraw)).rejects.toMatchObject({code:"CONCURRENCY_CONFLICT"});
+    await db.prepare("UPDATE projects SET is_archived=1 WHERE id=?").bind(project).run();
+    for (const command of [follow,withdraw]) await expect(respondToOwnRequest(db,staff,id,command)).rejects.toMatchObject({code:"INVALID_STATE"});
+    expect((await getTask(staff,id,db)).task.status).toBe("PENDING_ASSIGNMENT");
+    expect(await NotificationService.listUserNotifications(db,manager)).toHaveLength(0);
+  });
 });

@@ -176,6 +176,23 @@ export async function createTask(
     return { id: replay, status: t.task.status };
   }
 
+  if (input.stageId != null) {
+    if (!hasCapability(actor, "MANAGER", input.projectId))
+      throw new AuthorizationError("Only managers can plan project stages.", "FORBIDDEN");
+    const guard = crypto.randomUUID();
+    const openStage = `SELECT 1 FROM project_stages s JOIN projects p ON p.id=s.project_id
+      JOIN project_memberships m ON m.project_id=p.id AND m.org_id=p.org_id
+      JOIN organization_memberships om ON om.org_id=p.org_id AND om.user_id=m.user_id AND om.is_active=1
+      JOIN users u ON u.id=m.user_id AND u.status='ACTIVE'
+      WHERE p.org_id=? AND p.id=? AND p.is_archived=0 AND s.id=? AND s.status!='COMPLETED'
+        AND m.user_id=? AND m.project_role='MANAGER' AND m.is_active=1`;
+    const args = [actor.orgId, input.projectId, input.stageId, actor.id];
+    if (typeof input.stageId !== "string" || !(await queryFirst(db, openStage, args)))
+      throw new AuthorizationError("Choose an open stage in this project.", "INVALID_INPUT");
+    plan.push(db.prepare(`INSERT INTO command_assertions(id,ok) VALUES (?, EXISTS (${openStage}))`).bind(guard, ...args),
+      db.prepare("DELETE FROM command_assertions WHERE id=?").bind(guard));
+  }
+
   if (input.parentTaskId) {
     const parent = await queryFirst<{
       id: string;
@@ -364,6 +381,8 @@ export async function assignTask(
     );
   }
 
+  if (["CANCELLED", "COMPLETED"].includes(task.status))
+    throw new AuthorizationError("Only open work can be assigned.", "INVALID_STATE");
   assertTaskPriority(input.priority);
 
   // Concurrency check
@@ -489,6 +508,9 @@ export async function changeTaskDeadline(
       "FORBIDDEN",
     );
   }
+
+  if (!["TODO", "IN_PROGRESS", "BLOCKED"].includes(task.status))
+    throw new AuthorizationError("Confirm an assignment before changing a deadline.", "INVALID_STATE");
 
   if (input.expectedRevision && task.revision !== input.expectedRevision) {
     throw new AuthorizationError(
@@ -1163,7 +1185,7 @@ export async function getTask(
      LEFT JOIN users a ON a.id = t.assignee_user_id
      LEFT JOIN users suggested ON suggested.id = t.proposed_assignee_user_id
      LEFT JOIN users cmp ON cmp.id = t.completed_by_user_id
-     LEFT JOIN project_stages s ON s.id = t.stage_id
+     LEFT JOIN project_stages s ON s.id = t.stage_id AND s.project_id = t.project_id
      WHERE t.id = ? AND t.trashed_at IS NULL`,
     [taskId],
   );
@@ -1271,7 +1293,7 @@ export async function listProjectTasks(
     LEFT JOIN users c ON c.id = t.creator_user_id
     LEFT JOIN users a ON a.id = t.assignee_user_id
      LEFT JOIN users suggested ON suggested.id = t.proposed_assignee_user_id
-    LEFT JOIN project_stages s ON s.id = t.stage_id
+    LEFT JOIN project_stages s ON s.id = t.stage_id AND s.project_id = t.project_id
     WHERE t.trashed_at IS NULL AND t.project_id = ?
   `;
   const params: any[] = [projectId];

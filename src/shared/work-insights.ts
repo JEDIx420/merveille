@@ -16,6 +16,7 @@ export type InsightTask = AssignmentPresentation & {
   unblocksCount?: number;
   plannedStartDate?: string | null;
   isMilestone?: boolean;
+  reminderToday?: boolean;
   allowedActions?: Record<string, boolean>;
 };
 export type InsightView = "ATTENTION" | "OVERDUE" | "REVIEW" | "WEEK" | "BLOCKED" | "UNSCHEDULED" | "DEPENDENCIES" | "ALL";
@@ -33,6 +34,9 @@ export function taskInsight(task: InsightTask, today: string) {
     ? Math.round((Date.parse(today + "T12:00:00Z") - Date.parse(task.dueDate + "T12:00:00Z")) / 86400000)
     : 0;
   const review = pending && !!task.allowedActions?.assign;
+  const follow = pending && !review && !task.reminderToday && !!task.allowedActions?.followUp;
+  const complete = !pending && !closed.has(task.status) && !task.waitingDependencies &&
+    (task.scope === "PERSONAL" || !!task.allowedActions?.complete);
   const reason = pending
     ? review
       ? `Confirm ${presentation.person === "No person selected" ? "a person" : presentation.person} and a deadline before work starts.`
@@ -61,8 +65,11 @@ export function taskInsight(task: InsightTask, today: string) {
     daysLate,
     review,
     reason,
-    action: review ? "Review assignment" : task.waitingDependencies ? "Review prerequisites" : task.status === "BLOCKED" ? "Review blocker" : "Open task",
-    target: review ? "ASSIGN" : undefined,
+    follow,
+    complete,
+    action: review ? "Review assignment" : follow ? "Follow up" : task.waitingDependencies ? "Review prerequisites" : task.status === "BLOCKED" ? "Review blocker" : complete ? "Complete task" : "Open task",
+    target: review ? "ASSIGN" : follow ? "FOLLOW_UP" :
+      complete && task.status !== "BLOCKED" ? (task.scope === "PERSONAL" ? "COMPLETED" : "COMPLETE") : undefined,
     description: task.description?.replace(/\s+/g, " ").trim() || null,
   };
 }

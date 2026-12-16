@@ -144,7 +144,7 @@ function InsightRow({
       />
       <div className={styles.taskMain}>
         <div className={styles.rowHead}>
-          <button className={styles.taskTitle} onClick={open}>
+          <button className={styles.taskTitle} onClick={() => panel.open({id:task.id,scope:task.scope})}>
             {task.title}
           </button>
           <span>{task.scope === "PERSONAL" ? "Private task" : task.projectName || "Project"}</span>
@@ -184,8 +184,8 @@ function InsightRow({
             <p className={styles.nextStep}>{insight.reason}</p>
           )}
       </div>
-      <button className={styles.taskAction} onClick={open}>
-        <span className={insight.review ? undefined : compact ? styles.srOnly : styles.actionText}>
+      <button className={styles.taskAction} data-decision={!!insight.target} onClick={open}>
+        <span className={insight.target ? undefined : compact ? styles.srOnly : styles.actionText}>
           {insight.action}
         </span>
         <ChevronRight size={15} aria-hidden="true" />

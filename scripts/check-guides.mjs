@@ -325,6 +325,7 @@ try {
   await small.getByRole("log").getByRole("link").waitFor();
   await snap(small, "client-answer");
   await small.keyboard.press("Escape");
+  active = p;
   await p.setViewportSize({ width: 375, height: 710 });
   await p.goto(base + "/waiting");
   await fromHeader(p, "phone-tasks");

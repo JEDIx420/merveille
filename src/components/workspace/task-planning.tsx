@@ -1,4 +1,7 @@
 "use client";
+import { currentStage, type ProjectStage } from "@/shared/project-onboarding";
+import { TaskComposer } from "./task-composer";
+import { Dialog, useFeedback } from "@/components/ui";
 import { StudioDate } from "@/components/ui/studio-date";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -71,6 +74,36 @@ function usePlanning(projectId: string) {
   }
   return { data, error, busy, load, save };
 }
+function StagePicker({
+  task,
+  stages,
+  busy,
+  change,
+  label = "Project stage",
+}: {
+  task: PlanTask;
+  stages: ProjectStage[];
+  busy: boolean;
+  change: (id: string | null) => void;
+  label?: string;
+}) {
+  return (
+    <StudioSelect
+      aria-label={label}
+      value={task.stage_id || ""}
+      disabled={busy}
+      onChange={(e) => change(e.target.value || null)}
+    >
+      <option value="">No stage</option>
+      {stages.map((s) => (
+        <option key={s.id} value={s.id} disabled={s.status === "COMPLETED"}>
+          {s.name}
+        </option>
+      ))}
+    </StudioSelect>
+  );
+}
+
 export function TaskPlanningPanel({
   projectId,
   taskId,
@@ -109,8 +142,7 @@ export function TaskPlanningPanel({
     return <p className={styles.muted}>Open the project Timeline to inspect planning for this task.</p>;
   const before = data.dependencies.filter((d) => d.task_id === taskId),
     after = schedule(data).after.get(taskId) || [];
-  const editable =
-    !data.archived && data.canManage && !["COMPLETED", "CANCELLED"].includes(task.status);
+  const editable = !data.archived && data.canManage && !["COMPLETED", "CANCELLED"].includes(task.status);
   const update = async (body: any) => {
     setMessage("");
     if (await save({ taskId, expectedRevision: task.revision, ...body })) {
@@ -157,6 +189,21 @@ export function TaskPlanningPanel({
           ? "A manager needs to review cancelled or removed links."
           : ""}
       </p>
+      {!!data.stages?.length && (
+        <div className={styles.relationship}>
+          <strong>Project stage</strong>
+          {editable ? (
+            <StagePicker
+              task={task}
+              stages={data.stages}
+              busy={busy}
+              change={(stageId) => void update({ action: "SET_STAGE", stageId })}
+            />
+          ) : (
+            <span>{data.stages.find((s) => s.id === task.stage_id)?.name || "No stage"}</span>
+          )}
+        </div>
+      )}
       <div className={styles.relationship}>
         <strong>Waiting for</strong>
         {before.length ? (
@@ -442,10 +489,17 @@ function PlannedRow({
 }
 
 export function ProjectTimeline({ projectId }: { projectId: string }) {
-  const { data, error, load } = usePlanning(projectId);
+  const { data, error, load, busy, save } = usePlanning(projectId);
+  const [creating, setCreating] = useState<ProjectStage | null>(null);
+  const feedback = useFeedback();
+  const draft = useRef(false);
+  const [result, setResult] = useState("");
   const panel = useTaskPanel();
   const [view, setView] = useState("SCHEDULE");
   const [query, setQuery] = useState("");
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("view") === "stages") setView("STAGES");
+  }, [projectId]);
   if (!data)
     return error ? (
       <ErrorState message={error} retry={load} />
@@ -457,6 +511,7 @@ export function ProjectTimeline({ projectId }: { projectId: string }) {
   const scale = timeScale(graph.open, today);
   const options = [
     ["SCHEDULE", "Schedule"],
+    ["STAGES", "By stage"],
     ["DEPENDENCIES", "Dependencies"],
     ["CONFLICTS", "Date conflicts"],
   ];
@@ -465,10 +520,20 @@ export function ProjectTimeline({ projectId }: { projectId: string }) {
     !!(task.planned_start_date && confirmed(task) && task.planned_start_date > confirmed(task)!);
   const conflictCount = graph.open.filter(hasConflict).length;
   const search = query.trim().toLowerCase();
+  const stages = data.stages ?? [];
+  const current = currentStage(stages, data.currentStage || "");
+  const byStage = view === "STAGES";
+  const manager = data.canManage && !data.archived;
+  const names = new Map(stages.map((s) => [s.id, s.name]));
+  const groups = [...stages, null];
   const shown = graph.open.filter(
     (t) =>
-      [t.title, t.assignee_name, t.proposed_assignee_name].join(" ").toLowerCase().includes(search) &&
+      [t.title, t.assignee_name, t.proposed_assignee_name, names.get(t.stage_id || "")]
+        .join(" ")
+        .toLowerCase()
+        .includes(search) &&
       (view === "SCHEDULE" ||
+        byStage ||
         (view === "CONFLICTS" ? hasConflict(t) : t.waiting_count > 0 || t.unblocks_count > 0)),
   );
   const scheduled = shown.filter(confirmed),
@@ -495,10 +560,20 @@ export function ProjectTimeline({ projectId }: { projectId: string }) {
         </Link>
       </div>
       {error && <ErrorState message={error} retry={load} />}
-      <div className={styles.toolbar}>
+      <div className={styles.toolbar} data-tour="timeline-stages">
         <div className={styles.tabs} data-tour="schedule-options">
           {options.map(([id, label]) => (
-            <button key={id} aria-pressed={view === id} onClick={() => setView(id)}>
+            <button
+              key={id}
+              aria-pressed={view === id}
+              onClick={() => {
+                setView(id);
+                const url = new URL(window.location.href);
+                if (id === "STAGES") url.searchParams.set("view", "stages");
+                else url.searchParams.delete("view");
+                window.history.replaceState(window.history.state, "", url);
+              }}
+            >
               {label}
               {id === "CONFLICTS" && conflictCount > 0 && <span>{conflictCount}</span>}
             </button>
@@ -520,7 +595,127 @@ export function ProjectTimeline({ projectId }: { projectId: string }) {
           Showing the first 200 tasks. Open the task list for the full project.
         </p>
       )}
-      {blockers.length > 0 && (
+      {byStage && (
+        <section className={styles.byStage} aria-label="Tasks by stage">
+          <div className={styles.heading}>
+            <p className={styles.muted}>
+              {current
+                ? "Current stage · " + current.name
+                : stages.length
+                  ? "No current stage"
+                  : "No stages yet"}
+            </p>
+            <Link href={`/projects/${projectId}/overview#project-stages`}>
+              {manager ? "Edit stages" : "Project stages"}
+              <ArrowUpRight size={14} />
+            </Link>
+          </div>
+          {result && (
+            <div className={styles.success} role="status">
+              {result}
+            </div>
+          )}
+          {groups.map((stage) => {
+            const tasks = shown.filter((t) =>
+              stage ? t.stage_id === stage.id : !names.has(t.stage_id || ""),
+            );
+            if (!tasks.length && (!stage || search)) return null;
+            const done = stage?.status === "COMPLETED";
+            return (
+              <section
+                key={stage?.id || "unplanned"}
+                className={styles.phase}
+                data-current={stage?.id === current?.id && !!stage}
+                aria-label={stage?.name || "No stage"}
+              >
+                <header>
+                  <h2>
+                    <span>{stage?.stage_order || "–"}</span>
+                    {stage?.name || "No stage"}
+                  </h2>
+                  <small>
+                    {done ? "Completed · " : stage && stage.id === current?.id ? "Current · " : ""}
+                    {tasks.length} open
+                  </small>
+                  {manager && stage && !done && (
+                    <button
+                      type="button"
+                      aria-label={"Add task to " + stage.name}
+                      onClick={() => {
+                        draft.current = false;
+                        setCreating(stage);
+                      }}
+                    >
+                      + Add task
+                    </button>
+                  )}
+                </header>
+                {tasks.length > 0 && scale && tasks.some(confirmed) && (
+                  <div className={styles.axis}>
+                    <span />
+                    <div>
+                      <span>{formatBusinessDate(scale.first)}</span>
+                      {scale.today !== null && <span className={styles.current}>Today</span>}
+                      {scale.last !== scale.first && <span>{formatBusinessDate(scale.last)}</span>}
+                    </div>
+                  </div>
+                )}
+                {tasks.map((t) => (
+                  <div key={t.id}>
+                    {row(t)}
+                    {manager && !!stages.length && (
+                      <div className={styles.move}>
+                        <span>Move to stage</span>
+                        <StagePicker
+                          task={t}
+                          stages={stages}
+                          busy={busy}
+                          label={"Move " + t.title + " to stage"}
+                          change={async (stageId) => {
+                            setResult("");
+                            if (
+                              await save({
+                                action: "SET_STAGE",
+                                taskId: t.id,
+                                expectedRevision: t.revision,
+                                stageId,
+                              })
+                            )
+                              setResult(t.title + " · " + (names.get(stageId || "") || "No stage"));
+                          }}
+                        />
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </section>
+            );
+          })}
+          {creating && (
+            <Dialog
+              title={"Add task · " + creating.name}
+              onClose={async () => {
+                if (!draft.current || (await feedback.confirm("Discard this task draft?")))
+                  setCreating(null);
+              }}
+            >
+              <TaskComposer
+                projectId={projectId}
+                stageId={creating.id}
+                onDirty={(v) => {
+                  draft.current = v;
+                }}
+                onCreated={() => {
+                  draft.current = false;
+                  setResult("Task added to " + creating.name + ".");
+                  setQuery("");
+                }}
+              />
+            </Dialog>
+          )}
+        </section>
+      )}
+      {!byStage && blockers.length > 0 && (
         <section className={styles.bottlenecks}>
           <h2>Work that unlocks the next step</h2>
           {blockers.slice(0, 3).map((t) => (
@@ -535,7 +730,7 @@ export function ProjectTimeline({ projectId }: { projectId: string }) {
           ))}
         </section>
       )}
-      {!!scheduled.length && scale && (
+      {!byStage && !!scheduled.length && scale && (
         <section className={styles.schedule}>
           <div className={styles.axis}>
             <h2>Confirmed deadlines</h2>
@@ -547,12 +742,12 @@ export function ProjectTimeline({ projectId }: { projectId: string }) {
           </div>
           {scheduled.map(row)}
           <p className={styles.key}>
-            Bars start on the planned date. A dot marks a deadline and a diamond marks a milestone.
-            Dates never move automatically.
+            Bars start on the planned date. A dot marks a deadline and a diamond marks a milestone. Dates
+            never move automatically.
           </p>
         </section>
       )}
-      {!!undated.length && (
+      {!byStage && !!undated.length && (
         <section className={styles.queue}>
           <h2>
             <CalendarClock size={16} aria-hidden="true" />
@@ -561,7 +756,7 @@ export function ProjectTimeline({ projectId }: { projectId: string }) {
           {undated.map(row)}
         </section>
       )}
-      {!shown.length && (
+      {(!byStage || search) && !shown.length && (
         <div className={styles.empty}>
           <h2>
             {search
@@ -584,6 +779,9 @@ export function ProjectTimeline({ projectId }: { projectId: string }) {
               secondary
               onClick={() => {
                 setQuery("");
+                const url = new URL(window.location.href);
+                url.searchParams.delete("view");
+                window.history.replaceState(window.history.state, "", url);
                 setView("SCHEDULE");
               }}
             >
