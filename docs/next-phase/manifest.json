@@ -12,7 +12,7 @@
     "docs/remediation/manifest.json",
     "docs/implementation/manifest.json"
   ],
-  "status": "Studio Create, Inbox triage, weekly plans, task views and motion verified locally and in the protected Studio preview. Original UAT unchanged. Team acceptance, production Free capacity and recovery remain open.",
+  "status": "Studio tours, custom controls, Home alignment and motion verified on the protected preview. Company setup and transfer rehearsed locally. Live Google sign-in, destination provisioning, data move and team acceptance pending.",
   "constraints": {
     "cloudflarePlan": "free",
     "paidFallback": false,
@@ -414,6 +414,26 @@
     "evidence": [
       "docs/next-phase/evidence/precision.md",
       "docs/next-phase/evidence/precision/summary.json"
+    ]
+  },
+  "studioCompanyHandoff": {
+    "date": "2026-12-16",
+    "branch": "codex/studio-workspace",
+    "sourceCommit": "7b09ea4",
+    "previewDeployment": "98d4cfab-450b-4fdb-ae9b-8478df3a5ec7",
+    "preview": "https://studio-merveille-web-staging.rhelo-bible.workers.dev",
+    "originalUatUnchanged": true,
+    "implementation": "passed",
+    "localVerification": "TypeScript, 402 tests, 19 workerd groups, 21 compiled groups. Offline copy simulation and 33 migrations on local D1.",
+    "hostedVerification": "20 Access redirects. Administrator Chrome checked card geometry, Priority, Home and My Tasks tours and app menus.",
+    "companyMigration": "0033_company_identity_transfer.sql local only",
+    "googleSignIn": "Optional wiring tested with fixtures. Live provider pending.",
+    "companyMove": "Rehearsed locally. Awaiting owner account, scope, capacity and transfer checks.",
+    "teamAcceptance": "not-run",
+    "scheduledSharedExecutionEnabled": false,
+    "geminiEnabled": false,
+    "evidence": [
+      "docs/next-phase/evidence/company-handoff.md"
     ]
   }
 }

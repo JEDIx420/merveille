@@ -1,8 +1,10 @@
 # Merveille next phase — implementation work order
 
+**16 December 2026** · Use the reviewed Studio release on `codex/studio-workspace`. See [release checks](../next-phase/evidence/company-handoff.md), [company setup](../operations/company-install.md) and [private repository and data transfer](../operations/company-transfer.md). Use the generated company configs for a new account. The original deployment targets belong to the existing installation.
+
 Latest accepted amendment: [simple project workspace](../design/simple-workspace.md). It supersedes voice entry and conflicting daily navigation requirements below. Voice is retired, not a pending activation gate. Preserve the specialist/history workflows behind secondary navigation.
 
-**Confirmed direction: 27 November 2026. Application implementation has not started under this plan.**
+**Historical work order from 27 November 2026.** Current results are recorded in the manifest and linked evidence.
 
 Upgrade the existing Merveille Designs portal so daily work feels as familiar and simple as the client's Asana setup. Add a small leads tracker, reviewed Excel import, useful dictation, automatic in-app reminders and prepared WhatsApp messages that staff send themselves. Operate within Cloudflare's free allowances; introduce no paid plans, inference APIs or messaging services.
 

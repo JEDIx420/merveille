@@ -1,5 +1,7 @@
 # Next agent
 
+**16 December 2026** · Use the reviewed Studio release on `codex/studio-workspace`. See [release checks](docs/next-phase/evidence/company-handoff.md), [company setup](docs/operations/company-install.md) and [private repository and data transfer](docs/operations/company-transfer.md). Use the generated company configs for a new account. The original deployment targets belong to the existing installation.
+
 Latest accepted amendment: [simple project workspace](docs/design/simple-workspace.md). It supersedes voice entry and conflicting daily navigation requirements below. Voice is retired, not a pending activation gate. Preserve the specialist/history workflows behind secondary navigation.
 
 The application exists on **`implement/merveille-portal`**. Continue that branch or a safely based feature branch; preserve local work and do not scaffold from main.

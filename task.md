@@ -1,3 +1,7 @@
+# Studio controls and company handoff · 16 December 2026
+
+[Protected Studio](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview) now runs `7b09ea4`. [Evidence](docs/next-phase/evidence/company-handoff.md) separates the deployed UI, isolated tests and [company handoff](docs/operations/company-install.md). The existing UAT allocation is unchanged. Real Google sign-in, transfers, quota measurements, backup operations and team acceptance remain open.
+
 # Studio creation, Inbox and weekly planning · 16 December 2026
 
 Published source `1f7200d` to the [protected Studio review](https://studio-merveille-web-staging.rhelo-bible.workers.dev/notifications). Create, Inbox filters and bookmarks, announcement preview, pinned task views, project navigation, weekly planning and completion motion passed local checks and a signed-in administrator walkthrough. Team acceptance, Free-plan capacity under production load and populated recovery remain open. The original UAT allocation is unchanged. [Comparison and test evidence](docs/next-phase/evidence/precision.md)
