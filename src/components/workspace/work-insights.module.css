@@ -122,3 +122,29 @@
 @media(max-width:465px) {
  .filters > label, .filters > span { flex-basis:100%; }
 }
+
+.layoutSwitch {
+  margin-block: 14px 16px;
+  display: flex;
+  border-bottom: 1px solid var(--ui-divider);
+  gap: 20px;
+}
+.layoutSwitch button {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  min-height: 44px;
+  padding: 4px 1px 8px;
+  color: var(--ui-text-secondary);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  font-size: var(--type-small);
+  font-weight: 550;
+}
+.layoutSwitch button[aria-pressed="true"] {
+  color: var(--ui-text);
+  border-bottom-color: var(--studio-teal);
+}
+.layoutSwitch button[aria-pressed="true"] svg { color: var(--studio-teal); }
+.layoutSwitch button:hover { color: var(--ui-text); }

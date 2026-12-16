@@ -1,6 +1,7 @@
 import { formatBusinessDate } from "@/shared/config";
 import {
   taskPresentation,
+  priorityOrder,
   type AssignmentPresentation,
 } from "@/shared/task-presentation";
 
@@ -53,4 +54,75 @@ export function assignmentLine(task: AssignmentPresentation): string {
   if (person === task.managerName)
     return "Awaiting " + person + "’s confirmation" + due + ".";
   return person + " requested" + due + ". " + reviewer + " to confirm.";
+}
+
+export const sortColumns = [
+  ["TITLE", "Task name", "A to Z", "Z to A"],
+  ["ASSIGNEE", "Assignee", "A to Z", "Z to A"],
+  ["DUE", "Due date", "Earliest first", "Latest first"],
+  ["PRIORITY", "Priority", "Urgent first", "Low first"],
+  ["STATUS", "Status", "A to Z", "Z to A"],
+] as const;
+
+type Sortable = AssignmentPresentation & {
+  title: string;
+  priority?: string;
+};
+const natural = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
+/** Sort the same labels the list shows. Keep blank cells last in either direction. */
+export function taskComparator(key: string, reverse: boolean) {
+  const direction = reverse ? -1 : 1;
+  return (a: Sortable, b: Sortable) => {
+    if (key === "TITLE") return direction * natural.compare(a.title, b.title);
+    if (key === "PRIORITY")
+      return (
+        direction *
+        ((priorityOrder[a.priority || "MEDIUM"] ?? priorityOrder.MEDIUM) -
+          (priorityOrder[b.priority || "MEDIUM"] ?? priorityOrder.MEDIUM))
+      );
+    const left = taskPresentation(a),
+      right = taskPresentation(b);
+    if (key === "STATUS")
+      return direction * natural.compare(left.status, right.status);
+    const x =
+      key === "ASSIGNEE"
+        ? left.person === "No person selected"
+          ? null
+          : left.person
+        : left.date;
+    const y =
+      key === "ASSIGNEE"
+        ? right.person === "No person selected"
+          ? null
+          : right.person
+        : right.date;
+    return x && y ? direction * natural.compare(x, y) : Number(!x) - Number(!y);
+  };
+}
+
+/** Never merge distinct projects sharing a display name, or count a proposed date as late. */
+export function taskGroup(
+  task: AssignmentPresentation & { projectId?: string; priority?: string },
+  group: string,
+  today: string,
+): string {
+  switch (group) {
+    case "PROJECT":
+      return task.projectId ? "project:" + task.projectId : "private";
+    case "STATUS":
+      return taskPresentation(task).status;
+    case "PRIORITY":
+      return (task.priority || "MEDIUM").toLowerCase();
+    case "ASSIGNEE":
+      return taskPresentation(task).person;
+    case "DUE":
+      if (taskPresentation(task).dateRequested) return "Requested dates";
+      if (!task.dueDate) return "No due date";
+      if (task.status === "COMPLETED" || task.status === "CANCELLED")
+        return "Closed";
+      if (task.dueDate < today) return "Overdue";
+      return task.dueDate === today ? "Today" : "Upcoming";
+    default:
+      return "";
+  }
 }

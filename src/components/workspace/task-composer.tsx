@@ -3,6 +3,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Button, readResponse } from "@/components/ui";
 import { useProject } from "@/components/project-context";
 import { useSession } from "@/components/session";
+import { PaperFlight } from "@/components/experience/paper-flight";
+import { useAppearance } from "@/components/experience/provider";
 import { businessDateISO, formatBusinessDate } from "@/shared/config";
 import { hasCapability } from "@/server/auth/principal";
 import {
@@ -47,6 +49,11 @@ export function TaskComposer({
     setExpanded(false);
     optionsButton.current?.focus();
   }
+  const { appearance, celebrating, canLaunchPlane } = useAppearance();
+  const [launch, setLaunch] = useState(false);
+  useEffect(() => {
+    if (celebrating || appearance.celebrations !== "full") setLaunch(false);
+  }, [celebrating, appearance.celebrations]);
   const [receipt, setReceipt] = useState(
     initial ? "Draft restored in this tab." : "",
   );
@@ -247,6 +254,7 @@ export function TaskComposer({
           },
         ),
       );
+      setLaunch(canLaunchPlane());
       setReceipt(
         (d.status || d.task?.status) === "PENDING_ASSIGNMENT"
           ? `${title} · Requested for ${people.find((p) => p.id === assignee)?.name || "manager assignment"}${due ? ` · ${formatBusinessDate(due)}` : ""}. Awaiting manager confirmation.`
@@ -308,6 +316,7 @@ export function TaskComposer({
     >
       {receipt && (
         <p role="status" className={styles.receipt}>
+          {launch && <PaperFlight fold="plane" />}
           <CircleCheck size={15} aria-hidden="true" />
           {receipt}
         </p>

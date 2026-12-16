@@ -22,7 +22,11 @@ type Announcement = {
   title: string;
   body_text: string;
   status: "DRAFT" | "PUBLISHED" | "RETRACTED";
-  audience_type: "INTERNAL_TEAM" | "SELECTED_PROJECTS" | "SELECTED_CLIENTS" | "ALL_CLIENTS";
+  audience_type:
+    | "INTERNAL_TEAM"
+    | "SELECTED_PROJECTS"
+    | "SELECTED_CLIENTS"
+    | "ALL_CLIENTS";
   created_at: number;
   published_at?: number;
   project_names?: string;
@@ -53,7 +57,9 @@ const post = async (payload: object) =>
 function message(e: unknown) {
   if (e instanceof Error && e.name === "TimeoutError")
     return "The server took too long to respond. Check the announcement and try again.";
-  return e instanceof Error ? e.message : "Could not load announcements. Try again.";
+  return e instanceof Error
+    ? e.message
+    : "Could not load announcements. Try again.";
 }
 
 export function CompanyAnnouncements({
@@ -77,18 +83,27 @@ export function CompanyAnnouncements({
   const [projectReload, setProjectReload] = useState(0);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [preview, setPreview] = useState(false);
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
-  const [scope, setScope] = useState<"" | "INTERNAL_TEAM" | "SELECTED_PROJECTS">("");
+  const [scope, setScope] = useState<
+    "" | "INTERNAL_TEAM" | "SELECTED_PROJECTS"
+  >("");
   const [requestKey, setRequestKey] = useState("");
   const canPublish = hasCapability(principal, "MANAGER");
   const canPrepare = hasCapability(principal, "ADMIN") || canPublish;
   const openedRequest = useRef(0);
   useEffect(() => {
-    if (!canPrepare || !active || !teamRequest || teamRequest === openedRequest.current) return;
+    if (
+      !canPrepare ||
+      !active ||
+      !teamRequest ||
+      teamRequest === openedRequest.current
+    )
+      return;
     openedRequest.current = teamRequest;
     // Resume unfinished work without silently changing a draft’s audience.
     if (!scope) setScope("INTERNAL_TEAM");
@@ -114,7 +129,8 @@ export function CompanyAnnouncements({
     readWorkspace("/api/announcements", controller.signal)
       .then((data) => {
         if (controller.signal.aborted) return;
-        if (!Array.isArray(data.announcements)) throw new Error("Announcements were unavailable. Try again.");
+        if (!Array.isArray(data.announcements))
+          throw new Error("Announcements were unavailable. Try again.");
         setItems(data.announcements);
         onCount(data.announcements.length);
       })
@@ -134,10 +150,13 @@ export function CompanyAnnouncements({
     readWorkspace("/api/projects", controller.signal)
       .then((data) => {
         if (controller.signal.aborted) return;
-        if (!Array.isArray(data.projects)) throw new Error("Projects were unavailable. Try again.");
+        if (!Array.isArray(data.projects))
+          throw new Error("Projects were unavailable. Try again.");
         const choices: Project[] = data.projects;
         setProjects(choices);
-        setSelected((old) => old.filter((id) => choices.some((p) => p.id === id)));
+        setSelected((old) =>
+          old.filter((id) => choices.some((p) => p.id === id)),
+        );
       })
       .catch((e) => {
         if (!controller.signal.aborted) setProjectError(message(e));
@@ -160,6 +179,7 @@ export function CompanyAnnouncements({
         ...(teamOnly ? {} : { targetProjectIds: selected }),
       });
       setShow(false);
+      setPreview(false);
       setTitle("");
       setBody("");
       setSelected([]);
@@ -185,7 +205,12 @@ export function CompanyAnnouncements({
         : item.audience_type === "SELECTED_PROJECTS"
           ? "Members of the selected projects, including clients and consultants, will see it."
           : "Clients in the selected audience will see it.";
-    if (busy || !(await feedback.confirm(`Publish “${item.title}” to ${audience(item)}? ${description}`)))
+    if (
+      busy ||
+      !(await feedback.confirm(
+        `Publish “${item.title}” to ${audience(item)}? ${description}`,
+      ))
+    )
       return;
     setBusy(true);
     setError("");
@@ -224,10 +249,14 @@ export function CompanyAnnouncements({
       </div>
       {canPrepare && (
         <p className={styles.explain}>
-          {canPublish ? "Review the audience and message on each draft before publishing." : "You can prepare drafts. A company publisher reviews them here and publishes them to the selected audience."}
+          {canPublish
+            ? "Review the audience and message on each draft before publishing."
+            : "You can prepare drafts. A company publisher reviews them here and publishes them to the selected audience."}
         </p>
       )}
-      {loadError && <ErrorState message={loadError} retry={() => setReload((v) => v + 1)} />}
+      {loadError && (
+        <ErrorState message={loadError} retry={() => setReload((v) => v + 1)} />
+      )}
       {notice && (
         <p role="status" className={styles.notice}>
           {notice}
@@ -235,19 +264,31 @@ export function CompanyAnnouncements({
       )}
       {error && !show && <ErrorState message={error} />}
       {!items ? (
-        !loadError && <LoadingState label="Loading announcements…" variant="list" />
+        !loadError && (
+          <LoadingState label="Loading announcements…" variant="list" />
+        )
       ) : items.length ? (
         items.map((item) => (
           <article className={styles.entry} key={item.id}>
             <div className={styles.meta}>
-              {item.audience_type === "INTERNAL_TEAM" && <LockKeyhole size={14} aria-hidden />}
+              {item.audience_type === "INTERNAL_TEAM" && (
+                <LockKeyhole size={14} aria-hidden />
+              )}
               <span>{audience(item)}</span>
               {canPrepare && (
                 <strong data-state={item.status}>
-                  {{ DRAFT: "Draft", PUBLISHED: "Published", RETRACTED: "Withdrawn" }[item.status]}
+                  {
+                    {
+                      DRAFT: "Draft",
+                      PUBLISHED: "Published",
+                      RETRACTED: "Withdrawn",
+                    }[item.status]
+                  }
                 </strong>
               )}
-              <span>{formatBusinessDate(item.published_at || item.created_at)}</span>
+              <span>
+                {formatBusinessDate(item.published_at || item.created_at)}
+              </span>
             </div>
             <h3>{item.title}</h3>
             <p>{item.body_text}</p>
@@ -275,111 +316,179 @@ export function CompanyAnnouncements({
             if (!busy) {
               setError("");
               setShow(false);
+              setPreview(false);
+              if (!title.trim() && !body.trim() && !selected.length) {
+                setScope("");
+                setRequestKey("");
+              }
             }
           }}
         >
           <form className={ui.form} onSubmit={save}>
             {error && <ErrorState message={error} />}
-            {scope === "SELECTED_PROJECTS" && (
-              <p className={styles.warning}>This project audience includes clients and consultants. Switch to Team only for an internal message.</p>
-            )}
-            <fieldset className={styles.choices} disabled={busy}>
-              <legend>Who should see it?</legend>
-              <label>
-                <input
-                  type="radio"
-                  name="audience"
-                  value="INTERNAL_TEAM"
-                  checked={teamOnly}
-                  onChange={() => {
-                    setScope("INTERNAL_TEAM");
-                    setSelected([]);
-                  }}
-                  required
-                />
-                <Users size={17} aria-hidden />
-                <span>
-                  Team only<small>Everyone on your internal team. No project needed.</small>
-                </span>
-              </label>
-              <label>
-                <input
-                  type="radio"
-                  name="audience"
-                  value="SELECTED_PROJECTS"
-                  checked={scope === "SELECTED_PROJECTS"}
-                  onChange={() => setScope("SELECTED_PROJECTS")}
-                  required
-                />
-                <Building2 size={17} aria-hidden />
-                <span>
-                  Selected projects<small>Includes clients and consultants on those projects.</small>
-                </span>
-              </label>
-            </fieldset>
-            {scope === "SELECTED_PROJECTS" && (
-              <fieldset className={styles.projects}>
-                <legend>Project audience</legend>
-                {projectError ? (
-                  <div role="alert">
-                    {projectError}{" "}
-                    <Button type="button" secondary onClick={() => setProjectReload((v) => v + 1)}>
-                      Retry projects
-                    </Button>
-                  </div>
-                ) : !projects ? (
-                  <p role="status">Loading projects…</p>
-                ) : projects.length ? (
-                  projects.map((p) => (
-                    <label className={ui.checkbox} key={p.id}>
-                      <input
-                        type="checkbox"
-                        disabled={busy}
-                        checked={selected.includes(p.id)}
-                        onChange={(e) =>
-                          setSelected(
-                            e.target.checked ? [...selected, p.id] : selected.filter((id) => id !== p.id),
-                          )
-                        }
-                      />
-                      {p.name}
-                    </label>
-                  ))
-                ) : (
-                  <p>No current projects available. Choose Team only to share internally.</p>
+            {preview ? (
+              <article
+                className={styles.entry}
+                aria-label="Announcement preview"
+              >
+                <div className={styles.meta}>
+                  <strong data-state="DRAFT">Preview</strong>
+                  {teamOnly
+                    ? "Team only"
+                    : "Selected projects · Includes clients and consultants"}
+                </div>
+                {!teamOnly && (
+                  <p>
+                    {projects
+                      ?.filter((p) => selected.includes(p.id))
+                      .map((p) => p.name)
+                      .join(" · ")}
+                  </p>
                 )}
-              </fieldset>
+                <h3>{title.trim()}</h3>
+                <p>{body.trim()}</p>
+              </article>
+            ) : (
+              <>
+                {scope === "SELECTED_PROJECTS" && (
+                  <p className={styles.warning}>
+                    This project audience includes clients and consultants.
+                    Switch to Team only for an internal message.
+                  </p>
+                )}
+                <fieldset className={styles.choices} disabled={busy}>
+                  <legend>Who should see it?</legend>
+                  <label>
+                    <input
+                      type="radio"
+                      name="audience"
+                      value="INTERNAL_TEAM"
+                      checked={teamOnly}
+                      onChange={() => {
+                        setScope("INTERNAL_TEAM");
+                        setSelected([]);
+                      }}
+                      required
+                    />
+                    <Users size={17} aria-hidden />
+                    <span>
+                      Team only
+                      <small>
+                        Everyone on your internal team. No project needed.
+                      </small>
+                    </span>
+                  </label>
+                  <label>
+                    <input
+                      type="radio"
+                      name="audience"
+                      value="SELECTED_PROJECTS"
+                      checked={scope === "SELECTED_PROJECTS"}
+                      onChange={() => setScope("SELECTED_PROJECTS")}
+                      required
+                    />
+                    <Building2 size={17} aria-hidden />
+                    <span>
+                      Selected projects
+                      <small>
+                        Includes clients and consultants on those projects.
+                      </small>
+                    </span>
+                  </label>
+                </fieldset>
+                {scope === "SELECTED_PROJECTS" && (
+                  <fieldset className={styles.projects}>
+                    <legend>Project audience</legend>
+                    {projectError ? (
+                      <div role="alert">
+                        {projectError}{" "}
+                        <Button
+                          type="button"
+                          secondary
+                          onClick={() => setProjectReload((v) => v + 1)}
+                        >
+                          Retry projects
+                        </Button>
+                      </div>
+                    ) : !projects ? (
+                      <p role="status">Loading projects…</p>
+                    ) : projects.length ? (
+                      projects.map((p) => (
+                        <label className={ui.checkbox} key={p.id}>
+                          <input
+                            type="checkbox"
+                            disabled={busy}
+                            checked={selected.includes(p.id)}
+                            onChange={(e) =>
+                              setSelected(
+                                e.target.checked
+                                  ? [...selected, p.id]
+                                  : selected.filter((id) => id !== p.id),
+                              )
+                            }
+                          />
+                          {p.name}
+                        </label>
+                      ))
+                    ) : (
+                      <p>
+                        No current projects available. Choose Team only to share
+                        internally.
+                      </p>
+                    )}
+                  </fieldset>
+                )}
+                <Field label="Title">
+                  <input
+                    required
+                    disabled={busy}
+                    placeholder="What should the team know?"
+                    maxLength={160}
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                  />
+                </Field>
+                <Field label="Announcement">
+                  <textarea
+                    required
+                    disabled={busy}
+                    placeholder="Include the date and any action people should take."
+                    maxLength={5000}
+                    rows={3}
+                    value={body}
+                    onChange={(e) => setBody(e.target.value)}
+                  />
+                </Field>
+              </>
             )}
-            <Field label="Title">
-              <input
-                required
-                disabled={busy}
-                placeholder="What should the team know?"
-                maxLength={160}
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-              />
-            </Field>
-            <Field label="Announcement">
-              <textarea
-                required
-                disabled={busy}
-                placeholder="Include the date and any action people should take."
-                maxLength={5000}
-                rows={4}
-                value={body}
-                onChange={(e) => setBody(e.target.value)}
-              />
-            </Field>
             <p className={styles.review}>
               <LockKeyhole size={16} aria-hidden />
               {canPublish
-                ? "Saving keeps this draft private for review. Choose Publish announcement when ready."
-                : "Saving sends nothing. A company publisher reviews and publishes your draft from Announcements."}
+                ? "Save privately first. Publish from Announcements when ready."
+                : "A company publisher reviews your draft before it goes live."}
             </p>
-            <Button disabled={busy || !validSelection || !title.trim() || !body.trim()} type="submit">
-              {busy ? "Saving…" : "Save draft"}
-            </Button>
+            <div className={styles.draftActions}>
+              <Button
+                secondary
+                type="button"
+                disabled={
+                  busy ||
+                  (!preview &&
+                    (!validSelection || !title.trim() || !body.trim()))
+                }
+                onClick={() => setPreview(!preview)}
+              >
+                {preview ? "Edit message" : "Preview"}
+              </Button>
+              <Button
+                disabled={
+                  busy || !validSelection || !title.trim() || !body.trim()
+                }
+                type="submit"
+              >
+                {busy ? "Saving…" : "Save draft"}
+              </Button>
+            </div>
           </form>
         </Dialog>
       )}

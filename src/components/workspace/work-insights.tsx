@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import {
   ArrowUpRight,
   ArrowRight,
@@ -17,6 +18,8 @@ import {
   UserRoundCheck,
   Milestone,
   RefreshCw,
+  PanelsTopLeft,
+  CalendarRange,
   Search,
   X,
 } from "lucide-react";
@@ -39,6 +42,10 @@ import { InsightDashboard } from "./insight-dashboard";
 import { useTaskPanel } from "./task-panel";
 import { StudioSelect } from "./view-controls";
 import styles from "./work-insights.module.css";
+
+const WeekPlanner = dynamic(() => import("./week-planner").then(m => m.WeekPlanner), {
+  loading: () => <LoadingState variant="dashboard" label="Preparing your week…" />,
+});
 
 type ScheduleFilter = ScheduleKey | "PAST" | "";
 const lenses: { id: InsightView; label: string }[] = [
@@ -227,6 +234,7 @@ function Today({ model, today }: { model: Reporting; today: string }) {
 export function WorkBriefing({ compact = false }: { compact?: boolean }) {
   const { tasks, internal, error, loading, reload } = useBriefing();
   const today = businessDateISO();
+  const [planner, setPlanner] = useState(false);
   const [chosen, setLens] = useState<InsightView>();
   const [project, setProject] = useState("");
   const [search, setSearch] = useState("");
@@ -263,6 +271,7 @@ export function WorkBriefing({ compact = false }: { compact?: boolean }) {
     const params = new URLSearchParams(window.location.search);
     const value = params.get("view");
     const segment = params.get("schedule");
+    setPlanner(value === "PLANNER");
     if (
       segment &&
       ((segment === "PAST" && value === "REVIEW") ||
@@ -311,8 +320,16 @@ export function WorkBriefing({ compact = false }: { compact?: boolean }) {
     url.searchParams.set("view", view);
     if (segment) url.searchParams.set("schedule", segment);
     else url.searchParams.delete("schedule");
-    window.history.replaceState(window.history.state, "", url);
+    window.history.replaceState(null, "", url);
   };
+  function switchView(toPlanner: boolean) {
+    setPlanner(toPlanner);
+    if (!toPlanner) return choose(lens, day, schedule);
+    const url = new URL(window.location.href);
+    url.searchParams.set("view", "PLANNER");
+    url.searchParams.delete("schedule");
+    window.history.replaceState(null, "", url);
+  }
   const filtered = model.views[lens].filter(
     (task) =>
       (!day || task.dueDate === day) &&
@@ -353,9 +370,15 @@ export function WorkBriefing({ compact = false }: { compact?: boolean }) {
           </div>
         }
       />
+      <div role="group" aria-label="Insight layout" className={styles.layoutSwitch} data-tour="planner-switch">
+        <button aria-pressed={!planner} onClick={()=>switchView(false)}><PanelsTopLeft size={16} aria-hidden />Overview</button>
+        <button aria-pressed={planner} onClick={()=>switchView(true)}><CalendarRange size={16} aria-hidden />Week planner</button>
+      </div>
       {error && <ErrorState message={error} retry={reload} />}
       {loading ? (
         <LoadingState label="Preparing your work insights…" variant="dashboard" />
+      ) : planner ? (
+        !error && <WeekPlanner today={today} open={complete.open} projects={complete.projects} />
       ) : (
         !error && (
           <>

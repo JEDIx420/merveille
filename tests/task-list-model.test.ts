@@ -1,11 +1,62 @@
 import { describe, expect, it } from "vitest";
 import {
+  taskComparator,
+  taskGroup,
   assignmentLine,
   matchesTaskFilter,
   visibleGroupTasks,
 } from "../src/components/workspace/task-list-model";
 
 describe("Task list", () => {
+  it("sorts natural titles, visible people and status in either direction, blanks last", () => {
+    const tasks = [
+      {
+        title: "Sheet 10",
+        status: "TODO",
+        assigneeName: "Mia",
+        dueDate: "2026-12-21",
+        priority: "LOW",
+      },
+      {
+        title: "Sheet 2",
+        status: "PENDING_ASSIGNMENT",
+        proposedAssigneeId: "a",
+        proposedAssigneeName: "Arun",
+        proposedDueDate: "2026-12-17",
+        priority: "URGENT",
+      },
+      { title: "Sheet 3", status: "COMPLETED" },
+    ];
+    const ordered = (key: string, reverse = false) =>
+      [...tasks].sort(taskComparator(key, reverse)).map((t) => t.title);
+    expect(ordered("TITLE")).toEqual(["Sheet 2", "Sheet 3", "Sheet 10"]);
+    expect(ordered("STATUS", true)).toEqual(["Sheet 10", "Sheet 3", "Sheet 2"]);
+    expect(ordered("PRIORITY", true)).toEqual([
+      "Sheet 10",
+      "Sheet 3",
+      "Sheet 2",
+    ]);
+    for (const key of ["ASSIGNEE", "DUE"]) {
+      expect(ordered(key)).toEqual(["Sheet 2", "Sheet 10", "Sheet 3"]);
+      expect(ordered(key, true)).toEqual(["Sheet 10", "Sheet 2", "Sheet 3"]);
+    }
+  });
+  it("groups by project identity and keeps proposed dates out of overdue work", () => {
+    const task = {
+      status: "PENDING_ASSIGNMENT",
+      proposedDueDate: "2026-12-10",
+      projectName: "Studio",
+    };
+    const today = "2026-12-16";
+    expect(taskGroup(task, "DUE", today)).toBe("Requested dates");
+    expect(taskGroup({ ...task, dueDate: "2026-12-10" }, "DUE", today)).toBe(
+      "Overdue",
+    );
+    const keys = [undefined, "private", "another"].map((projectId) =>
+      taskGroup({ ...task, projectId }, "PROJECT", today),
+    );
+    expect(new Set(keys).size).toBe(3);
+  });
   it("selects only expanded groups in rendered order before applying the 20 item cap", () => {
     const groups = new Map([
       ["High", [0, 1]],

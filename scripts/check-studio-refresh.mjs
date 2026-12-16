@@ -392,6 +392,32 @@ async function run(width, height, theme) {
           (await field("New task project").inputValue()) === "",
       );
       await btn(page, "Close task editor").click();
+      await btn(page, "Sort by task name").press("Enter");
+      check(
+        tag + " header sorts ascending",
+        (await rows.first().textContent()).includes("Check glazing schedule"),
+      );
+      await btn(page, "Sort by task name").click();
+      check(
+        tag + " header reverses sort",
+        (await rows.first().textContent()).includes("Walk the site"),
+      );
+      await btn(page, "Group by").click();
+      await btn(
+        page.getByRole("dialog", { name: "Group by" }),
+        "Project",
+      ).click();
+      await btn(page, "Collapse all").click();
+      check(
+        tag + " collapsed sections retain controls",
+        (await rows.count()) === 0,
+      );
+      await btn(page, "Expand all").click();
+      check(
+        tag + " expanded sections restore tasks",
+        (await rows.count()) === 37,
+      );
+      await btn(page, "Sort by due date").click();
       await btn(page, "Display").click();
       await field("Group tasks").selectOption("PRIORITY");
       await btn(page, "Close Display").click();
@@ -410,6 +436,20 @@ async function run(width, height, theme) {
           savedViews[0].pinned &&
           savedViews[0].group === "PRIORITY",
       );
+      await capture("pinned");
+      await btn(page, "Sort by priority").click();
+      await btn(page, "Sort by priority").click();
+      await btn(page, "Saved views").click();
+      await btn(page, "Update “By priority”").click();
+      await btn(page, "Default list").click();
+      await btn(page, "By priority").click();
+      await medium.waitFor();
+      check(
+        tag + " updated view retains sort direction",
+        savedViews[0].reverse &&
+          (await rows.first().textContent()).includes("Review site survey"),
+      );
+      await btn(page, "Sort by due date").click();
       await medium.click();
       await btn(page, "Select tasks").click();
       await field("Select visible tasks").check();
@@ -439,6 +479,16 @@ async function run(width, height, theme) {
       );
       await high.click();
       await btn(page, "Done").click();
+    }
+    if (mobile) {
+      const more = page.getByLabel("More task filters", { exact: true });
+      await more.selectOption("COMPLETED");
+      check(
+        tag + " narrow filter changes the list",
+        (await rows.count()) === 0,
+      );
+      await btn(page, "All").click();
+      await rows.first().waitFor();
     }
     const tab = (name) => page.getByRole("tab", { name, exact: true });
     await tab("Board").click();

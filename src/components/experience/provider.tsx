@@ -12,6 +12,7 @@ import {
   Effect,
 } from "@/shared/experience";
 import styles from "./experience.module.css";
+import { PaperFlight } from "./paper-flight";
 const CACHE = "merveille-appearance";
 function valid(v: any): v is Appearance {
   return (
@@ -43,6 +44,8 @@ type CompletedTask = {
 };
 type ContextValue = {
   celebrateTask: (task: CompletedTask) => void;
+  canLaunchPlane: () => boolean;
+  celebrating: boolean;
   appearance: Appearance;
   save: (v: Appearance) => Promise<void>;
   notice: string;
@@ -54,6 +57,8 @@ const Context = createContext<ContextValue>({
   notice: "",
   preview: () => {},
   celebrateTask: () => {},
+  canLaunchPlane: () => false,
+  celebrating: false,
 });
 export const useAppearance = () => useContext(Context);
 export function ExperienceProvider({
@@ -67,6 +72,7 @@ export function ExperienceProvider({
     [notice, setNotice] = useState("");
   const [effect, setEffect] = useState<{
     kind: Effect;
+    flight?: "jade" | "saffron";
     label: string;
     project?: string;
     staticOnly: boolean;
@@ -190,6 +196,7 @@ export function ExperienceProvider({
     project?: string,
     preview = false,
     dialog?: HTMLDialogElement,
+    flight?: "jade" | "saffron",
   ) {
     if (!preview && prefs.current.celebrations === "off") return;
     const staticOnly =
@@ -204,7 +211,15 @@ export function ExperienceProvider({
       else lastParticle.current = Date.now();
     }
     activeUntil.current = Date.now() + 2300;
-    setEffect({ kind, label, project, staticOnly, dialog, key: Date.now() });
+    setEffect({
+      kind,
+      label,
+      project,
+      staticOnly,
+      dialog,
+      flight: !quiet && !staticOnly ? flight : undefined,
+      key: Date.now(),
+    });
   }
   // Target a just-committed task directly. Normal discovery intentionally waits
   // for dialogs to close and may have older events ahead of this one.
@@ -233,14 +248,16 @@ export function ExperienceProvider({
         session.current !== current
       )
         return;
+      const count = completedCount.current++;
       const effects: Effect[] = ["confetti", "check", "trail"];
       show(
-        effects[completedCount.current++ % effects.length],
+        effects[count % effects.length],
         CELEBRATIONS.task_completed.label,
         false,
         task.title,
         false,
         dialog?.open ? dialog : undefined,
+        count % 2 ? "saffron" : "jade",
       );
     } catch {
       // A missed effect must never fail a committed change.
@@ -263,7 +280,7 @@ export function ExperienceProvider({
     };
     timer = setTimeout(
       expire,
-      effect.staticOnly
+      effect.staticOnly || effect.flight
         ? 2200
         : effect.kind === "fireworks"
           ? 2200
@@ -419,10 +436,29 @@ export function ExperienceProvider({
       value={{
         appearance,
         celebrateTask,
+        celebrating: !!effect,
+        canLaunchPlane: () =>
+          prefsReady.current &&
+          prefs.current.celebrations === "full" &&
+          !document.hidden &&
+          !matchMedia("(prefers-reduced-motion: reduce)").matches &&
+          activeUntil.current <= Date.now(),
         save,
         notice,
         preview: (kind) =>
-          show(kind, "Celebration preview", false, undefined, true),
+          show(
+            kind,
+            "Celebration preview",
+            false,
+            undefined,
+            true,
+            undefined,
+            kind === "confetti"
+              ? "jade"
+              : kind === "trail"
+                ? "saffron"
+                : undefined,
+          ),
       }}
     >
       {children}
@@ -437,6 +473,7 @@ export function ExperienceProvider({
             role="status"
             aria-live="polite"
           >
+            {effect.flight && <PaperFlight fold={effect.flight} />}
             <span ref={mark} className={styles.mark} aria-hidden="true">
               <svg viewBox="0 0 40 40" focusable="false">
                 {effect.kind === "blueprint" ? (

@@ -9,22 +9,34 @@ import {
   CheckCheck,
   Clock3,
   FileCheck2,
+  ArrowRight,
+  Bookmark,
   Megaphone,
   RefreshCw,
   Search,
   X,
 } from "lucide-react";
 import { CompanyAnnouncements } from "@/features/company-announcements";
-import { PageHeader, LoadingState, EmptyState, ErrorState, readResponse } from "@/components/ui";
+import { LoadingState, ErrorState, readResponse } from "@/components/ui";
 import { TaskLink } from "@/components/workspace/task-panel";
 import { StudioSelect } from "@/components/workspace/view-controls";
 import { formatBusinessDate, formatBusinessTimestamp } from "@/shared/config";
 import { useSession } from "@/components/session";
 import { hasCapability } from "@/server/auth/principal";
 import type { InboxNotification as Notice } from "@/shared/inbox";
+import {
+  ClearDesk,
+  InboxFilters,
+  labels,
+  orderUpdates,
+  useBookmarks,
+  type Order,
+  type Urgency,
+} from "./inbox-tools";
 import styles from "./inbox.module.css";
 
-const safePath = (s?: string) => !!s && s.startsWith("/") && !s.startsWith("//") && !s.includes("\\");
+const safePath = (s?: string) =>
+  !!s && s.startsWith("/") && !s.startsWith("//") && !s.includes("\\");
 const stateName = (s?: string) =>
   (
     ({
@@ -39,21 +51,31 @@ const stateName = (s?: string) =>
       PENDING_ASSIGNMENT: "Awaiting confirmation",
     }) as Record<string, string>
   )[s || ""] || (s || "").toLowerCase().replaceAll("_", " ");
-const labels = { OVERDUE: "Overdue", TODAY: "Due today", REVIEW: "Review needed", INFO: "Update" };
-const icons = { OVERDUE: Clock3, TODAY: CalendarDays, REVIEW: FileCheck2, INFO: Bell };
+const icons = {
+  OVERDUE: Clock3,
+  TODAY: CalendarDays,
+  REVIEW: FileCheck2,
+  INFO: Bell,
+};
 function projectKey(n: Notice) {
   const c = n.context;
-  return c?.projectName ? [c.projectCode, c.projectName].filter(Boolean).join(" / ") : "";
+  return c?.projectName
+    ? [c.projectCode, c.projectName].filter(Boolean).join(" / ")
+    : "";
 }
 
 function NotificationDetails({
   notice: n,
   busy,
   onRead,
+  saved,
+  onSave,
 }: {
   notice: Notice;
   busy: boolean;
   onRead: () => void;
+  saved: boolean;
+  onSave: () => void;
 }) {
   const c = n.context,
     target = c?.targetUrl || n.target_url;
@@ -84,9 +106,13 @@ function NotificationDetails({
               {c.assigneeName}
             </span>
           )}
-          {c.proposedAssigneeName && <span>Requested owner · {c.proposedAssigneeName}</span>}
+          {c.proposedAssigneeName && (
+            <span>Requested owner · {c.proposedAssigneeName}</span>
+          )}
           {c.dueDate && <span>Due {formatBusinessDate(c.dueDate)}</span>}
-          {c.proposedDueDate && <span>Requested date {formatBusinessDate(c.proposedDueDate)}</span>}
+          {c.proposedDueDate && (
+            <span>Requested date {formatBusinessDate(c.proposedDueDate)}</span>
+          )}
           {c.status && <span>{stateName(c.status)}</span>}
         </div>
       )}
@@ -98,7 +124,12 @@ function NotificationDetails({
           </TaskLink>
         )}
         {!n.is_read ? (
-          <button type="button" className={styles.read} disabled={busy} onClick={onRead}>
+          <button
+            type="button"
+            className={styles.read}
+            disabled={busy}
+            onClick={onRead}
+          >
             <Check size={15} aria-hidden="true" />
             Mark read
           </button>
@@ -108,6 +139,21 @@ function NotificationDetails({
             Read
           </span>
         )}
+        <button
+          type="button"
+          aria-label={saved ? "Remove from saved" : "Save update"}
+          aria-pressed={saved}
+          className={styles.bookmark}
+          onClick={onSave}
+          title="Saved in this browser"
+        >
+          <Bookmark
+            size={16}
+            fill={saved ? "currentColor" : "none"}
+            aria-hidden
+          />
+          {saved ? "Saved" : "Save"}
+        </button>
       </div>
       <div className={styles.timestamp}>
         {Number.isFinite(n.created_at) && (
@@ -115,7 +161,9 @@ function NotificationDetails({
             Latest reminder {formatBusinessTimestamp(n.created_at)}
           </time>
         )}
-        {n.occurrenceCount > 1 && <span>{n.occurrenceCount} reminders combined</span>}
+        {n.occurrenceCount > 1 && (
+          <span>{n.occurrenceCount} reminders combined</span>
+        )}
       </div>
     </article>
   );
@@ -128,7 +176,9 @@ export default function Inbox() {
     (hasCapability(principal, "ADMIN") ||
       hasCapability(principal, "OWNER") ||
       principal.projectMemberships.some((m) =>
-        (m.roles || [m.projectRole]).some((r) => ["MANAGER", "TEAM_MEMBER", "STAFF"].includes(r || "")),
+        (m.roles || [m.projectRole]).some((r) =>
+          ["MANAGER", "TEAM_MEMBER", "STAFF"].includes(r || ""),
+        ),
       ));
   const [items, setItems] = useState<Notice[]>([]),
     [loading, setLoading] = useState(true),
@@ -142,11 +192,22 @@ export default function Inbox() {
     [feedback, setFeedback] = useState(""),
     [selected, setSelected] = useState(""),
     [refresh, setRefresh] = useState(0);
-  const canPrepare = hasCapability(principal, "ADMIN") || hasCapability(principal, "MANAGER");
+  const [urgency, setUrgency] = useState<Urgency | "">("");
+  const [order, setOrder] = useState<Order>("latest");
+  const { saved, toggle, temporary } = useBookmarks(
+    JSON.stringify([principal?.orgId, principal?.id]),
+  );
+  function resetFilters() {
+    setProject("");
+    setUrgency("");
+    setOrder("latest");
+  }
+  const canPrepare =
+    hasCapability(principal, "ADMIN") || hasCapability(principal, "MANAGER");
   const [teamRequest, setTeamRequest] = useState(0);
   function newTeamAnnouncement() {
     chooseView("ANNOUNCEMENTS");
-    setTeamRequest(v => v + 1);
+    setTeamRequest((v) => v + 1);
   }
   useEffect(() => {
     if (!principal) return;
@@ -158,6 +219,15 @@ export default function Inbox() {
     url.searchParams.delete("action");
     window.history.replaceState(window.history.state, "", url);
   }, [principal, canPrepare]);
+  useEffect(() => {
+    if (!canPrepare) return;
+    window.addEventListener("workspace:team-announcement", newTeamAnnouncement);
+    return () =>
+      window.removeEventListener(
+        "workspace:team-announcement",
+        newTeamAnnouncement,
+      );
+  }, [canPrepare]);
   const announcements = filter === "ANNOUNCEMENTS";
   const rail = useRef<HTMLDivElement>(null);
   const markFocus = useRef(false);
@@ -176,7 +246,8 @@ export default function Inbox() {
     readWorkspace("/api/notifications?view=inbox", controller.signal)
       .then((d) => {
         if (!controller.signal.aborted) {
-          if (!Array.isArray(d.notifications)) throw new Error("Inbox updates were unavailable. Try again.");
+          if (!Array.isArray(d.notifications))
+            throw new Error("Inbox updates were unavailable. Try again.");
           setItems(d.notifications);
           setError("");
         }
@@ -197,33 +268,44 @@ export default function Inbox() {
     };
   }, [readWorkspace, principal?.id, refresh]);
 
-  const projects = useMemo(() => [...new Set(items.map(projectKey).filter(Boolean))].sort(), [items]);
+  const projects = useMemo(
+    () => [...new Set(items.map(projectKey).filter(Boolean))].sort(),
+    [items],
+  );
   const needle = search.trim().toLowerCase();
-  const visible = items.filter((n) => {
-    const c = n.context;
-    return (
-      (filter === "ALL" || (filter === "ACTION" ? c && c.urgency !== "INFO" : !n.is_read)) &&
-      (!project || projectKey(n) === project) &&
-      (!needle ||
-        [
-          c?.title,
-          c?.summary,
-          c?.projectName,
-          c?.projectCode,
-          c?.assigneeName,
-          c?.proposedAssigneeName,
-          n.title,
-          n.body_text,
-        ]
-          .join(" ")
-          .toLowerCase()
-          .includes(needle))
-    );
-  });
+  const visible = items
+    .filter((n) => {
+      const c = n.context;
+      return (
+        (filter === "ALL" ||
+          (filter === "SAVED"
+            ? saved(n)
+            : filter === "ACTION"
+              ? c && c.urgency !== "INFO"
+              : !n.is_read)) &&
+        (!urgency || (c?.urgency || "INFO") === urgency) &&
+        (!project || projectKey(n) === project) &&
+        (!needle ||
+          [
+            c?.title,
+            c?.summary,
+            c?.projectName,
+            c?.projectCode,
+            c?.assigneeName,
+            c?.proposedAssigneeName,
+            n.title,
+            n.body_text,
+          ]
+            .join(" ")
+            .toLowerCase()
+            .includes(needle))
+      );
+    })
+    .sort((a, b) => orderUpdates(a, b, order));
   const unread = items.filter((n) => !n.is_read).length;
   const unreadShown = visible.filter((n) => !n.is_read).slice(0, 20);
   const current = visible.find((n) => n.id === selected) || visible[0];
-  const filtered = !!needle || !!project;
+  const filtered = !!needle || !!project || !!urgency;
 
   useEffect(() => {
     if (busy || !markFocus.current) return;
@@ -236,7 +318,7 @@ export default function Inbox() {
       tab.current;
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: "nearest" });
-  }, [busy]);
+  }, [busy, current?.id]);
 
   async function read(ids: string[]) {
     if (busy) return;
@@ -255,17 +337,29 @@ export default function Inbox() {
           }),
         );
         done++;
-        setItems((old) => old.map((n) => (n.id === id ? { ...n, is_read: 1 } : n)));
+        setItems((old) =>
+          old.map((n) => (n.id === id ? { ...n, is_read: 1 } : n)),
+        );
       }
-      setFeedback(`${done} ${done === 1 ? "item marked" : "items marked"} read.`);
+      setFeedback(
+        `${done} ${done === 1 ? "item marked" : "items marked"} read.`,
+      );
     } catch (e: any) {
       const reason =
-        e.name === "TimeoutError" ? "The request took too long. Refresh to check read status." : e.message;
+        e.name === "TimeoutError"
+          ? "The request took too long. Refresh to check read status."
+          : e.message;
       setError(`${done ? done + " marked read. " : ""}${reason}`);
     } finally {
-      if (filter === "UNREAD" && current && ids.slice(0, done).includes(current.id)) {
+      if (
+        filter === "UNREAD" &&
+        current &&
+        ids.slice(0, done).includes(current.id)
+      ) {
         const index = visible.indexOf(current);
-        const remaining = visible.filter((n) => !ids.slice(0, done).includes(n.id));
+        const remaining = visible.filter(
+          (n) => !ids.slice(0, done).includes(n.id),
+        );
         setSelected(remaining[Math.min(index, remaining.length - 1)]?.id || "");
       }
       markFocus.current = true;
@@ -279,81 +373,110 @@ export default function Inbox() {
   }
   return (
     <div className={styles.inbox}>
-      <PageHeader
-        title="Inbox"
-        actions={
-          <div className={styles.headerActions}>
-            {canPrepare && (
-              <button className="btn-primary" type="button" data-tour="announce" onClick={newTeamAnnouncement}>
-                <Megaphone size={16} aria-hidden />
-                New team announcement
-              </button>
-            )}
-            <button
-              className={styles.refresh}
-              type="button"
-              aria-label="Refresh Inbox"
-              title="Refresh Inbox"
-              disabled={busy || (!announcements && loading)}
-              onClick={retry}
-            >
-              <RefreshCw size={15} aria-hidden="true" />
-            </button>
-            <Link className={styles.helpLink} href="/help?article=inbox">
-              How Inbox works
-              <ArrowUpRight size={15} aria-hidden="true" />
-            </Link>
-          </div>
-        }
-      />
-      <div className={styles.toolbar}>
-        <div role="group" className={styles.tabs} aria-label="Inbox views">
-          {[
-            ["UNREAD", loading || loadError ? "Unread" : `Unread (${unread})`],
-            ["ACTION", "Needs action"],
-            ["ALL", "All activity"],
-            ["ANNOUNCEMENTS", announcementCount ? `Announcements (${announcementCount})` : "Announcements"],
-          ].map(([key, label]) => (
-            <button
-              type="button"
-              key={key}
-              data-tour={key === "ANNOUNCEMENTS" ? "news" : undefined}
-              ref={filter === key ? tab : undefined}
-              aria-pressed={filter === key}
-              onClick={() => chooseView(key)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        {!announcements && (
-          <div className={styles.filters}>
-            <label className={styles.search}>
-              <Search size={16} aria-hidden="true" />
-              <input
-                type="search"
-                name="inbox-search"
-                autoComplete="off"
-                aria-label="Search Inbox"
-                placeholder="Find a task or project…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
+      <header className={styles.title}>
+        <h1>Inbox</h1>
+        <div className={styles.filters}>
+          {!announcements && (
+            <>
+              <label className={styles.search}>
+                <Search size={16} aria-hidden="true" />
+                <input
+                  type="search"
+                  name="inbox-search"
+                  autoComplete="off"
+                  aria-label="Search Inbox"
+                  placeholder="Search Inbox"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </label>
+              <InboxFilters
+                {...{
+                  project,
+                  projects,
+                  setProject,
+                  urgency,
+                  setUrgency,
+                  order,
+                  setOrder,
+                }}
+                reset={resetFilters}
               />
-            </label>
-            <StudioSelect
-              aria-label="Inbox project"
-              value={project}
-              onChange={(e) => setProject(e.target.value)}
-            >
-              <option value="">All projects</option>
-              {projects.map((p) => (
-                <option key={p}>{p}</option>
-              ))}
-              {project && !projects.includes(project) && <option>{project}</option>}
-            </StudioSelect>
-          </div>
-        )}
+            </>
+          )}
+          <button
+            className={styles.refresh}
+            type="button"
+            aria-label="Refresh Inbox"
+            title="Refresh Inbox"
+            disabled={busy || (!announcements && loading)}
+            onClick={retry}
+          >
+            <RefreshCw size={15} aria-hidden />
+          </button>
+        </div>
+      </header>
+      <div role="group" className={styles.tabs} aria-label="Inbox views">
+        {(
+          [
+            ["UNREAD", "Unread", loading || loadError ? null : unread],
+            ["ACTION", "Needs action", null],
+            ["ALL", "All activity", null],
+            ["SAVED", "Saved", null],
+            ["ANNOUNCEMENTS", "Announcements", announcementCount || null],
+          ] as const
+        ).map(([key, label, total]) => (
+          <button
+            type="button"
+            key={key}
+            data-tour={
+              key === "ANNOUNCEMENTS"
+                ? "news"
+                : key === "SAVED"
+                  ? "saved-updates"
+                  : undefined
+            }
+            ref={filter === key ? tab : undefined}
+            aria-pressed={filter === key}
+            aria-label={total === null ? label : label + " (" + total + ")"}
+            onClick={() => chooseView(key)}
+          >
+            {key === "SAVED" && <Bookmark size={15} aria-hidden />}
+            {key === "ANNOUNCEMENTS" && <Megaphone size={15} aria-hidden />}
+            {label}
+            {total !== null && <span>{total}</span>}
+          </button>
+        ))}
       </div>
+      {!announcements && (project || urgency || order !== "latest") && (
+        <div className={styles.tokens}>
+          {project && (
+            <button onClick={() => setProject("")}>
+              {project}
+              <X size={14} aria-hidden />
+            </button>
+          )}
+          {urgency && (
+            <button onClick={() => setUrgency("")}>
+              {labels[urgency]}
+              <X size={14} aria-hidden />
+            </button>
+          )}
+          {order !== "latest" && (
+            <button onClick={() => setOrder("latest")}>
+              {order === "oldest" ? "Oldest first" : "Urgent first"}
+              <X size={14} aria-hidden />
+            </button>
+          )}
+        </div>
+      )}
+      {!announcements && (temporary || filter === "SAVED") && (
+        <p role="status" className={styles.tip}>
+          {temporary
+            ? "Browser storage is unavailable. Saves last until you leave this page."
+            : "Saved in this browser. You’ll see updates here while you still have access."}
+        </p>
+      )}
       <CompanyAnnouncements
         key={principal?.id}
         active={announcements}
@@ -367,7 +490,9 @@ export default function Inbox() {
           {feedback}
         </p>
       )}
-      {!announcements && (loadError || error) && <ErrorState message={loadError || error} retry={retry} />}
+      {!announcements && (loadError || error) && (
+        <ErrorState message={loadError || error} retry={retry} />
+      )}
       {announcements || loadError ? null : loading ? (
         <LoadingState label="Loading Inbox…" variant="inbox" />
       ) : current ? (
@@ -377,15 +502,26 @@ export default function Inbox() {
               {visible.length} {visible.length === 1 ? "item" : "items"}
             </span>
             {!!unreadShown.length && (
-              <button type="button" disabled={busy} onClick={() => read(unreadShown.map((n) => n.id))}>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => read(unreadShown.map((n) => n.id))}
+              >
                 <CheckCheck size={16} aria-hidden="true" />
-                {busy ? "Marking read…" : `Mark shown read${unreadShown.length === 20 ? " (20)" : ""}`}
+                {busy
+                  ? "Marking read…"
+                  : `Mark shown read${unreadShown.length === 20 ? " (20)" : ""}`}
               </button>
             )}
           </div>
           <div className={styles.reader} data-split={visible.length > 1}>
             {visible.length > 1 && (
-              <div ref={rail} className={styles.rail} role="group" aria-label="Inbox updates">
+              <div
+                ref={rail}
+                className={styles.rail}
+                role="group"
+                aria-label="Inbox updates"
+              >
                 {visible.map((n) => {
                   const c = n.context;
                   return (
@@ -396,7 +532,8 @@ export default function Inbox() {
                       aria-controls="inbox-details"
                       onClick={() => setSelected(n.id)}
                       onKeyDown={(e) => {
-                        if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+                        if (e.key !== "ArrowDown" && e.key !== "ArrowUp")
+                          return;
                         e.preventDefault();
                         const next =
                           e.key === "ArrowDown"
@@ -409,20 +546,41 @@ export default function Inbox() {
                       }}
                     >
                       <span className={styles.meta}>
-                        {!n.is_read && <span className={styles.dot} role="img" aria-label="Unread" />}
+                        {!n.is_read && (
+                          <span
+                            className={styles.dot}
+                            role="img"
+                            aria-label="Unread"
+                          />
+                        )}
                         <span className={styles.tag} data-urgency={c?.urgency}>
                           {labels[c?.urgency || "INFO"]}
                         </span>
                         {c?.projectName}
+                        {saved(n) && (
+                          <Bookmark
+                            aria-label="Saved"
+                            size={13}
+                            fill="currentColor"
+                            className={styles.saved}
+                          />
+                        )}
                       </span>
                       <strong>{c?.title || n.title}</strong>
-                      <span className={styles.line}>{c?.summary || n.body_text}</span>
+                      <span className={styles.line}>
+                        {c?.summary || n.body_text}
+                      </span>
                     </button>
                   );
                 })}
               </div>
             )}
-            <div className={styles.details} id="inbox-details" ref={detail} aria-live="polite">
+            <div
+              className={styles.details}
+              id="inbox-details"
+              ref={detail}
+              aria-live="polite"
+            >
               {visible.length > 1 && (
                 <div className={styles.mobilePicker}>
                   <StudioSelect
@@ -433,7 +591,8 @@ export default function Inbox() {
                     {visible.map((n, index) => (
                       <option value={n.id} key={n.id}>
                         {index + 1}. {n.context?.title || n.title}
-                        {n.context?.projectName && " · " + n.context.projectName}
+                        {n.context?.projectName &&
+                          " · " + n.context.projectName}
                       </option>
                     ))}
                   </StudioSelect>
@@ -442,61 +601,79 @@ export default function Inbox() {
               <NotificationDetails
                 key={current.id}
                 notice={current}
+                saved={saved(current)}
+                onSave={() => {
+                  if (filter === "SAVED") {
+                    const index = visible.indexOf(current);
+                    setSelected(
+                      (visible[index + 1] || visible[index - 1])?.id || "",
+                    );
+                    markFocus.current = true;
+                  }
+                  setFeedback("");
+                  toggle(current);
+                }}
                 busy={busy}
                 onRead={() => read([current.id])}
               />
             </div>
           </div>
-          {!!unreadShown.length && <p className={styles.tip}>Marking a reminder read keeps the task open.</p>}
+          {!!unreadShown.length && (
+            <p className={styles.tip}>
+              Marking a reminder read keeps the task open.
+            </p>
+          )}
         </>
       ) : (
         !error && (
-          <EmptyState
-            title={
-              filtered
+          <section className={styles.empty}>
+            <ClearDesk />
+            <h2>
+              {filtered
                 ? "No matching updates"
                 : filter === "UNREAD"
                   ? "You're up to date"
-                  : "No items in this view"
-            }
-            description={
-              filtered
-                ? "Try another task name or clear the project filter."
-                : !!announcementCount && !items.length
-                  ? "No task reminders here. Open Announcements for company news."
-                  : items.length
-                    ? "View earlier reminders in All activity."
-                    : internal
-                      ? "Check Work insights for pending tasks and assignment requests."
-                      : "Check Projects for released work and decisions."
-            }
-            action={
-              filtered ? (
-                <button
-                  className="btn-secondary"
-                  onClick={() => {
-                    setSearch("");
-                    setProject("");
-                  }}
-                >
-                  <X size={15} aria-hidden="true" />
-                  Clear filters
-                </button>
-              ) : announcementCount && !items.length ? (
-                <button className="btn-secondary" onClick={() => chooseView("ANNOUNCEMENTS")}>
-                  View announcements
-                </button>
-              ) : items.length ? (
-                <button className="btn-secondary" onClick={() => chooseView("ALL")}>
-                  View all activity
-                </button>
-              ) : (
-                <Link className="btn-secondary" href={internal ? "/insights" : "/projects"}>
-                  {internal ? "Open Work insights" : "Open your projects"}
-                </Link>
-              )
-            }
-          />
+                  : filter === "SAVED"
+                    ? "No saved updates"
+                    : filter === "ACTION"
+                      ? "Nothing needs action"
+                      : "No activity yet"}
+            </h2>
+            <p>
+              {filtered
+                ? "Try a different search or clear your filters."
+                : filter === "SAVED"
+                  ? "Choose Save on an update to keep it here for later."
+                  : filter === "ACTION"
+                    ? "Overdue tasks, reviews and deadlines for today will appear here."
+                    : "New task updates and reminders will appear here."}
+            </p>
+            {filtered ? (
+              <button
+                onClick={() => {
+                  setSearch("");
+                  resetFilters();
+                }}
+              >
+                <X size={15} aria-hidden /> Clear filters
+              </button>
+            ) : items.length && filter !== "ALL" ? (
+              <button onClick={() => chooseView("ALL")}>
+                View all activity
+                <ArrowRight size={15} aria-hidden />
+              </button>
+            ) : announcementCount ? (
+              <button onClick={() => chooseView("ANNOUNCEMENTS")}>
+                View announcements
+                <ArrowRight size={15} aria-hidden />
+              </button>
+            ) : (
+              <Link href={internal ? "/insights" : "/projects"}>
+                {internal ? "Open Work insights" : "Open your projects"}
+                <ArrowRight size={15} aria-hidden />
+              </Link>
+            )}
+          </section>
         )
       )}
     </div>

@@ -159,6 +159,7 @@
   color: var(--ui-text);
   font-weight: 550;
 }
+.sidebar a[aria-current="page"] svg { color: var(--studio-teal); }
 .workspaceTools {
   margin-top: 6px;
   padding-top: 10px;
@@ -228,13 +229,16 @@
   gap: 6px;
 }
 .topbar {
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--ui-divider);
   min-height: var(--ui-header-height);
   padding: 6px var(--ui-gutter);
-  gap: 14px;
+  gap: 6px 14px;
   max-width: 1520px;
   margin: auto;
 }
 .desktopActions {
+  flex-wrap: wrap;
   margin-left: auto;
 }
 .desktopActions a {
@@ -344,8 +348,8 @@
 .projectTabs {
   display: flex;
   gap: 20px;
-  overflow: auto;
-  scrollbar-width: thin;
+  min-width: 0;
+  overflow: hidden;
   position: relative;
 }
 .projectNav a,
@@ -362,7 +366,13 @@
   font-weight: 500;
 }
 .projectTabs a {
+  flex: none;
   border-bottom: 2px solid transparent;
+}
+.projectTabs a[data-overflow="true"] {
+  position: absolute;
+  inset-inline-start: 0;
+  visibility: hidden;
 }
 .projectTabs a:focus-visible {
   outline-offset: -2px;
@@ -579,7 +589,7 @@
     padding: 20px;
   }
 }
-@media (max-width: 425px) {
+@media (max-width: 480px) {
   .mobileBrand span {
     display: none;
   }
@@ -650,4 +660,13 @@
   .project .projectSelect option {
     color: var(--ui-text);
   }
+}
+
+@media (max-width: 350px) {
+  .mobileBar { padding-inline: 6px; }
+}
+@media (min-width: 1024px) and (max-width: 1150px) {
+  .topbar, .desktopActions { gap: 4px; }
+  .topbar > * { min-width: 0; }
+  .desktopActions { flex-shrink: 0; }
 }

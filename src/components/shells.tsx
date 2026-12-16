@@ -1,10 +1,9 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import * as Popover from "@radix-ui/react-popover";
 import { StudioSelect } from "./workspace/view-controls";
-import { ScrollStrip } from "./ui/scroll-strip";
 import { usePathname, useRouter } from "next/navigation";
 import {
   House,
@@ -21,6 +20,9 @@ import {
   Menu,
   X,
   Building2,
+  CalendarRange,
+  DraftingCompass,
+  Megaphone,
   Zap,
   ChevronDown,
   BookOpen,
@@ -48,6 +50,7 @@ import {
 } from "./ui";
 import styles from "./shell.module.css";
 import { Avatar, ProjectMark } from "./workspace/studio-controls";
+import { CreateMenu } from "./workspace/create-menu";
 import { QuickNavigation } from "./workspace/quick-navigation";
 import { AppearanceControl } from "./experience/controls";
 import { TaskPanelProvider } from "./workspace/task-panel";
@@ -57,6 +60,12 @@ const GuidePanel = dynamic(() => import("@/features/guides/guide-panel"), {
   ssr: false,
 });
 const sectionIcons: Record<string, typeof Files> = {
+  timeline: CalendarRange,
+  progress: ChartNoAxesCombined,
+  drawings: DraftingCompass,
+  updates: Megaphone,
+  automations: Zap,
+  tasks: ListTodo,
   snags: HardHat,
   finance: Wallet,
   selections: SwatchBook,
@@ -407,6 +416,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <span>Merveille Designs</span>
               </Link>
               <div className={styles.mobileActions}>
+                <CreateMenu internal={internal} />
                 <button
                   type="button"
                   aria-label="Ask help"
@@ -461,6 +471,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               >
                 <PanelLeft size={18} aria-hidden="true" />
               </button>
+              <CreateMenu internal={internal} />
               <QuickNavigation />
               <div className={styles.desktopActions}>
                 <AppearanceControl />
@@ -521,6 +532,41 @@ export function ProjectShell({
   const [attempt, retry] = useState(0);
   const [projects, setProjects] = useState<any[]>([]);
   const [error, setError] = useState("");
+  const tabs = useRef<HTMLDivElement>(null);
+  const [overflow, setOverflow] = useState<string[]>([]);
+  useLayoutEffect(() => {
+    const strip = tabs.current;
+    const nav = strip?.parentElement;
+    const more = strip?.nextElementSibling;
+    if (!strip || !nav || !more) return;
+    const links = Array.from(strip.querySelectorAll("a"));
+    // Keep the current primary section in view. Move only complete links to
+    // More, measuring real text widths again when the font or sidebar changes.
+    const fit = () => {
+      const gap = parseFloat(getComputedStyle(strip).columnGap);
+      let space =
+        nav.clientWidth -
+        more.getBoundingClientRect().width -
+        parseFloat(getComputedStyle(nav).columnGap) +
+        gap;
+      const active = links.find((link) => link.hasAttribute("aria-current"));
+      if (active) space -= active.getBoundingClientRect().width + gap;
+      const hidden: string[] = [];
+      for (const link of links) {
+        if (link === active) continue;
+        space -= link.getBoundingClientRect().width + gap;
+        if (space < 0) hidden.push(link.dataset.section!);
+      }
+      setOverflow((previous) =>
+        previous.join() === hidden.join() ? previous : hidden,
+      );
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    for (const element of [nav, more, ...links]) observer.observe(element);
+    return () => observer.disconnect();
+  }, [path, principal, project, error]);
+
   useEffect(() => {
     setProject(null);
     setError("");
@@ -654,34 +700,21 @@ export function ProjectShell({
           </div>
         )}
         <nav className={styles.projectNav} aria-label="Project sections">
-          <ScrollStrip className={styles.projectTabs}>
+          <div className={styles.projectTabs} ref={tabs}>
             {sections
               .filter(([slug]) => primary.includes(slug))
               .map(([slug, label]) => (
                 <Link
                   href={`/projects/${projectId}/${slug}`}
                   key={slug}
-                  ref={(node) => {
-                    if (
-                      node &&
-                      path.endsWith("/" + slug) &&
-                      node.parentElement
-                    ) {
-                      const strip = node.parentElement;
-                      if (
-                        node.offsetLeft + node.offsetWidth >
-                          strip.scrollLeft + strip.clientWidth - 26 ||
-                        node.offsetLeft < strip.scrollLeft + 26
-                      )
-                        strip.scrollLeft = node.offsetLeft - 28;
-                    }
-                  }}
+                  data-section={slug}
+                  data-overflow={overflow.includes(slug)}
                   aria-current={path.endsWith("/" + slug) ? "page" : undefined}
                 >
                   {label}
                 </Link>
               ))}
-          </ScrollStrip>
+          </div>
           <Popover.Root key={path}>
             <Popover.Trigger className={styles.more} data-tour="project-more">
               {sections.some(
@@ -700,7 +733,9 @@ export function ProjectShell({
               >
                 <strong>Project resources</strong>
                 {sections
-                  .filter(([slug]) => !primary.includes(slug))
+                  .filter(
+                    ([slug]) => !primary.includes(slug) || overflow.includes(slug),
+                  )
                   .map(([slug, label]) => {
                     const Icon = sectionIcons[slug] || Files;
                     const current = path.endsWith("/" + slug);

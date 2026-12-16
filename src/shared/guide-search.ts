@@ -148,9 +148,13 @@ export function answerQuestion(question: string): Answer | null {
       );
     return reply(
       "announcements",
-      "Choose New team announcement on Home or Inbox. Keep Team only selected, add a title and message, then Save draft. No project is needed. Company administrators and publishers can draft. Only a company publisher can publish it from Inbox → Announcements.",
+      "Choose Create → Team announcement, or New team announcement on Home. Keep Team only selected, add a title and message, then Save draft. No project is needed. Company administrators and publishers can draft. Only a company publisher can publish it from Inbox → Announcements.",
     );
   }
+  if (/\b(bookmarks?|saved (updates?|notifications?|reminders?))\b/.test(q))
+    return reply("inbox", "Open an update and choose Save. Use Inbox → Saved to find it again in this browser. Saving leaves the read status unchanged.");
+  if (!client && !consultant && /\b(planner|collisions?|overlaps?|workload|try a date|double booked)\b/.test(q))
+    return reply("work-insights", "Open Work insights → Week planner. Group by person or project and pick a day. Try a date compares deadlines in your open work without rescheduling anything.");
   if (/\b(whatsapp|copy update)\b/.test(q))
     return reply(
       "sharing",
@@ -159,7 +163,7 @@ export function answerQuestion(question: string): Answer | null {
   if (/\b(celebrat\w*|animations?|motion|confetti)\b/.test(q))
     return reply(
       "appearance",
-      "Open Appearance in the top bar. Choose Off to stop celebrations, Reduced for a quieter confirmation or Full for the complete effect. Your device’s reduced motion setting takes priority.",
+      "Open Appearance and use Preview task completion. Choose Off to stop celebrations, Reduced for a quieter confirmation or Full for the complete effect. Your device’s reduced motion setting takes priority.",
     );
   if (/\b(themes?|dark mode|light mode|appearance)\b/.test(q))
     return reply(

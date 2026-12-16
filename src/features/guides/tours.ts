@@ -27,7 +27,7 @@ const tasks: Step[] = [
   [
     "task-tools",
     "Keep a useful setup",
-    "Search by task name. Narrow results with Filters, use Display to group by assignee or priority and keep your setup under Saved views.",
+    "Search by task name. Narrow results with Filters, click a column heading to sort, or group by project from Display. Pin a saved view for quick access.",
   ],
   [
     "task-list",
@@ -96,7 +96,12 @@ export const chapters: Record<string, Chapter> = {
       [
         '[aria-label="Search Inbox"]',
         "Narrow the list",
-        "Find a task by name or filter by project. Open a result for the task, reason and next action. Mark read clears the reminder while leaving the work open.",
+        "Search for a task. Choose Filter for a project, urgency or sort order. Open a result for the task, reason and next action. Mark read clears the reminder while leaving the work open.",
+      ],
+      [
+        "saved-updates",
+        "Keep an update handy",
+        "Select Save on an update to bookmark it in this browser. Return here to find it even after you mark it read.",
       ],
       [
         "news",
@@ -106,7 +111,7 @@ export const chapters: Record<string, Chapter> = {
       [
         "announce",
         "Write without a project",
-        "New team announcement starts with Team only. Enter a title and message, then Save draft. A company publisher confirms publication. Selected projects includes clients and consultants.",
+        "Choose Create, then Team announcement. Team only is selected. Enter a title and message, then Save draft. A company publisher confirms publication. Selected projects includes clients and consultants.",
       ],
     ],
   },
@@ -171,6 +176,21 @@ export const chapters: Record<string, Chapter> = {
         "next-step",
         "Work through the queue",
         "Use the arrows to move between suggestions. Open the request to check the person and date. Only the assigned project manager can confirm them.",
+      ],
+      [
+        "planner-switch",
+        "Check the week",
+        "Open Week planner to see confirmed deadlines by person or project. Select a date to see which tasks overlap.",
+      ],
+      [
+        "planner-grid",
+        "Check for overlaps",
+        "Compare confirmed deadlines within your open work. Select a day to see the tasks behind the count. This is a count of deadlines, not a measure of free hours.",
+      ],
+      [
+        "planner-queue",
+        "Try a different day",
+        "Try a date compares deadlines without changing the task. Requested dates stay separate until the manager confirms them.",
       ],
       [
         "insight-views",

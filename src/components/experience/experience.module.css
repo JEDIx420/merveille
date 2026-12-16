@@ -10,6 +10,20 @@
 .swatch { display:flex; height:44px; background:#191919; border:2px solid transparent; border-radius:7px; overflow:hidden; gap:6px; padding:6px; }.swatch i { width:23%; background:#373737; border-radius:2px; }.swatch i+i { width:67%; background:#292929; }.swatch[data-preview=light] { background:#ffffff; }.swatch[data-preview=light] i { background:#d8dee7; }.swatch[data-preview=light] i+i { background:white; }.swatch[data-preview=system] { background:linear-gradient(90deg,#191919 50%,#ffffff 50%); }
 .themeOption input:checked + .swatch { border-color:var(--ui-focus); }
 .level { display:grid; gap:8px; }.previews summary { cursor:pointer; padding:8px 0; }.previews > div { display:flex; flex-wrap:wrap; gap:6px; }.previews button { background:var(--ui-surface-subtle); color:var(--ui-text); border:1px solid var(--ui-divider); padding:6px 10px; font-size: var(--type-caption); text-transform:capitalize; }
+.flightDemo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--ui-divider);
+  border-radius: 8px;
+  background: var(--ui-surface-subtle);
+  font-size: var(--type-small);
+  color: var(--ui-text);
+}
+.flightDemo svg { color:var(--studio-teal); }
+.flightDemo:hover { border-color:var(--studio-teal); }
 @keyframes menuIn {from {opacity:0; transform:translateY(-4px)} to {opacity:1;transform:none;}}
 @media(max-width:600px) { .menu > summary > span {display:none;} .popover {position:fixed; left:16px; right:16px; top:76px; width:auto; max-width:none; max-height:calc(100dvh - 92px);} }
 .celebration {

@@ -39,9 +39,22 @@ import {
   Trash2,
   UserRound,
   ArrowUpRight,
+  ArrowUp,
+  ArrowDown,
+  ArrowUpDown,
+  ChevronsDownUp,
+  ChevronsUpDown,
+  Layers,
+  Check,
   ChevronDown,
 } from "lucide-react";
-import { matchesTaskFilter, visibleGroupTasks } from "./task-list-model";
+import {
+  matchesTaskFilter,
+  visibleGroupTasks,
+  taskComparator,
+  taskGroup,
+  sortColumns,
+} from "./task-list-model";
 import { StudioBoard } from "./studio-board";
 import { StudioSelect, ToolPopover } from "./view-controls";
 import { Avatar } from "./studio-controls";
@@ -72,6 +85,14 @@ type Item = TaskRef & {
   assigneeId?: string;
   labels?: string[];
   allowedActions?: Record<string, boolean>;
+};
+const standardList = {
+  view: "LIST",
+  filter: "ALL",
+  group: "NONE",
+  sort: "DUE",
+  search: "",
+  density: "COMFORTABLE",
 };
 const columns = [
   ["PENDING_ASSIGNMENT", "Pending assignment"],
@@ -168,6 +189,9 @@ function TaskSurface({
   const [group, setGroup] = useState("NONE"),
     [density, setDensity] = useState("COMFORTABLE"),
     [sort, setSort] = useState("DUE"),
+    [reverse, setReverse] = useState(false),
+    [groupMenu, setGroupMenu] = useState(false),
+    [chosenView, setChosenView] = useState(""),
     [savedViews, setSavedViews] = useState<any[]>([]),
     [viewName, setViewName] = useState("");
   const currentView = {
@@ -175,6 +199,7 @@ function TaskSurface({
     group,
     density,
     sort,
+    reverse,
     search,
     filter,
     labelFilter,
@@ -187,9 +212,33 @@ function TaskSurface({
     !team &&
     Object.entries(currentView).every(
       ([key, value]) =>
-        (v[key] ?? (key === "workScope" ? "MY_WORK" : "")) === value,
+        (v[key] ??
+          (key === "workScope"
+            ? "MY_WORK"
+            : key === "reverse"
+              ? false
+              : "")) === value,
     );
+  const pinned = savedViews.filter((v) => v.pinned === true);
+  const activeView = pinned.find(
+    (v) => v.name === chosenView && matchesView(v),
+  );
+  const groupOptions = [
+    ["NONE", "None"],
+    ...(!projectId ? [["PROJECT", "Project"]] : []),
+    ["STATUS", "Status"],
+    ["ASSIGNEE", "Assignee"],
+    ["DUE", "Due date"],
+    ["PRIORITY", "Priority"],
+  ];
+  const order = sortColumns.find(([k]) => k === sort) || sortColumns[2];
+  function chooseGroup(key: string) {
+    setGroup(key);
+    setCollapsed([]);
+    setGroupMenu(false);
+  }
   function applyView(v: any) {
+    setChosenView(v.name || "");
     viewChanged.current = true;
     setTeam("");
     setWorkScope(v.workScope || "MY_WORK");
@@ -197,6 +246,7 @@ function TaskSurface({
     setGroup(v.group);
     setDensity(v.density);
     setSort(v.sort);
+    setReverse(v.reverse === true);
     setSearch(v.search);
     setFilter(v.filter);
     setLabelFilter(v.labelFilter || "");
@@ -208,7 +258,7 @@ function TaskSurface({
     setSelecting(false);
     setSavedMenu(false);
   }
-  async function persistViews(next: any[]) {
+  async function persistViews(next: any[], activate?: string) {
     if (saveBusy || !savedReady) return;
     setSaveBusy(true);
     setViewError("");
@@ -224,6 +274,7 @@ function TaskSurface({
         }),
       );
       setSavedViews(next);
+      if (activate) setChosenView(activate);
       setViewName("");
       setSavedMenu(false);
     } catch (e: any) {
@@ -346,16 +397,7 @@ function TaskSurface({
           .includes(search.toLowerCase()))
     );
   });
-  filtered.sort((a, b) =>
-    sort === "PRIORITY"
-      ? (priorityOrder[a.priority || "MEDIUM"] ?? priorityOrder.MEDIUM) -
-        (priorityOrder[b.priority || "MEDIUM"] ?? priorityOrder.MEDIUM)
-      : sort === "TITLE"
-        ? a.title.localeCompare(b.title)
-        : (taskPresentation(a).date || "9999").localeCompare(
-            taskPresentation(b).date || "9999",
-          ),
-  );
+  filtered.sort(taskComparator(sort, reverse));
   const visible = compact ? filtered.slice(0, 6) : filtered;
   const rootOrder = new Map(filtered.map((t, index) => [t.id, index]));
   if (projectId && view === "LIST")
@@ -369,26 +411,7 @@ function TaskSurface({
     });
   const grouped = new Map<string, Item[]>();
   for (const t of visible) {
-    const key =
-      group === "STATUS"
-        ? taskPresentation(t).status
-        : group === "PRIORITY"
-          ? (t.priority || "MEDIUM").toLowerCase()
-          : group === "ASSIGNEE"
-            ? taskPresentation(t).person
-            : group === "DUE"
-              ? taskPresentation(t).dateRequested
-                ? "Requested dates"
-                : t.dueDate
-                  ? t.status === "COMPLETED" || t.status === "CANCELLED"
-                    ? "Closed"
-                    : t.dueDate < today
-                      ? "Overdue"
-                      : t.dueDate === today
-                        ? "Today"
-                        : "Upcoming"
-                  : "No due date"
-              : "";
+    const key = taskGroup(t, group, today);
     if (!grouped.has(key)) grouped.set(key, []);
     grouped.get(key)!.push(t);
   }
@@ -398,10 +421,14 @@ function TaskSurface({
       ? new Map(
           [...grouped].sort(
             ([a], [b]) =>
-              priorityOrder[a.toUpperCase()] - priorityOrder[b.toUpperCase()],
+              (sort === "PRIORITY" && reverse ? -1 : 1) *
+              (priorityOrder[a.toUpperCase()] - priorityOrder[b.toUpperCase()]),
           ),
         )
       : grouped;
+  const folded =
+    groups.size > 0 &&
+    Array.from(groups.keys()).every((key) => collapsed.includes(key));
   async function directMove(t: Item, target: string) {
     const key = t.scope + t.id;
     if (pendingRef.current.has(key)) return;
@@ -548,6 +575,21 @@ function TaskSurface({
   const reviewCount = items.filter(
     (t) => t.status === "PENDING_ASSIGNMENT" && t.allowedActions?.assign,
   ).length;
+  const taskFilters = compact
+    ? ["OPEN", "OVERDUE", "COMPLETED"]
+    : [
+        "ALL",
+        "TODAY",
+        "UPCOMING",
+        "OVERDUE",
+        ...(reviewCount || filter === "REVIEW" ? ["REVIEW"] : []),
+        "COMPLETED",
+        "CANCELLED",
+      ];
+  const filterLabel = (key: string) =>
+    key === "REVIEW"
+      ? "Needs review (" + reviewCount + ")"
+      : key[0] + key.slice(1).toLowerCase();
   const activeFilters = [
     search && `“${search}”`,
     team && (members.find((m) => m.id === team)?.name || "Team tasks"),
@@ -649,6 +691,29 @@ function TaskSurface({
       );
     setBulkBusy(false);
   }
+  useEffect(() => {
+    if (compact || projectId || readOnly) return;
+    function createTask() {
+      setTeam("");
+      setSelected([]);
+      setSelecting(false);
+      setComposing(true);
+      // The composer handles focus on mount. Reuse its input if already open.
+      document
+        .querySelector<HTMLInputElement>(
+          'form[aria-label="Create task"] input[aria-label="Task name"]',
+        )
+        ?.focus();
+    }
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("action") === "new-task") {
+      url.searchParams.delete("action");
+      window.history.replaceState(window.history.state, "", url);
+      createTask();
+    }
+    window.addEventListener("workspace:new-task", createTask);
+    return () => window.removeEventListener("workspace:new-task", createTask);
+  }, [compact, projectId, readOnly]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (
@@ -851,47 +916,34 @@ function TaskSurface({
               role="group"
               aria-label="Task filters"
             >
-              {!compact &&
-                savedViews
-                  .filter((v) => v.pinned === true)
-                  .map((v) => (
-                    <button
-                      type="button"
-                      key={"pinned-" + v.name}
-                      onClick={() => applyView(v)}
-                      aria-pressed={matchesView(v)}
-                      title={v.name}
-                    >
-                      <Bookmark size={13} aria-hidden="true" />
-                      <span>{v.name}</span>
-                    </button>
-                  ))}
-              {(compact
-                ? ["OPEN", "OVERDUE", "COMPLETED"]
-                : [
-                    "ALL",
-                    "TODAY",
-                    "UPCOMING",
-                    "OVERDUE",
-                    ...(reviewCount || filter === "REVIEW" ? ["REVIEW"] : []),
-                    "COMPLETED",
-                    "CANCELLED",
-                  ]
-              ).map((f) => (
+              {taskFilters.map((f) => (
                 <button
                   key={f}
                   type="button"
-                  aria-pressed={
-                    f === filter &&
-                    !savedViews.some((v) => v.pinned === true && matchesView(v))
-                  }
+                  aria-pressed={f === filter}
                   onClick={() => setFilter(f)}
                 >
-                  {f === "REVIEW"
-                    ? `Needs review (${reviewCount})`
-                    : f[0] + f.slice(1).toLowerCase()}
+                  {filterLabel(f)}
                 </button>
               ))}
+              {!compact && (
+                <div className={flow.moreFilters}>
+                  <StudioSelect
+                    aria-label="More task filters"
+                    value={taskFilters.slice(2).includes(filter) ? filter : ""}
+                    onChange={(e) => setFilter(e.target.value)}
+                  >
+                    <option value="" disabled>
+                      More
+                    </option>
+                    {taskFilters.slice(2).map((f) => (
+                      <option key={f} value={f}>
+                        {filterLabel(f)}
+                      </option>
+                    ))}
+                  </StudioSelect>
+                </div>
+              )}
             </ScrollStrip>
             {!compact && (
               <div data-tour="task-tools" className={flow.tools}>
@@ -1021,18 +1073,9 @@ function TaskSurface({
                       aria-label="Group tasks"
                       caption="Group by"
                       value={group}
-                      onChange={(e) => {
-                        setGroup(e.target.value);
-                        setCollapsed([]);
-                      }}
+                      onChange={(e) => chooseGroup(e.target.value)}
                     >
-                      {[
-                        ["NONE", "None"],
-                        ["STATUS", "Status"],
-                        ["ASSIGNEE", "Assignee"],
-                        ["DUE", "Due date"],
-                        ["PRIORITY", "Priority"],
-                      ].map(([v, l]) => (
+                      {groupOptions.map(([v, l]) => (
                         <option key={v} value={v}>
                           {l}
                         </option>
@@ -1043,13 +1086,26 @@ function TaskSurface({
                     aria-label="Sort tasks"
                     caption="Sort by"
                     value={sort}
-                    onChange={(e) => setSort(e.target.value)}
+                    onChange={(e) => {
+                      setSort(e.target.value);
+                      setReverse(false);
+                    }}
                   >
-                    <option value="DUE">Due date</option>
-                    <option value="TITLE">Task name</option>
-                    <option value="PRIORITY">Priority</option>
+                    {sortColumns.map(([k, label]) => (
+                      <option key={k} value={k}>
+                        {label}
+                      </option>
+                    ))}
                   </StudioSelect>
-
+                  <StudioSelect
+                    aria-label="Sort direction"
+                    caption="Order"
+                    value={reverse ? "reverse" : "default"}
+                    onChange={(e) => setReverse(e.target.value === "reverse")}
+                  >
+                    <option value="default">{order[2]}</option>
+                    <option value="reverse">{order[3]}</option>
+                  </StudioSelect>
                   {view === "LIST" ? (
                     <label>
                       Row density
@@ -1128,6 +1184,27 @@ function TaskSurface({
                         </button>
                       </div>
                     ))}
+                    {!team &&
+                      savedViews.some(
+                        (v) => v.name === chosenView && !matchesView(v),
+                      ) && (
+                        <Button
+                          secondary
+                          type="button"
+                          disabled={saveBusy}
+                          onClick={() =>
+                            persistViews(
+                              savedViews.map((v) =>
+                                v.name === chosenView
+                                  ? { ...v, ...currentView }
+                                  : v,
+                              ),
+                            )
+                          }
+                        >
+                          Update “{chosenView}”
+                        </Button>
+                      )}
                     {team ? (
                       <p>Return to your tasks to save a view.</p>
                     ) : (
@@ -1142,10 +1219,13 @@ function TaskSurface({
                             savedViews.some((v) => v.name === name)
                           )
                             return;
-                          void persistViews([
-                            ...savedViews,
-                            { name, ...currentView, pinned: true },
-                          ]);
+                          void persistViews(
+                            [
+                              ...savedViews,
+                              { name, ...currentView, pinned: true },
+                            ],
+                            name,
+                          );
                         }}
                       >
                         <input
@@ -1201,6 +1281,42 @@ function TaskSurface({
             )}
           </div>
         </div>
+        {!compact && pinned.length > 0 && (
+          <ScrollStrip
+            className={flow.pinned}
+            role="group"
+            aria-label="Pinned views"
+          >
+            <button
+              type="button"
+              aria-pressed={!activeView && matchesView(standardList)}
+              onClick={() => applyView(standardList)}
+              title="Clear filters and return to the standard list"
+            >
+              Default list
+            </button>
+            {pinned.map((v) => {
+              const Icon =
+                v.view === "BOARD"
+                  ? Columns3
+                  : v.view === "CALENDAR"
+                    ? CalendarDays
+                    : List;
+              return (
+                <button
+                  type="button"
+                  key={v.name}
+                  aria-pressed={activeView === v}
+                  title={v.name}
+                  onClick={() => applyView(v)}
+                >
+                  <Icon size={14} aria-hidden="true" />
+                  <span>{v.name}</span>
+                </button>
+              );
+            })}
+          </ScrollStrip>
+        )}
         {!!activeFilters.length && !compact && (
           <div className={styles.activeFilters}>
             <span>{activeFilters.join(" · ")}</span>
@@ -1455,276 +1571,397 @@ function TaskSurface({
             open={open}
           />
         ) : (
-          <div>
-            {Array.from(groups, ([heading, tasks]) => (
-              <section key={heading}>
-                {heading && (
-                  <button
-                    className={flow.group}
-                    data-priority={
-                      group === "PRIORITY" ? heading.toUpperCase() : undefined
-                    }
-                    aria-expanded={!collapsed.includes(heading)}
-                    disabled={bulkBusy}
-                    onClick={() => {
-                      setSelected([]);
-                      setCollapsed((c) =>
-                        c.includes(heading)
-                          ? c.filter((h) => h !== heading)
-                          : [...c, heading],
-                      );
-                    }}
-                  >
-                    <ChevronDown size={14} />
-                    {heading}
-                    <span>{tasks.length}</span>
-                  </button>
-                )}
-                {!collapsed.includes(heading) && (
-                  <div className={flow.list} data-tour="task-list">
-                    <div className={flow.listHeader}>
-                      <span />
-                      <span>Task name</span>
-                      <span>Assignee</span>
-                      <span>Due date</span>
-                      <span className={flow.priorityColumn}>Priority</span>
-                      <span>Status</span>
-                    </div>
-                    {tasks.map((t) => {
-                      const info = taskPresentation(t);
-                      const done = t.status === "COMPLETED";
-                      const completeTarget = done ? "TODO" : "COMPLETED";
-                      const overdue =
-                        t.dueDate &&
-                        t.dueDate < today &&
-                        !done &&
-                        t.status !== "CANCELLED";
-                      return (
-                        <motion.div
-                          layout={!reduce}
-                          transition={{ layout: { duration: 0.22 } }}
-                          className={flow.row}
-                          data-status={t.status}
-                          data-child={!!t.parentTaskId}
-                          data-selected={
-                            panel.selectedId === t.id ||
-                            selected.includes(t.scope + t.id)
-                          }
-                          key={t.scope + t.id}
-                        >
-                          {info.requested ? (
-                            <span
-                              className={flow.complete}
-                              role="img"
-                              aria-label="Awaiting manager assignment"
-                            >
-                              <Clock3 size={17} aria-hidden="true" />
-                            </span>
-                          ) : (
-                            <button
-                              type="button"
-                              className={`${styles.completeCircle} ${flow.complete}`}
-                              aria-label={`${done ? "Reopen" : "Complete"} ${t.title}`}
-                              disabled={!canMove(t, completeTarget)}
-                              title={
-                                t.waitingDependencies
-                                  ? "Finish prerequisite tasks first"
-                                  : undefined
-                              }
-                              aria-busy={pending.includes(t.scope + t.id)}
-                              onClick={() => move(t, completeTarget)}
-                            >
-                              {done ? (
-                                <CircleCheck size={18} aria-hidden="true" />
-                              ) : (
-                                <Circle size={17} aria-hidden="true" />
-                              )}
-                            </button>
-                          )}
-                          <div className={flow.titleCell}>
-                            {!compact && !readOnly && selecting && (
-                              <input
-                                className={flow.selection}
-                                type="checkbox"
-                                aria-label={`Select task ${t.title}`}
-                                title={`Select ${t.title}`}
-                                checked={selected.includes(t.scope + t.id)}
-                                disabled={
-                                  bulkBusy ||
-                                  (selected.length >= 20 &&
-                                    !selected.includes(t.scope + t.id))
-                                }
-                                onChange={(e) =>
-                                  setSelected((c) =>
-                                    e.target.checked
-                                      ? c.length < 20
-                                        ? [...c, t.scope + t.id]
-                                        : c
-                                      : c.filter((id) => id !== t.scope + t.id),
-                                  )
-                                }
-                              />
-                            )}
-                            <button
-                              className={flow.taskTitle}
-                              aria-label={t.title}
-                              aria-description={
-                                t.projectName ||
-                                (!projectId ? "Private task" : undefined)
-                              }
-                              onClick={() => open(t)}
-                            >
-                              <span className={flow.name}>{t.title}</span>
-                              <span className={flow.tags}>
-                                {t.parentTaskId && (
-                                  <span>
-                                    <CornerDownRight
-                                      size={12}
-                                      aria-hidden="true"
-                                    />
-                                    {t.parentTitle ||
-                                      items.find((p) => p.id === t.parentTaskId)
-                                        ?.title ||
-                                      "Subtask"}
-                                  </span>
-                                )}
-                                {!projectId && (
-                                  <span>
-                                    {t.scope === "PERSONAL" ? (
-                                      <>
-                                        <LockKeyhole
-                                          size={11}
-                                          aria-hidden="true"
-                                        />
-                                        Only me
-                                      </>
-                                    ) : (
-                                      t.projectName
-                                    )}
-                                  </span>
-                                )}
-                                {t.priority && t.priority !== "MEDIUM" && (
-                                  <span
-                                    className={flow.priority}
-                                    data-priority={t.priority}
-                                  >
-                                    {t.priority[0] +
-                                      t.priority.slice(1).toLowerCase()}
-                                  </span>
-                                )}
-                                {t.isMilestone && (
-                                  <span>
-                                    <Diamond size={12} aria-hidden="true" />
-                                    Milestone
-                                  </span>
-                                )}
-                                {!!t.waitingDependencies && !done && (
-                                  <span>
-                                    <GitBranch size={12} aria-hidden="true" />
-                                    Waiting on {t.waitingDependencies}
-                                  </span>
-                                )}
-                                {!!t.unblocksCount && !done && (
-                                  <span>
-                                    <GitBranch size={12} aria-hidden="true" />
-                                    Unblocks {t.unblocksCount}
-                                  </span>
-                                )}
-                                {t.labels?.map((l) => (
-                                  <span className={styles.projectChip} key={l}>
-                                    {l}
-                                  </span>
-                                ))}
-                              </span>
-                            </button>
-                            <InlineTask
-                              task={t}
-                              field="title"
-                              readOnly={readOnly}
-                            >
-                              <Pencil size={13} aria-hidden="true" />
-                            </InlineTask>
-                          </div>
-                          <span className={flow.assignee}>
-                            <InlineTask
-                              task={t}
-                              field="assignee"
-                              readOnly={readOnly}
-                            >
-                              <span className={flow.identity}>
-                                {info.person === "No person selected" ? (
-                                  <UserRound size={16} aria-hidden="true" />
-                                ) : (
-                                  <Avatar name={info.person} />
-                                )}
-                                <span>
-                                  {info.person}
-                                  {info.requested && t.proposedAssigneeName && (
-                                    <small className={flow.hint}>
-                                      Requested
-                                    </small>
-                                  )}
-                                </span>
-                              </span>
-                            </InlineTask>
-                          </span>
-                          <span className={flow.due} data-overdue={!!overdue}>
-                            <InlineTask
-                              task={t}
-                              field="due"
-                              readOnly={readOnly}
-                            >
-                              {info.date
-                                ? formatBusinessDate(info.date)
-                                : "No date"}
-                              {info.dateRequested && (
-                                <small className={flow.hint}>
-                                  Requested date
-                                </small>
-                              )}
-                            </InlineTask>
-                          </span>
-                          <span className={flow.priorityColumn}>
-                            <span
-                              className={flow.priority}
-                              data-priority={t.priority || "MEDIUM"}
-                            >
-                              {t.priority
-                                ? t.priority[0] +
-                                  t.priority.slice(1).toLowerCase()
-                                : "Medium"}
-                            </span>
-                          </span>
-                          <span className={flow.status}>
-                            <span>
-                              {info.status[0]?.toUpperCase() +
-                                info.status.slice(1)}
-                            </span>
-                            {info.requested &&
-                              (t.allowedActions?.assign && !readOnly ? (
-                                <button
-                                  className={flow.review}
-                                  onClick={() =>
-                                    panel.open({ ...t, target: "ASSIGN" })
-                                  }
-                                >
-                                  Review assignment
-                                </button>
-                              ) : (
-                                <small className={flow.hint}>
-                                  {t.managerName
-                                    ? t.managerName + " to confirm"
-                                    : "Manager to confirm"}
-                                </small>
-                              ))}
-                          </span>
-                        </motion.div>
-                      );
-                    })}
+          <div className={flow.list} data-tour="task-list">
+            {group !== "NONE" && (
+              <div className={flow.groupBar}>
+                <button
+                  type="button"
+                  disabled={bulkBusy}
+                  onClick={() => chooseGroup("NONE")}
+                  title="Remove grouping"
+                >
+                  Grouped by{" "}
+                  {groupOptions.find(([v]) => v === group)?.[1].toLowerCase()}{" "}
+                  <X size={13} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  disabled={bulkBusy}
+                  onClick={() => {
+                    setSelected([]);
+                    setCollapsed(folded ? [] : Array.from(groups.keys()));
+                  }}
+                >
+                  {folded ? (
+                    <ChevronsUpDown size={14} />
+                  ) : (
+                    <ChevronsDownUp size={14} />
+                  )}
+                  {folded ? "Expand all" : "Collapse all"}
+                </button>
+              </div>
+            )}
+            <div className={flow.listHeader}>
+              {compact ? (
+                <span />
+              ) : (
+                <ToolPopover
+                  icon={<Layers size={14} />}
+                  label="Group by"
+                  open={groupMenu}
+                  onOpenChange={setGroupMenu}
+                >
+                  <div className={flow.actionMenu}>
+                    {groupOptions.map(([key, label]) => (
+                      <button
+                        type="button"
+                        key={key}
+                        aria-pressed={group === key}
+                        onClick={() => chooseGroup(key)}
+                      >
+                        {label}
+                        {group === key && <Check size={15} />}
+                      </button>
+                    ))}
                   </div>
-                )}
-              </section>
-            ))}
+                </ToolPopover>
+              )}
+              {sortColumns.map(([key, label, normal, opposite]) => {
+                const current = sort === key;
+                const Icon = current
+                  ? reverse
+                    ? ArrowDown
+                    : ArrowUp
+                  : ArrowUpDown;
+                return (
+                  <span
+                    key={key}
+                    className={
+                      key === "PRIORITY" ? flow.priorityColumn : undefined
+                    }
+                  >
+                    {compact ? (
+                      label
+                    ) : (
+                      <button
+                        type="button"
+                        className={flow.sort}
+                        aria-label={"Sort by " + label.toLowerCase()}
+                        aria-description={
+                          current ? (reverse ? opposite : normal) : undefined
+                        }
+                        title={
+                          label +
+                          " · " +
+                          (current && !reverse ? opposite : normal)
+                        }
+                        data-current={current}
+                        onClick={() => {
+                          setReverse(current && !reverse);
+                          setSort(key);
+                        }}
+                      >
+                        {label}
+                        <Icon size={13} aria-hidden="true" />
+                      </button>
+                    )}
+                  </span>
+                );
+              })}
+            </div>
+            {Array.from(groups, ([heading, tasks]) => {
+              const label =
+                group === "PROJECT"
+                  ? tasks[0].projectId
+                    ? [tasks[0].projectCode, tasks[0].projectName || "Project"]
+                        .filter(Boolean)
+                        .join(" · ")
+                    : "Private tasks"
+                  : heading.charAt(0).toUpperCase() + heading.slice(1);
+              const complete = tasks.filter(
+                (t) => t.status === "COMPLETED",
+              ).length;
+              return (
+                <section key={heading}>
+                  {heading && (
+                    <button
+                      className={flow.group}
+                      data-priority={
+                        group === "PRIORITY" ? heading.toUpperCase() : undefined
+                      }
+                      aria-label={label + " " + tasks.length}
+                      aria-description={complete + " complete"}
+                      aria-expanded={!collapsed.includes(heading)}
+                      disabled={bulkBusy}
+                      onClick={() => {
+                        setSelected([]);
+                        setCollapsed((c) =>
+                          c.includes(heading)
+                            ? c.filter((h) => h !== heading)
+                            : [...c, heading],
+                        );
+                      }}
+                    >
+                      <ChevronDown size={14} />
+                      {label}
+                      <span>{tasks.length}</span>
+                      {filter !== "CANCELLED" && (
+                        <small>
+                          <progress
+                            max={tasks.length}
+                            value={complete}
+                            aria-hidden="true"
+                          />
+                          {complete} complete
+                        </small>
+                      )}
+                    </button>
+                  )}
+                  {!collapsed.includes(heading) && (
+                    <div>
+                      {tasks.map((t) => {
+                        const info = taskPresentation(t);
+                        const done = t.status === "COMPLETED";
+                        const completeTarget = done ? "TODO" : "COMPLETED";
+                        const overdue =
+                          t.dueDate &&
+                          t.dueDate < today &&
+                          !done &&
+                          t.status !== "CANCELLED";
+                        return (
+                          <motion.div
+                            layout={!reduce}
+                            transition={{ layout: { duration: 0.22 } }}
+                            className={flow.row}
+                            data-status={t.status}
+                            data-child={!!t.parentTaskId}
+                            data-selected={
+                              panel.selectedId === t.id ||
+                              selected.includes(t.scope + t.id)
+                            }
+                            key={t.scope + t.id}
+                          >
+                            {info.requested ? (
+                              <span
+                                className={flow.complete}
+                                role="img"
+                                aria-label="Awaiting manager assignment"
+                              >
+                                <Clock3 size={17} aria-hidden="true" />
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                className={`${styles.completeCircle} ${flow.complete}`}
+                                aria-label={`${done ? "Reopen" : "Complete"} ${t.title}`}
+                                disabled={!canMove(t, completeTarget)}
+                                title={
+                                  t.waitingDependencies
+                                    ? "Finish prerequisite tasks first"
+                                    : undefined
+                                }
+                                aria-busy={pending.includes(t.scope + t.id)}
+                                onClick={() => move(t, completeTarget)}
+                              >
+                                {done ? (
+                                  <CircleCheck size={18} aria-hidden="true" />
+                                ) : (
+                                  <Circle size={17} aria-hidden="true" />
+                                )}
+                              </button>
+                            )}
+                            <div className={flow.titleCell}>
+                              {!compact && !readOnly && selecting && (
+                                <input
+                                  className={flow.selection}
+                                  type="checkbox"
+                                  aria-label={`Select task ${t.title}`}
+                                  title={`Select ${t.title}`}
+                                  checked={selected.includes(t.scope + t.id)}
+                                  disabled={
+                                    bulkBusy ||
+                                    (selected.length >= 20 &&
+                                      !selected.includes(t.scope + t.id))
+                                  }
+                                  onChange={(e) =>
+                                    setSelected((c) =>
+                                      e.target.checked
+                                        ? c.length < 20
+                                          ? [...c, t.scope + t.id]
+                                          : c
+                                        : c.filter(
+                                            (id) => id !== t.scope + t.id,
+                                          ),
+                                    )
+                                  }
+                                />
+                              )}
+                              <button
+                                className={flow.taskTitle}
+                                aria-label={t.title}
+                                aria-description={
+                                  t.projectName ||
+                                  (!projectId ? "Private task" : undefined)
+                                }
+                                onClick={() => open(t)}
+                              >
+                                <span className={flow.name}>{t.title}</span>
+                                <span className={flow.tags}>
+                                  {t.parentTaskId && (
+                                    <span>
+                                      <CornerDownRight
+                                        size={12}
+                                        aria-hidden="true"
+                                      />
+                                      {t.parentTitle ||
+                                        items.find(
+                                          (p) => p.id === t.parentTaskId,
+                                        )?.title ||
+                                        "Subtask"}
+                                    </span>
+                                  )}
+                                  {!projectId && (
+                                    <span>
+                                      {t.scope === "PERSONAL" ? (
+                                        <>
+                                          <LockKeyhole
+                                            size={11}
+                                            aria-hidden="true"
+                                          />
+                                          Only me
+                                        </>
+                                      ) : (
+                                        t.projectName
+                                      )}
+                                    </span>
+                                  )}
+                                  {t.priority && t.priority !== "MEDIUM" && (
+                                    <span
+                                      className={flow.priority}
+                                      data-priority={t.priority}
+                                    >
+                                      {t.priority[0] +
+                                        t.priority.slice(1).toLowerCase()}
+                                    </span>
+                                  )}
+                                  {t.isMilestone && (
+                                    <span>
+                                      <Diamond size={12} aria-hidden="true" />
+                                      Milestone
+                                    </span>
+                                  )}
+                                  {!!t.waitingDependencies && !done && (
+                                    <span>
+                                      <GitBranch size={12} aria-hidden="true" />
+                                      Waiting on {t.waitingDependencies}
+                                    </span>
+                                  )}
+                                  {!!t.unblocksCount && !done && (
+                                    <span>
+                                      <GitBranch size={12} aria-hidden="true" />
+                                      Unblocks {t.unblocksCount}
+                                    </span>
+                                  )}
+                                  {t.labels?.map((l) => (
+                                    <span
+                                      className={styles.projectChip}
+                                      key={l}
+                                    >
+                                      {l}
+                                    </span>
+                                  ))}
+                                </span>
+                              </button>
+                              <InlineTask
+                                task={t}
+                                field="title"
+                                readOnly={readOnly}
+                              >
+                                <Pencil size={13} aria-hidden="true" />
+                              </InlineTask>
+                            </div>
+                            <span className={flow.assignee}>
+                              <InlineTask
+                                task={t}
+                                field="assignee"
+                                readOnly={readOnly}
+                              >
+                                <span className={flow.identity}>
+                                  {info.person === "No person selected" ? (
+                                    <UserRound size={16} aria-hidden="true" />
+                                  ) : (
+                                    <Avatar name={info.person} />
+                                  )}
+                                  <span>
+                                    {info.person}
+                                    {info.requested &&
+                                      t.proposedAssigneeName && (
+                                        <small className={flow.hint}>
+                                          Requested
+                                        </small>
+                                      )}
+                                  </span>
+                                </span>
+                              </InlineTask>
+                            </span>
+                            <span className={flow.due} data-overdue={!!overdue}>
+                              <InlineTask
+                                task={t}
+                                field="due"
+                                readOnly={readOnly}
+                              >
+                                {info.date
+                                  ? formatBusinessDate(info.date)
+                                  : "No date"}
+                                {info.dateRequested && (
+                                  <small className={flow.hint}>
+                                    Requested date
+                                  </small>
+                                )}
+                              </InlineTask>
+                            </span>
+                            <span className={flow.priorityColumn}>
+                              <span
+                                className={flow.priority}
+                                data-priority={t.priority || "MEDIUM"}
+                              >
+                                {t.priority
+                                  ? t.priority[0] +
+                                    t.priority.slice(1).toLowerCase()
+                                  : "Medium"}
+                              </span>
+                            </span>
+                            <span className={flow.status}>
+                              <span>
+                                {info.status[0]?.toUpperCase() +
+                                  info.status.slice(1)}
+                              </span>
+                              {info.requested &&
+                                (t.allowedActions?.assign && !readOnly ? (
+                                  <button
+                                    className={flow.review}
+                                    onClick={() =>
+                                      panel.open({ ...t, target: "ASSIGN" })
+                                    }
+                                  >
+                                    Review assignment
+                                  </button>
+                                ) : (
+                                  <small className={flow.hint}>
+                                    {t.managerName
+                                      ? t.managerName + " to confirm"
+                                      : "Manager to confirm"}
+                                  </small>
+                                ))}
+                            </span>
+                          </motion.div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+              );
+            })}
           </div>
         )}
       </section>

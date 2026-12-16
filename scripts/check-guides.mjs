@@ -99,6 +99,98 @@ async function tour(p, name) {
   check(name + " tour · " + steps.join(" / "), steps.length >= 3);
 }
 try {
+  const inbox = await pageFor("admin", 1470);
+  await inbox.goto(base + "/notifications");
+  await heading(inbox, "You're up to date").waitFor();
+  await inbox.evaluate(() => document.fonts.ready);
+  for (const width of [1470, 1280, 1024, 768, 390, 320]) {
+    await inbox.setViewportSize({ width, height: 801 });
+    const bar = inbox.getByRole("group", { name: "Inbox views" });
+    const title = heading(inbox, "Inbox");
+    await title.waitFor();
+    const search = await inbox
+      .getByLabel("Search Inbox", { exact: true })
+      .boundingBox();
+    const views = await bar.boundingBox();
+    check(
+      "Inbox row spacing at " + width,
+      views.y - search.y - search.height >= 8,
+    );
+    check(
+      "No toolbar or tab collisions at " + width,
+      await inbox.evaluate(() => {
+        function clear(selector) {
+          const rects = [...document.querySelectorAll(selector)]
+            .map((el) => el.getBoundingClientRect())
+            .filter((r) => r.width);
+          return rects.every(
+            (a, i) =>
+              a.right <= innerWidth + 1 &&
+              a.left >= -1 &&
+              rects
+                .slice(i + 1)
+                .every(
+                  (b) =>
+                    a.bottom <= b.top + 1 ||
+                    b.bottom <= a.top + 1 ||
+                    a.right <= b.left + 1 ||
+                    b.right <= a.left + 1,
+                ),
+          );
+        }
+        return (
+          document.documentElement.scrollWidth <= innerWidth + 1 &&
+          clear("header button,header summary,header a,header input") &&
+          clear('[aria-label="Inbox views"] button')
+        );
+      }),
+    );
+    await snap(inbox, "inbox-" + width);
+    await button(inbox, "Create").click();
+    const launch = inbox.getByRole("link", {
+      name: "Team announcement",
+      exact: true,
+    });
+    await launch.waitFor();
+    const box = await launch.boundingBox();
+    check(
+      "Announcement reachable at " + width,
+      box.x >= 0 && box.x + box.width <= width && box.y + box.height < 801,
+    );
+    if (width === 1470 || width === 320) await snap(inbox, "create-" + width);
+    await inbox.keyboard.press("Escape");
+    await launch.waitFor({ state: "hidden" });
+    await button(inbox, "Filter Inbox").click();
+    await inbox.getByLabel("Inbox project", { exact: true }).waitFor();
+    await button(inbox, "Done").click();
+  }
+  await inbox.setViewportSize({ width: 1470, height: 801 });
+  await inbox.evaluate(() => (document.body.style.zoom = "2"));
+  check(
+    "Zoomed Inbox keeps search, tabs and Create in bounds",
+    await inbox.evaluate(
+      () =>
+        document.documentElement.scrollWidth <= innerWidth + 1 &&
+        [
+          ...document.querySelectorAll(
+            'header button,[aria-label="Inbox views"] button,header input',
+          ),
+        ].every((el) => el.getBoundingClientRect().right <= innerWidth + 1),
+    ),
+  );
+  await snap(inbox, "inbox-zoom");
+  await inbox.evaluate(() => (document.body.style.zoom = ""));
+  await button(inbox, "Create").click();
+  await inbox.getByRole("link", { name: "Task", exact: true }).click();
+  const composer = inbox.getByPlaceholder("What needs to be done?");
+  await composer.fill("Fictional drawing review");
+  await button(inbox, "Create").click();
+  await inbox.getByRole("link", { name: "Task", exact: true }).click();
+  check(
+    "Create Task preserves the existing task composer",
+    (await composer.inputValue()) === "Fictional drawing review",
+  );
+  await inbox.context().close();
   const p = await pageFor("admin", 1440);
   await p.goto(base + "/help", { timeout: 60000 });
   await p.getByRole("region", { name: "Guided tours" }).waitFor();
@@ -164,7 +256,8 @@ try {
   await snap(p, "team");
   await draft.getByLabel("Title", { exact: true }).fill("Sample team message");
   await button(draft, "Close dialog").click();
-  await button(p, "New team announcement").click();
+  await button(p, "Create").click();
+  await p.getByRole("link", { name: "Team announcement", exact: true }).click();
   check(
     "Reopening preserves unsaved work",
     (await draft.getByLabel("Title", { exact: true }).inputValue()) ===
@@ -205,7 +298,7 @@ try {
   await tour(small, "client-inbox");
   check(
     "Client Inbox cannot draft a company announcement",
-    !(await button(small, "New team announcement").count()),
+    !(await button(small, "Create").count()),
   );
   await button(small, "Ask help").click();
   await small.getByLabel("Ask a question").fill("Where are my drawings?");
@@ -217,13 +310,41 @@ try {
   await p.goto(base + "/waiting?tour=start");
   await tour(p, "phone-tasks");
   await p.goto(base + "/notifications");
-  await button(p, "New team announcement").click();
+  await button(p, "Create").click();
+  await p.getByRole("link", { name: "Team announcement", exact: true }).click();
   await draft.waitFor();
   check(
     "Mobile announcement dialog fits",
     await draft.evaluate((el) => el.scrollWidth <= el.clientWidth),
   );
+  const saveButton = await button(draft, "Save draft").boundingBox();
+  check("Mobile actions fit at rest", saveButton.y + saveButton.height <= 710);
   await snap(p, "phone-team");
+  await button(draft, "Close dialog").click();
+  await button(p, "Prepare announcement").click();
+  check(
+    "Closing a blank team message resets the audience",
+    !(await draft.getByRole("radio", { name: /^Team only/ }).isChecked()),
+  );
+  await draft.getByRole("radio", { name: /^Team only/ }).check();
+  await draft.getByLabel("Title", { exact: true }).fill("Fictional site walk");
+  await draft
+    .getByLabel("Announcement", { exact: true })
+    .fill("Meet at the courtyard on Thursday.");
+  await button(draft, "Preview").click();
+  const preview = draft.getByRole("article", { name: "Announcement preview" });
+  await preview.getByText("Meet at the courtyard on Thursday.").waitFor();
+  check(
+    "Team preview shows scope and message",
+    (await preview.innerText()).includes("Team only"),
+  );
+  await snap(p, "team-preview");
+  await button(draft, "Edit message").click();
+  check(
+    "Preview returns to the intact draft",
+    (await draft.getByLabel("Title", { exact: true }).inputValue()) ===
+      "Fictional site walk",
+  );
   if (writes.length) console.log(writes);
   check(
     "No workflow writes from tours, guide answers or unsaved drafts",

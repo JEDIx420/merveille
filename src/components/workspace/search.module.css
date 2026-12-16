@@ -11,7 +11,8 @@
   color: var(--ui-text-muted);
   font-size: var(--type-small);
   padding: 5px 8px 5px 11px;
-  width: min(355px, 42%);
+  flex: 1 1 172px;
+  max-width: 355px;
   min-height: 34px;
   border-radius: 10px;
   background: var(--ui-surface);

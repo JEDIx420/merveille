@@ -1,0 +1,446 @@
+.planner,
+.compare,
+.blank {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--type-small);
+  overflow-wrap: anywhere;
+}
+.planner button,
+.compare button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  border: 0;
+  border-radius: 8px;
+  padding: 4px 9px;
+  color: var(--ui-text-secondary);
+}
+.tools,
+.dateControls,
+.grouping,
+.legend,
+.legend div,
+.heading,
+.queues,
+.actions,
+.compare footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tools,
+.legend,
+.heading,
+.compare footer {
+  justify-content: space-between;
+}
+.dateControls {
+  gap: 4px;
+}
+.dateControls button {
+  min-width: 34px;
+  padding: 6px;
+  border: 1px solid var(--ui-divider);
+}
+.dateControls strong {
+  font-size: var(--type-body);
+  margin: 0 8px;
+  font-weight: 560;
+}
+.grouping {
+  flex-wrap: nowrap;
+  max-width: 100%;
+}
+.grouping > span:first-child {
+  max-width: 240px;
+}
+.grouping > span:last-child {
+  flex: none;
+}
+.board {
+  border: 1px solid var(--ui-divider);
+  border-radius: var(--ui-radius);
+  padding: 0 18px;
+  background: var(--ui-surface);
+}
+.matrix {
+  display: grid;
+  gap: 5px;
+  max-height: max(330px, 48vh);
+  overflow-y: auto;
+  padding: 0 4px 14px;
+  margin: 0 -4px;
+}
+.header,
+.row {
+  display: grid;
+  grid-template-columns: minmax(150px, 24%) repeat(7, minmax(0, 1fr));
+  gap: 5px;
+}
+.header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: var(--ui-surface);
+  padding: 14px 0 5px;
+  align-items: center;
+}
+.header > div {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  color: var(--ui-text-muted);
+  font-size: var(--type-caption);
+}
+.header strong {
+  font-size: var(--type-body);
+  font-weight: 550;
+  color: var(--ui-text);
+  padding: 2px 0;
+}
+.header [data-today="true"] strong {
+  color: var(--ui-on-action);
+  background: var(--ui-action);
+  border-radius: 50%;
+  width: 25px;
+  text-align: center;
+}
+.rowLabel {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-right: 10px;
+  font-weight: 510;
+}
+.rowLabel b,
+.heading small,
+.queues b {
+  font-size: var(--type-caption);
+  color: var(--ui-text-muted);
+  font-weight: 500;
+  margin-left: auto;
+}
+.rowLabel svg {
+  color: var(--studio-sky);
+}
+.row > span,
+.row button {
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--ui-text) 4%, transparent);
+  min-height: 40px;
+  font-weight: 600;
+  scroll-margin-top: 85px;
+  font-size: var(--type-body);
+}
+.row > span[data-today="true"] {
+  box-shadow: inset 0 0 0 1px var(--ui-control-border);
+}
+.board [data-load="1"],
+.compareDays [data-load="1"] {
+  color: var(--studio-teal);
+  background: var(--studio-teal-bg);
+}
+.board [data-load="2"],
+.compareDays [data-load="2"] {
+  color: var(--ui-warning);
+  background: var(--ui-warning-bg);
+}
+.row button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px currentcolor;
+}
+.legend {
+  padding: 13px 0;
+  border-top: 1px solid var(--ui-divider);
+  font-size: var(--type-caption);
+  color: var(--ui-text-muted);
+}
+.legend i {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  border: 1px solid currentcolor;
+}
+.legend i + i {
+  margin-left: 10px;
+}
+.empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 24px 10px;
+}
+.blank {
+  text-align: center;
+  justify-items: center;
+  margin-top: 48px;
+  gap: 8px;
+}
+.empty svg,
+.empty button,
+.normal {
+  color: var(--studio-teal);
+}
+.empty button {
+  padding-left: 0;
+}
+.empty strong {
+  font-size: var(--type-body);
+  font-weight: 560;
+}
+.empty p,
+.blank p,
+.tasks p,
+.compare p,
+.comparison small {
+  color: var(--ui-text-muted);
+  margin-top: 3px;
+}
+.queues {
+  gap: 4px;
+}
+.queues b {
+  margin-left: 2px;
+}
+.queues button[aria-pressed="true"],
+.compareDays button[aria-pressed="true"] {
+  color: var(--studio-sky);
+  background: var(--studio-sky-bg);
+  font-weight: 550;
+}
+.queues button[aria-pressed="true"] b,
+.queues button:disabled b {
+  color: inherit;
+}
+.queues button:disabled {
+  color: var(--ui-text-muted);
+  opacity: 1;
+}
+.heading {
+  border-bottom: 1px solid var(--ui-divider);
+  padding: 4px 0 8px;
+  margin-top: 10px;
+  min-height: 44px;
+}
+.heading span,
+.pending,
+.task .pending {
+  color: var(--ui-warning);
+}
+.task {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(160px, 23%) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--ui-divider);
+}
+.name button {
+  min-height: 0;
+  text-align: left;
+  color: var(--ui-text);
+  font-size: var(--type-body);
+  font-weight: 530;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+.task p,
+.comparison small {
+  display: block;
+  font-size: var(--type-caption);
+}
+.risk,
+.task .risk {
+  color: var(--studio-coral);
+}
+.actions button:first-child {
+  color: var(--studio-sky);
+  border: 1px solid var(--ui-divider);
+}
+.show {
+  margin: 12px 0;
+}
+.compare .dateControls {
+  justify-content: space-between;
+}
+.compareDays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+.compareDays button {
+  padding: 8px 0 4px;
+  display: grid;
+  justify-content: stretch;
+  gap: 2px;
+  font-size: var(--type-caption);
+}
+.compareDays b {
+  font-size: var(--type-body);
+  font-weight: 600;
+}
+.compareDays span {
+  margin: 5px 3px 0;
+  border-radius: 5px;
+  padding: 4px 0;
+}
+.compareDays button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px currentcolor;
+}
+.comparison {
+  border-block: 1px solid var(--ui-divider);
+  padding: 12px 0;
+}
+.comparison p {
+  margin-bottom: 5px;
+}
+.comparison button {
+  width: 100%;
+  text-align: left;
+  justify-content: space-between;
+  color: var(--ui-text);
+  padding: 8px 0;
+}
+.comparison .suggest {
+  background: var(--studio-teal-bg);
+  color: var(--studio-teal);
+  padding: 9px 11px;
+  margin-block: 6px;
+  font-weight: 550;
+}
+.compare footer p {
+  flex: 1 1 180px;
+  margin: 0;
+  font-size: var(--type-caption);
+}
+.compare .primary {
+  color: var(--ui-on-action);
+  background: var(--ui-action);
+  padding-inline: 13px;
+}
+@media (hover: hover) {
+  .dateControls button:enabled:hover,
+  .queues button[aria-pressed="false"]:enabled:hover,
+  .actions button:hover,
+  .compareDays button[aria-pressed="false"]:hover,
+  .heading button:hover,
+  .show:hover {
+    background: var(--ui-surface-subtle);
+    color: var(--ui-text);
+  }
+  .name button:hover,
+  .comparison button:hover,
+  .empty button:hover {
+    color: var(--ui-link);
+    text-decoration: underline;
+  }
+  .row button[aria-pressed="false"]:hover {
+    box-shadow: inset 0 0 0 1px currentcolor;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-motion="full"] .row button {
+    transition:
+      background-color 170ms,
+      box-shadow 140ms;
+  }
+}
+@media (max-width: 1010px) {
+  .task {
+    grid-template-columns: auto 1fr minmax(150px, 35%);
+    gap: 4px 8px;
+  }
+  .actions {
+    grid-column: 2/-1;
+  }
+}
+@media (max-width: 740px) {
+  .board {
+    padding: 0 10px;
+  }
+  .tools {
+    gap: 12px;
+  }
+  .dateControls button,
+  .queues button,
+  .heading button,
+  .actions button,
+  .comparison button,
+  .compare .primary {
+    min-height: 44px;
+  }
+  .dateControls button {
+    min-width: 44px;
+  }
+  .dateControls strong {
+    margin: 0 auto;
+    font-size: var(--type-small);
+  }
+  .dateControls,
+  .grouping {
+    width: 100%;
+  }
+  .grouping > span:first-child {
+    flex: 1;
+    max-width: none;
+  }
+  .header,
+  .row {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 3px;
+  }
+  .header h2,
+  .rowLabel {
+    grid-column: 1/-1;
+  }
+  .rowLabel {
+    padding: 5px 3px;
+  }
+  .header h2 {
+    padding-bottom: 5px;
+  }
+  .row button {
+    min-height: 44px;
+    scroll-margin-top: 115px;
+  }
+  .queues {
+    gap: 2px;
+  }
+  .queues button {
+    padding-inline: 8px;
+  }
+  .empty {
+    flex-direction: column;
+    gap: 8px;
+    text-align: center;
+  }
+  .empty svg {
+    width: 104px;
+  }
+  .actions {
+    gap: 4px;
+  }
+}
+@media (max-width: 540px) {
+  .task {
+    grid-template-columns: auto 1fr;
+    align-items: start;
+    gap: 6px;
+  }
+  .task > svg {
+    margin-top: 3px;
+  }
+  .owner {
+    grid-column: 2;
+  }
+  .actions {
+    grid-column: 1/-1;
+  }
+}

@@ -710,7 +710,8 @@ try {
       .waitFor();
     await check("mark read removes unread item");
     await page.goto(base + "/projects/simple_project/tasks");
-    await page.getByText("More", { exact: true }).click();
+    await page.getByRole("navigation", { name: "Project sections" })
+      .getByRole("button", { name: "More", exact: true }).click();
     await page.getByRole("link", { name: "Permits", exact: true }).waitFor();
     await check("specialist routes retained under More");
     await page.goto(base + "/projects/simple_project/tasks");
@@ -728,6 +729,7 @@ try {
       .fill("Coordination focus");
     await page.getByRole("button", { name: "Save view", exact: true }).click();
     await page
+      .getByRole("group", { name: "Pinned views" })
       .getByRole("button", { name: "Coordination focus", exact: true })
       .waitFor();
     await check("named grouped view saved", studioViews[0].group === "STATUS");

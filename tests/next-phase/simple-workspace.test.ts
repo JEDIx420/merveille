@@ -66,6 +66,21 @@ beforeEach(async () => {
   for(const p of [manager,staff,client]) await db.prepare('INSERT INTO project_memberships(id,org_id,project_id,user_id,project_role,is_active,assigned_at) VALUES(?,?,?,?,?,1,1)').bind('pm_'+p.id,org,project,p.id,p.projectMemberships[0].projectRole).run();
 });
 describe("Simpler workspace boundaries", () => {
+  it("keeps sort direction and cross-project grouping personal and validates the view", async () => {
+    const view = {
+      name: "Studio by project", view: "LIST", filter: "ALL", group: "PROJECT",
+      density: "COMPACT", search: "", sort: "ASSIGNEE", reverse: true, pinned: true,
+    };
+    await studioPreferences(db, staff, "personal", { views: [view] });
+    expect((await studioPreferences(db, staff, "personal")).views).toEqual([view]);
+    expect((await studioPreferences(db, manager, "personal")).views).toEqual([]);
+    await expect(studioPreferences(db, staff, project, { views: [view] })).rejects.toThrow(/valid saved views/);
+    await expect(studioPreferences(db, staff, "personal", { views: [{ ...view, reverse: "false" }] })).rejects.toThrow(/valid saved views/);
+    await expect(studioPreferences(db, staff, "personal", { views: [{ ...view, pinned: "false" }] })).rejects.toThrow(/valid saved views/);
+    const legacy = { ...view, group: "NONE", sort: "PRIORITY", reverse: undefined };
+    await studioPreferences(db, staff, project, { views: [legacy] });
+    expect((await studioPreferences(db, staff, project)).views[0].sort).toBe("PRIORITY");
+  });
   it("keeps category names and colors private across projects, users and saved views", async () => {
     const category = { name: "Residential refit", color: "teal" };
     await saveProjectCategory(db, staff, project, { ...category, name: " Residential  refit " });

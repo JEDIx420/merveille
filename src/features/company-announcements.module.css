@@ -192,3 +192,19 @@
     grid-column: 3;
   }
 }
+
+.draftActions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.entry {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 540px) {
+  .draftActions > button {
+    flex: 1 1 auto;
+    min-height: 44px;
+  }
+}

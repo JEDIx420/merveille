@@ -45,9 +45,13 @@ export async function studioPreferences(
           typeof v.name !== "string" ||
           v.name.length > 40 ||
           !["LIST", "BOARD", "CALENDAR"].includes(v.view) ||
-          !["NONE", "STATUS", "ASSIGNEE", "DUE", "PRIORITY"].includes(
-            v.group,
-          ) ||
+          (v.group === "PROJECT"
+            ? scope !== "personal"
+            : !["NONE", "STATUS", "ASSIGNEE", "DUE", "PRIORITY"].includes(
+                v.group,
+              )) ||
+          (v.pinned !== undefined && typeof v.pinned !== "boolean") ||
+          (v.reverse !== undefined && typeof v.reverse !== "boolean") ||
           !["COMFORTABLE", "COMPACT"].includes(v.density) ||
           typeof v.search !== "string" ||
           v.search.length > 200 ||
@@ -60,7 +64,7 @@ export async function studioPreferences(
             "COMPLETED",
             "CANCELLED",
           ].includes(v.filter) ||
-          !["DUE", "TITLE", "PRIORITY"].includes(v.sort),
+          !["DUE", "TITLE", "PRIORITY", "ASSIGNEE", "STATUS"].includes(v.sort),
       )
     )
       throw new AuthorizationError(

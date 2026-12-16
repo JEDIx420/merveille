@@ -1,0 +1,52 @@
+.flight {
+  --paper: #fcfff2;
+  --light: #a2ffe2;
+  --middle: #28bdaf;
+  --shade: #116565;
+  --ink: var(--studio-teal);
+  position: absolute;
+  bottom: calc(100% - 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(100vw, 640px);
+  max-width: none;
+  height: auto;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 4px #00283328);
+}
+.flight[data-flight="saffron"] {
+  --paper: #fffce8;
+  --light: #ffdc88;
+  --middle: #ed9451;
+  --shade: #a54338;
+  --ink: var(--ui-warning);
+}
+:global([data-theme="light"]) .flight[data-flight] {
+  --paper: #fff6ce;
+  filter: drop-shadow(0 3px 4px #09394336);
+}
+:global([data-theme="light"]) .flight:not([data-flight="saffron"]) {
+  --light: #6aebcb;
+  --middle: #169b94;
+  --shade: #104456;
+}
+:global(dialog[open]) .flight:not([data-flight="plane"]) {
+  left: auto;
+  right: max(-3vw, -24px);
+  transform: none;
+  width: min(100vw, 512px);
+}
+.flight[data-flight="plane"] {
+  left: -10px;
+  bottom: calc(100% - 12px);
+  transform: none;
+  width: min(100%, 410px);
+  z-index: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flight {
+    display: none;
+  }
+}

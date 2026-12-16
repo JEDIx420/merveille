@@ -267,6 +267,7 @@
   padding-inline: 16px;
 }
 .receipt {
+  position: relative;
   font-size: var(--type-small);
   color: var(--ui-success);
   margin: 0 0 4px;
