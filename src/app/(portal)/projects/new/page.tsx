@@ -1,4 +1,7 @@
 "use client";
+import { StudioDate } from "@/components/ui/studio-date";
+import { businessDateISO } from "@/shared/config";
+import { StudioSelect } from "@/components/workspace/view-controls";
 import Link from "next/link";
 import styles from "./page.module.css";
 import { useEffect, useRef, useState } from "react";
@@ -132,7 +135,7 @@ export default function AddProject() {
                   label="Project manager"
                   help="You explicitly give this person manager authority for this project."
                 >
-                  <select name="manager" required defaultValue="">
+                  <StudioSelect data-tour="project-manager" name="manager" required defaultValue="">
                     <option value="" disabled>
                       Choose a manager
                     </option>
@@ -141,16 +144,16 @@ export default function AddProject() {
                         {p.name}
                       </option>
                     ))}
-                  </select>
+                  </StudioSelect>
                 </Field>
                 <details>
                   <summary>Stage & site (optional)</summary>
                   <Field label="Stage">
-                    <select name="stage">
+                    <StudioSelect name="stage">
                       {PROJECT_STAGES.map((s) => (
                         <option key={s}>{s}</option>
                       ))}
-                    </select>
+                    </StudioSelect>
                   </Field>
                   <Field label="Site">
                     <input name="site" maxLength={250} />
@@ -238,17 +241,17 @@ export default function AddProject() {
                   <input name="siteLocation" required maxLength={250} />
                 </Field>
                 <Field label="Current stage">
-                  <select name="stage">
+                  <StudioSelect name="stage">
                     {PROJECT_STAGES.map((s) => (
                       <option key={s}>{s}</option>
                     ))}
-                  </select>
+                  </StudioSelect>
                 </Field>
                 <Field label="Original start date (optional)">
-                  <input
+                  <StudioDate
                     type="date"
                     name="startDate"
-                    max={new Date().toISOString().slice(0, 10)}
+                    max={businessDateISO()}
                   />
                 </Field>
                 <Field
@@ -276,7 +279,7 @@ export default function AddProject() {
                   label="Project manager"
                   help="This explicitly grants manager authority on this project only."
                 >
-                  <select name="manager" required defaultValue="">
+                  <StudioSelect data-tour="project-manager" name="manager" required defaultValue="">
                     <option value="" disabled>
                       Choose a manager
                     </option>
@@ -285,20 +288,20 @@ export default function AddProject() {
                         {p.name}
                       </option>
                     ))}
-                  </select>
+                  </StudioSelect>
                 </Field>
                 <Field
                   label="Main client and contractual contact"
                   help="Optional during setup. The chosen account receives client access and contractual decision authority for this project."
                 >
-                  <select name="client" defaultValue="">
+                  <StudioSelect name="client" defaultValue="">
                     <option value="">Assign later</option>
                     {people.map((p) => (
                       <option value={p.id} key={p.id}>
                         {p.name}
                       </option>
                     ))}
-                  </select>
+                  </StudioSelect>
                 </Field>
                 <fieldset>
                   <legend>Employees on this project</legend>

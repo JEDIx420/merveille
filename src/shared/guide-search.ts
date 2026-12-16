@@ -122,7 +122,7 @@ export function answerQuestion(question: string): Answer | null {
   )
     return reply(
       "tours",
-      "Choose Ask help → Tour this page, or pick a section in Help & guides → Guided tours. Use Next and Back to explore the controls. Escape exits at any time.",
+      "Choose Tour at the top of this page, or pick another section in Help & guides → Guided tours. Use Next and Back to explore the controls. Escape exits at any time.",
     );
   if (
     /\b(announc\w*|post without (?:a |any )?project|broadcasts?|bulletins?|notices?|company news|team only|message (?:the )?(?:whole |entire )?team)\b/.test(
@@ -171,13 +171,13 @@ export function answerQuestion(question: string): Answer | null {
       "Open Appearance or Profile & preferences. Pick Dark or Light, or choose System to follow your device.",
     );
   if (
-    /\b(sign in|log in|login|otp|one time code|email code|sign out|session expired|verification code)\b/.test(
+    /\b(sign in|log in|login|google|otp|one time code|email code|sign out|session expired|verification code)\b/.test(
       q,
     )
   )
     return reply(
       "access",
-      "Choose Continue securely and use the exact invited email address for the sign-in code. If the address is rejected, ask an administrator to check the invitation. Keep the code private. Sign out from the sidebar on shared devices.",
+      "Choose Continue securely. Use your exact invited email address with Google if offered, or request an email code. If the address is rejected, ask an administrator to check the invitation. Keep the code private. Sign out from the sidebar on shared devices.",
     );
   if (
     /\b(invite|inviting|invitation\w*|people access|grant access|give .{0,40}access|add (?:a |new )?(?:user|member|teammate|client|consultant|team member))\b/.test(

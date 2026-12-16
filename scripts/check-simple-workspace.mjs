@@ -1,3 +1,4 @@
+import { chooseOption } from "./studio-picker.mjs";
 /** Isolated fictional browser harness. Never supplies an identity to a hosted deployment. */
 import { chromium } from "playwright";
 import fs from "node:fs/promises";
@@ -380,7 +381,7 @@ try {
         .getAttribute("aria-selected")) === "true",
     );
     await page.keyboard.press("ArrowRight");
-    await page.getByLabel(`Move ${task.title}`).selectOption("COMPLETED");
+    await chooseOption(page.getByLabel(`Move ${task.title}`), "COMPLETED");
     await page.getByRole("dialog").waitFor();
     await page.emulateMedia({ reducedMotion: "reduce" });
     await check(
@@ -423,9 +424,8 @@ try {
       .getByText("Ready for the next review.", { exact: true })
       .waitFor();
     await check("comments persist after panel refresh");
-    await page
-      .getByLabel("Move to or update", { exact: true })
-      .selectOption("REOPEN");
+    await chooseOption(page
+      .getByLabel("Move to or update", { exact: true }), "REOPEN");
     await page
       .getByLabel("Reason", { exact: true })
       .fill("Need to coordinate north wall");

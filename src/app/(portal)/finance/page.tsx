@@ -1,4 +1,5 @@
 "use client";
+import { StudioSelect } from "@/components/workspace/view-controls";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { ArrowUpRight, ReceiptText } from "lucide-react";
@@ -401,7 +402,7 @@ function RegisterView({
       {tab === "expenses" && !!headings.length && (
         <div className={styles.filter}>
           <label htmlFor="heading-filter">Filter by expense heading</label>
-          <select
+          <StudioSelect
             id="heading-filter"
             value={heading}
             onChange={(e) => setHeading(e.target.value)}
@@ -410,7 +411,7 @@ function RegisterView({
             {headings.map((name) => (
               <option key={name}>{name}</option>
             ))}
-          </select>
+          </StudioSelect>
           <span role="status">
             {visible.length} {visible.length === 1 ? "expense" : "expenses"}
           </span>

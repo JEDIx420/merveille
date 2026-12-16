@@ -1,3 +1,4 @@
+import { chooseOption } from "./studio-picker.mjs";
 /** Browser → isolated workerd service bridge → real migrated D1. No hosted fixture identities. */
 import { chromium } from "playwright";
 import fs from "node:fs/promises";
@@ -101,9 +102,8 @@ try {
     m = manager.p;
   await m.goto(base + "/projects/journey_project/tasks");
   await m.getByRole("button", { name: "Add task", exact: true }).click();
-  await m
-    .getByLabel("New task assignee", { exact: true })
-    .selectOption("journey_staff");
+  await chooseOption(m
+    .getByLabel("New task assignee", { exact: true }), "journey_staff");
   await m.getByLabel("New task due date", { exact: true }).fill("2026-12-04");
   await m.getByLabel("Task name", { exact: true }).fill("Coordinate courtyard");
   await m.getByRole("button", { name: "More options", exact: true }).click();
@@ -135,7 +135,7 @@ try {
     .getByRole("button", { name: "Coordinate courtyard", exact: true })
     .waitFor();
   check("creator sees work assigned to somebody else");
-  await m.getByLabel("My work scope", { exact: true }).selectOption("ASSIGNED");
+  await chooseOption(m.getByLabel("My work scope", { exact: true }), "ASSIGNED");
   await m.getByText("No tasks in this view", { exact: true }).waitFor();
   check("assigned scope excludes work assigned to colleagues");
   const staff = await pageFor("staff"),
@@ -168,9 +168,8 @@ try {
   check("participant failure has explicit retry");
   admin.setFailPeople(false);
   await a.getByRole("button", { name: "Retry people", exact: true }).click();
-  await a
-    .getByLabel("Suggested assignee", { exact: true })
-    .selectOption("journey_staff");
+  await chooseOption(a
+    .getByLabel("Suggested assignee", { exact: true }), "journey_staff");
   await a.getByLabel("New task due date", { exact: true }).fill("2026-12-05");
   await a.getByLabel("Task name", { exact: true }).fill("Review site proposal");
   admin.setFailCreate(true);
@@ -200,7 +199,7 @@ try {
   await a
     .getByRole("button", { name: "Review site proposal", exact: true })
     .waitFor();
-  await a.getByLabel("My work scope", { exact: true }).selectOption("CREATED");
+  await chooseOption(a.getByLabel("My work scope", { exact: true }), "CREATED");
   await a
     .getByRole("button", { name: "Review site proposal", exact: true })
     .waitFor();
@@ -302,7 +301,7 @@ try {
       await p.getByLabel("Suggested assignee", { exact: true }).waitFor();
       await p.waitForFunction(() => {
         const select = document.querySelector(
-          'select[aria-label="Suggested assignee"]',
+          '[data-studio-select][aria-label="Suggested assignee"]',
         );
         return select && !select.disabled;
       });

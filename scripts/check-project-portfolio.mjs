@@ -1,3 +1,4 @@
+import { chooseOption } from "./studio-picker.mjs";
 /** Isolated local Playwright → workerd → migrated D1. No hosted users or writes. */
 import { chromium } from "playwright";
 import fs from "node:fs/promises";
@@ -105,9 +106,8 @@ try {
     );
   }
   await button("Filters").click();
-  await page
-    .getByLabel("Project category", { exact: true })
-    .selectOption("residential");
+  await chooseOption(page
+    .getByLabel("Project category", { exact: true }), "residential");
   await page.keyboard.press("Escape");
   await button("Clear filters").waitFor();
   check("Category filter can be applied and cleared");
@@ -196,9 +196,9 @@ try {
   const track = page.getByRole("combobox", { name: "Track project" });
   check(
     "A new empty draft does not hide existing work",
-    (await track.inputValue()) === id,
+    (await track.getAttribute("value")) === id,
   );
-  await track.selectOption(draftId);
+  await chooseOption(track, draftId);
   await progress.getByText(/No tasks to count/).waitFor();
   check("The selected draft shows its own empty state");
   await page.setViewportSize({ width: 1440, height: 960 });
@@ -206,7 +206,7 @@ try {
   await button("List").click();
   await page.locator("article").first().getByText("Alpine Pavilion").waitFor();
   await button("Filters").click();
-  await page.getByLabel("Sort projects").selectOption("category");
+  await chooseOption(page.getByLabel("Sort projects"), "category");
   await page.keyboard.press("Escape");
   await page.locator("article").first().getByText("Courtyard House").waitFor();
   check("Sorting by category changes the list order");
@@ -230,7 +230,7 @@ try {
   check("Changing project layout retains the active portfolio filter",await page.locator("article").count()===1);
   await button("Clear filters").click();
   await button("Filters").click();
-  await page.getByLabel("Architectural stage").selectOption({label:"Design Development"});
+  await chooseOption(page.getByLabel("Architectural stage"), {label:"Design Development"});
   await page.keyboard.press("Escape");
   check("The stage filter narrows both the roll-up and project cards",
     await quick(/All projects.*1/).isVisible() && await page.locator("article").count()===1);

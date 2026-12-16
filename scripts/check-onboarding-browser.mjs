@@ -1,3 +1,4 @@
+import { chooseOption } from "./studio-picker.mjs";
 /** Fictional browser-only fixtures. Does not authenticate or write to a real environment. */
 import {chromium} from 'playwright';
 import fs from 'node:fs';
@@ -20,7 +21,7 @@ for(const width of [1440,1024,390]){
  return route.fulfill({json:data});});
  await page.goto(base+'/people');await page.getByRole('button',{name:'Add employee',exact:true}).click();
  await page.getByLabel('Full name',{exact:true}).fill('Fictional new employee');await page.getByLabel('Exact email address',{exact:true}).fill('newemployee@example.invalid');
- await page.getByLabel('Default role for newly selected projects',{exact:true}).selectOption('TEAM_MEMBER');
+ await chooseOption(page.getByLabel('Default role for newly selected projects',{exact:true}), 'TEAM_MEMBER');
  await page.getByLabel(project.name,{exact:true}).check();
  if(!await page.getByLabel('Team member',{exact:true}).isChecked())throw Error('Employee project role not applied');
  if(await page.getByLabel('Administrator — people, receipts, payroll and profit',{exact:true}).isChecked())throw Error('Employee silently elevated');
@@ -30,7 +31,7 @@ for(const width of [1440,1024,390]){
  const invitation=actions.filter(a=>a.path==='/api/people').at(-1);if(invitation.payload.roles.length||invitation.payload.projects[0].roles[0]!=='TEAM_MEMBER'||!invitation.payload.projects[0].financeAuthor||invitation.payload.projects[0].invoiceIssue)throw Error('Employee permissions submitted incorrectly');
  await page.goto(base+'/projects');await page.getByRole('link',{name:'Add project',exact:true}).click();await page.getByRole('heading',{name:'Existing project',exact:true}).waitFor();
  await page.getByRole('button',{name:'Onboard existing project',exact:true}).click();
- await page.getByLabel('Project name',{exact:true}).fill(project.name);await page.getByLabel('Project code',{exact:true}).fill(project.code);await page.getByLabel('Site location',{exact:true}).fill(project.site_location);await page.getByLabel('Current stage',{exact:true}).selectOption(project.stage);await page.getByLabel('Project manager',{exact:true}).selectOption('admin');await page.getByLabel('Main client and contractual contact',{exact:true}).selectOption('client');await page.getByLabel('Fictional employee',{exact:true}).check();await page.getByLabel('Work completed and handover notes',{exact:true}).fill('Structure complete; records to reconcile.');await page.getByLabel('Quotation, payments and outstanding balances',{exact:true}).fill('Original commercial records to reconcile.');
+ await page.getByLabel('Project name',{exact:true}).fill(project.name);await page.getByLabel('Project code',{exact:true}).fill(project.code);await page.getByLabel('Site location',{exact:true}).fill(project.site_location);await chooseOption(page.getByLabel('Current stage',{exact:true}), project.stage);await chooseOption(page.getByLabel('Project manager',{exact:true}), 'admin');await chooseOption(page.getByLabel('Main client and contractual contact',{exact:true}), 'client');await page.getByLabel('Fictional employee',{exact:true}).check();await page.getByLabel('Work completed and handover notes',{exact:true}).fill('Structure complete; records to reconcile.');await page.getByLabel('Quotation, payments and outstanding balances',{exact:true}).fill('Original commercial records to reconcile.');
  reject=true;await page.getByRole('button',{name:'Create project and continue setup',exact:true}).click();await page.getByText('Choose an active project manager.',{exact:true}).waitFor();if(await page.getByLabel('Project name',{exact:true}).inputValue()!==project.name)throw Error('Error discarded input');
  await page.screenshot({path:`${out}/existing-project-${width}.png`,fullPage:true});
  await page.getByRole('button',{name:'Create project and continue setup',exact:true}).click();await page.getByRole('heading',{name:'Original handover record',exact:true}).waitFor();await page.getByText('Setup pending',{exact:true}).waitFor();

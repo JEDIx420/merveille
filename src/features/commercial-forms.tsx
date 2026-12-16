@@ -1,4 +1,6 @@
 "use client";
+import { StudioDate } from "@/components/ui/studio-date";
+import { StudioSelect } from "@/components/workspace/view-controls";
 import { useState, useEffect } from "react";
 import { useProject } from "@/components/project-context";
 import { useSession } from "@/components/session";
@@ -177,7 +179,7 @@ export function CommercialForms({
             ) : (
               <>
                 <Field label="Related quotation">
-                  <select
+                  <StudioSelect
                     value={quoteId}
                     onChange={(e) => setQuoteId(e.target.value)}
                   >
@@ -187,7 +189,7 @@ export function CommercialForms({
                         {q.title} · Revision {q.version_number}
                       </option>
                     ))}
-                  </select>
+                  </StudioSelect>
                 </Field>
                 <Field label="Schedule change reason">
                   <textarea
@@ -241,7 +243,7 @@ export function CommercialForms({
                   {mode === "schedule" && (
                     <>
                       <Field label="Payment trigger">
-                        <select
+                        <StudioSelect
                           value={line.trigger}
                           onChange={(e) => patch(i, "trigger", e.target.value)}
                         >
@@ -257,21 +259,21 @@ export function CommercialForms({
                           <option value="DATE_OR_STAGE">
                             Date or stage completion
                           </option>
-                        </select>
+                        </StudioSelect>
                       </Field>
                       {line.trigger !== "STAGE_ONLY" && (
                         <Field label="Scheduled date">
-                          <input
+                          <StudioDate
                             required
                             type="date"
                             value={line.date}
-                            onChange={(e) => patch(i, "date", e.target.value)}
+                            onValueChange={(dateValue) => patch(i, "date", dateValue)}
                           />
                         </Field>
                       )}
                       {line.trigger !== "DATE_ONLY" && (
                         <Field label="Stage">
-                          <select
+                          <StudioSelect
                             required
                             value={line.stage}
                             onChange={(e) => patch(i, "stage", e.target.value)}
@@ -282,7 +284,7 @@ export function CommercialForms({
                                 {s.name}
                               </option>
                             ))}
-                          </select>
+                          </StudioSelect>
                         </Field>
                       )}
                       <label className={ui.checkbox}>

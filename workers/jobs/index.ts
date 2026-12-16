@@ -18,6 +18,9 @@ interface Env
       | "ACCESS_IDP_ID"
       | "ACCESS_GOOGLE_IDP_ID"
     > {
+  APP_ORIGIN?: string;
+  ACCESS_AUDIENCE?: string;
+  ACCESS_ISSUER?: string;
   DB: D1Database;
   AUTOMATIONS_ENABLED?: string;
   JOB_QUEUE: Queue<{ notificationId: string; outboxId: string }>;

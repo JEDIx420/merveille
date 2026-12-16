@@ -1,4 +1,5 @@
 "use client";
+import { StudioSelect } from "@/components/workspace/view-controls";
 import studio from "@/components/workspace/workspace.module.css";
 import { FileText, LayoutGrid, List } from "lucide-react";
 import { cx } from "@/components/utilities";
@@ -300,7 +301,7 @@ export default function Drawings({
       <div className={styles.filters}>
         <label>
           Discipline
-          <select
+          <StudioSelect
             value={discipline}
             onChange={(e) => setDiscipline(e.target.value)}
           >
@@ -310,7 +311,7 @@ export default function Drawings({
                 {d.toLowerCase()}
               </option>
             ))}
-          </select>
+          </StudioSelect>
         </label>
         <div className={studio.tabs} aria-label="Drawing view">
           <button
@@ -453,7 +454,7 @@ export default function Drawings({
             {version && (
               <label>
                 Revision
-                <select
+                <StudioSelect
                   value={versionId}
                   disabled={busy}
                   onChange={(e) => {
@@ -469,7 +470,7 @@ export default function Drawings({
                       {v.status.replaceAll("_", " ").toLowerCase()}
                     </option>
                   ))}
-                </select>
+                </StudioSelect>
               </label>
             )}
             {detail && (
@@ -707,14 +708,14 @@ export default function Drawings({
                   />
                 </Field>
                 <Field label="Discipline">
-                  <select
+                  <StudioSelect
                     value={form.discipline}
                     onChange={(e) => field("discipline", e.target.value)}
                   >
                     {disciplines.map((d) => (
                       <option key={d}>{d}</option>
                     ))}
-                  </select>
+                  </StudioSelect>
                 </Field>
               </>
             ) : modal === "revision" ? (
@@ -731,7 +732,7 @@ export default function Drawings({
                   label="Completed project file"
                   help="Upload a file in Documents before adding a revision."
                 >
-                  <select
+                  <StudioSelect
                     required
                     value={form.fileId}
                     onChange={(e) => field("fileId", e.target.value)}
@@ -742,7 +743,7 @@ export default function Drawings({
                         {f.file_name}
                       </option>
                     ))}
-                  </select>
+                  </StudioSelect>
                 </Field>
                 <fieldset>
                   <legend>Required consultants</legend>
@@ -782,14 +783,14 @@ export default function Drawings({
             ) : (
               <>
                 <Field label="Decision">
-                  <select
+                  <StudioSelect
                     value={form.decision}
                     onChange={(e) => field("decision", e.target.value)}
                   >
                     <option value="APPROVED">Approve this revision</option>
                     <option value="CHANGES_REQUESTED">Request changes</option>
                     <option value="REJECTED">Reject revision</option>
-                  </select>
+                  </StudioSelect>
                 </Field>
                 <Field label="Decision notes">
                   <textarea

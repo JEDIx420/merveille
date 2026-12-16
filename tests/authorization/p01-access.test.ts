@@ -79,6 +79,17 @@ describe("Real identities and independent capabilities", () => {
         .sign(keys.privateKey);
     const good = await sign(identity("person@example.test"));
     expect((await validateAccessJwt(good, env)).valid).toBe(true);
+    await db.exec(`
+      INSERT INTO users(id,email,display_name,status,created_at) VALUES('bound','person@example.test','Person','ACTIVE',1);
+      INSERT INTO organization_memberships(id,org_id,user_id,is_active,created_at) VALUES('bound','org_merveille_main','bound',1,1);
+      INSERT INTO identities(id,user_id,provider,issuer,subject,email,created_at)
+        VALUES('bound','bound','cloudflare_access','${issuer}','subject','person@example.test',1);
+    `);
+    const session = (token: string) => getSessionPrincipal(
+      new Request("https://example.test/api/session", { headers: {"cf-access-jwt-assertion": token} }), env);
+    expect((await session(good)).principal?.id).toBe("bound");
+    expect((await session(await sign(identity("other@example.test")))).principal).toBeNull();
+    expect((await session(await sign(identity("person@example.test", "unbound")))).principal).toBeNull();
     const parts = good.split(".");
     parts[1] = Buffer.from(
       JSON.stringify(identity("forged@example.test")),

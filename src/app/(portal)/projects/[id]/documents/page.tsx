@@ -1,4 +1,5 @@
 "use client";
+import { StudioSelect } from "@/components/workspace/view-controls";
 import { LoadingState } from "@/components/ui";
 import { ProjectMutation } from "@/components/project-mutation";
 import { useProject } from "@/components/project-context";
@@ -346,7 +347,7 @@ export default function ProjectDocumentsPage({
                 <label className={cx(layout.block15)} htmlFor="referenceType">
                   Document Category
                 </label>
-                <select
+                <StudioSelect
                   value={referenceType}
                   onChange={(e) => setReferenceType(e.target.value as any)}
                   disabled={uploading}
@@ -359,14 +360,14 @@ export default function ProjectDocumentsPage({
                     Feasibility Assessment Attachment
                   </option>
                   <option value="DRAWING">Architectural Drawing Draft</option>
-                </select>
+                </StudioSelect>
               </div>
 
               <div>
                 <label className={cx(layout.block17)} htmlFor="fileClass">
                   Detected File Class
                 </label>
-                <select
+                <StudioSelect
                   value={fileClass}
                   onChange={(e) => setFileClass(e.target.value as any)}
                   disabled={uploading}
@@ -384,7 +385,7 @@ export default function ProjectDocumentsPage({
                   <option value="VIDEO">
                     Site Video MP4/WebM (Up to 1 GiB)
                   </option>
-                </select>
+                </StudioSelect>
               </div>
 
               <div className={cx(layout.block19)}>

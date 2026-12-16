@@ -138,7 +138,7 @@
 .audience > span:last-child {
   width: 170px;
 }
-.audience select {
+.audience [data-studio-select] {
   min-height: 36px;
   font-size: var(--type-caption);
   padding: 6px 30px 6px 10px;
@@ -465,7 +465,7 @@
     min-height: 55px;
   }
   .help .searchWrap input,
-  .help .audience select {
+  .help .audience [data-studio-select] {
     font-size: var(--type-card-title);
   }
   .articleHeader h2 {

@@ -1,4 +1,5 @@
 "use client";
+import { StudioSelect } from "@/components/workspace/view-controls";
 import { LoadingState } from "@/components/ui";
 import { ProjectMutation } from "@/components/project-mutation";
 import { PermissionGate } from "@/components/permission-gate";
@@ -1176,7 +1177,7 @@ export default function ChangesPage() {
                 >
                   Source Type
                 </label>
-                <select
+                <StudioSelect
                   value={newSourceType}
                   onChange={(e) => setNewSourceType(e.target.value as any)}
                   className={cx(
@@ -1193,7 +1194,7 @@ export default function ChangesPage() {
                   </option>
                   <option value="DESIGN_REVISION">Design Revision</option>
                   <option value="DISCUSSION">Discussion Outcome</option>
-                </select>
+                </StudioSelect>
               </div>
 
               <div>
@@ -1589,7 +1590,7 @@ export default function ChangesPage() {
                 >
                   Confirmed receipt *
                 </label>
-                <select
+                <StudioSelect
                   required
                   value={payReceiptId}
                   onChange={(e) => setPayReceiptId(e.target.value)}
@@ -1606,7 +1607,7 @@ export default function ChangesPage() {
                       — {formatCurrency(receipt.unallocated_minor)} available
                     </option>
                   ))}
-                </select>
+                </StudioSelect>
               </div>
 
               <div>

@@ -27,7 +27,7 @@ import {
   ChevronDown,
   BookOpen,
   MessageCircleQuestion,
-  CircleHelp,
+  CircleCheck,
   Files,
   HardHat,
   SwatchBook,
@@ -36,7 +36,6 @@ import {
   Check,
   Search,
 } from "lucide-react";
-import { contextualHelp } from "@/shared/help-context";
 import { BRAND_CONFIG } from "@/shared/config";
 import { hasCapability } from "@/server/auth/principal";
 import { useSession } from "./session";
@@ -246,6 +245,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     links.push(["/performance", "Performance", ChartNoAxesCombined]);
   if (hasCapability(principal, "ADMIN") || hasCapability(principal, "OWNER"))
     links.push(["/finance", "Commercial History", Wallet]);
+  const tour = (
+    <button
+      type="button"
+      className={styles.tour}
+      title="Take a tour of this page"
+      aria-haspopup="dialog"
+      onClick={() => setGuide("tour")}
+    >
+      <CircleCheck size={17} aria-hidden />
+      Tour
+    </button>
+  );
   return (
     <FeedbackProvider>
       <TaskPanelProvider>
@@ -417,6 +428,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </Link>
               <div className={styles.mobileActions}>
                 <CreateMenu internal={internal} />
+                {tour}
                 <button
                   type="button"
                   aria-label="Ask help"
@@ -475,17 +487,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <QuickNavigation />
               <div className={styles.desktopActions}>
                 <AppearanceControl />
-                <Link
-                  href={
-                    !internal && !isConsultant && path.startsWith("/projects")
-                      ? "/help?article=client-start"
-                      : contextualHelp(path)
-                  }
-                  aria-label="Help for this page"
-                >
-                  <CircleHelp size={18} aria-hidden="true" />
-                  Guide
-                </Link>
+                {tour}
                 <button
                   type="button"
                   data-tour="ask"

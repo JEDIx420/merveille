@@ -1,4 +1,6 @@
 "use client";
+import { StudioDate } from "@/components/ui/studio-date";
+import { StudioSelect } from "@/components/workspace/view-controls";
 import { LoadingState } from "@/components/ui";
 import { ProjectMutation } from "@/components/project-mutation";
 import { PermissionGate } from "@/components/permission-gate";
@@ -394,6 +396,7 @@ export default function SnagsPage() {
         </div>
         <ProjectMutation>
           <button
+            data-tour="report-issue"
             onClick={() => setShowReportModal(true)}
             className={cx(
               "mt-4 md:mt-0 px-4 py-2 bg-stone-900 text-stone-100 text-sm font-sans hover:bg-stone-800 transition",
@@ -1056,7 +1059,7 @@ export default function SnagsPage() {
                 >
                   Severity
                 </label>
-                <select
+                <StudioSelect
                   value={repSeverity}
                   onChange={(e) => setRepSeverity(e.target.value as any)}
                   className={cx(
@@ -1068,7 +1071,7 @@ export default function SnagsPage() {
                   <option value="MEDIUM">Medium</option>
                   <option value="HIGH">High</option>
                   <option value="URGENT">Urgent</option>
-                </select>
+                </StudioSelect>
               </div>
 
               <div>
@@ -1143,7 +1146,7 @@ export default function SnagsPage() {
                 >
                   Assignee *
                 </label>
-                <select
+                <StudioSelect
                   required
                   value={triageAssigneeId}
                   onChange={(e) => setTriageAssigneeId(e.target.value)}
@@ -1161,7 +1164,7 @@ export default function SnagsPage() {
                         {p.name}
                       </option>
                     ))}
-                </select>
+                </StudioSelect>
               </div>
 
               <div className={cx("grid grid-cols-2 gap-3")}>
@@ -1174,7 +1177,7 @@ export default function SnagsPage() {
                   >
                     Severity
                   </label>
-                  <select
+                  <StudioSelect
                     value={triageSeverity}
                     onChange={(e) => setTriageSeverity(e.target.value as any)}
                     className={cx(
@@ -1186,7 +1189,7 @@ export default function SnagsPage() {
                     <option value="MEDIUM">Medium</option>
                     <option value="HIGH">High</option>
                     <option value="URGENT">Urgent</option>
-                  </select>
+                  </StudioSelect>
                 </div>
                 <div>
                   <label
@@ -1197,10 +1200,10 @@ export default function SnagsPage() {
                   >
                     Target Due Date
                   </label>
-                  <input
+                  <StudioDate
                     type="date"
                     value={triageTargetDate}
-                    onChange={(e) => setTriageTargetDate(e.target.value)}
+                    onValueChange={setTriageTargetDate}
                     className={cx(
                       "w-full px-3 py-2 border border-stone-300 text-sm",
                     )}

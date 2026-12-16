@@ -1,8 +1,11 @@
 "use client";
+import { StudioDate } from "@/components/ui/studio-date";
+import { calendarError } from "@/shared/calendar";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button, readResponse } from "@/components/ui";
 import { useProject } from "@/components/project-context";
 import { useSession } from "@/components/session";
+import { nextCreation, type CreationFold } from "@/components/experience/fold-sequence";
 import { PaperFlight } from "@/components/experience/paper-flight";
 import { useAppearance } from "@/components/experience/provider";
 import { businessDateISO, formatBusinessDate } from "@/shared/config";
@@ -40,7 +43,6 @@ export function TaskComposer({
   onDirty?: (dirty: boolean) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const [badDate, setBadDate] = useState(false);
   const dateField = useRef<HTMLInputElement>(null);
   const addAnother = useRef<HTMLButtonElement>(null);
   const optionsButton = useRef<HTMLButtonElement>(null);
@@ -50,9 +52,9 @@ export function TaskComposer({
     optionsButton.current?.focus();
   }
   const { appearance, celebrating, canLaunchPlane } = useAppearance();
-  const [launch, setLaunch] = useState(false);
+  const [launch, setLaunch] = useState<CreationFold | null>(null);
   useEffect(() => {
-    if (celebrating || appearance.celebrations !== "full") setLaunch(false);
+    if (celebrating || appearance.celebrations !== "full") setLaunch(null);
   }, [celebrating, appearance.celebrations]);
   const [receipt, setReceipt] = useState(
     initial ? "Draft restored in this tab." : "",
@@ -205,12 +207,12 @@ export function TaskComposer({
         (checklistItems.length === 1 ? "" : "s"),
     ...(!project || manager ? selectedLabels : []),
   ].filter(Boolean);
+  const badDate = !!calendarError("date", due);
   const disabled = busy || invalidSelection || !title.trim() || badDate;
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (dateField.current?.validity.badInput) {
-      setBadDate(true);
-      dateField.current.focus();
+    if (badDate) {
+      dateField.current?.focus();
       return;
     }
     if (submitting.current || disabled) return;
@@ -254,7 +256,7 @@ export function TaskComposer({
           },
         ),
       );
-      setLaunch(canLaunchPlane());
+      setLaunch(canLaunchPlane() ? nextCreation() : null);
       setReceipt(
         (d.status || d.task?.status) === "PENDING_ASSIGNMENT"
           ? `${title} · Requested for ${people.find((p) => p.id === assignee)?.name || "manager assignment"}${due ? ` · ${formatBusinessDate(due)}` : ""}. Awaiting manager confirmation.`
@@ -316,7 +318,7 @@ export function TaskComposer({
     >
       {receipt && (
         <p role="status" className={styles.receipt}>
-          {launch && <PaperFlight fold="plane" />}
+          {launch && <PaperFlight fold={launch} />}
           <CircleCheck size={15} aria-hidden="true" />
           {receipt}
         </p>
@@ -424,7 +426,7 @@ export function TaskComposer({
           <div className={styles.date}>
             <label>
               {project && !manager ? "Suggested due date" : "Due date"}
-              <input
+              <StudioDate
                 aria-label="New task due date"
                 ref={dateField}
                 type="date"
@@ -433,9 +435,7 @@ export function TaskComposer({
                 aria-describedby={
                   badDate ? detailsId + "-date-error" : undefined
                 }
-                onInput={(e) => setBadDate(e.currentTarget.validity.badInput)}
-                onBlur={(e) => setBadDate(e.currentTarget.validity.badInput)}
-                onChange={(e) => setDue(e.target.value)}
+                onValueChange={setDue}
               />
             </label>
             <div className={styles.shortcuts}>
@@ -453,7 +453,6 @@ export function TaskComposer({
                     aria-pressed={date === due}
                     onClick={() => {
                       setDue(date);
-                      setBadDate(false);
                     }}
                   >
                     {label}

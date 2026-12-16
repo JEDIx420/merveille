@@ -1,3 +1,4 @@
+import { chooseOption } from "./studio-picker.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -78,9 +79,8 @@ try {
       tomorrow,
   );
   await m.getByRole("button", { name: "More options", exact: true }).click();
-  await m
-    .getByLabel("Task template", { exact: true })
-    .selectOption("Site visit");
+  await chooseOption(m
+    .getByLabel("Task template", { exact: true }), "Site visit");
   check(
     "Template title and real checklist are previewed in the task editor",
     (await title.inputValue()) === "Weekly site review" &&
@@ -89,7 +89,7 @@ try {
         .isVisible()),
   );
   await title.fill("Daily project task");
-  await m.getByLabel("Task template", { exact: true }).selectOption("");
+  await chooseOption(m.getByLabel("Task template", { exact: true }), "");
   check(
     "Changing the template keeps a custom title",
     (await title.inputValue()) === "Daily project task",
@@ -98,15 +98,11 @@ try {
     .getByRole("button", { name: "Close More options", exact: true })
     .click();
   const picker = m.getByLabel("New task project", { exact: true });
-  if (
-    await picker.evaluate(
-      (el) => getComputedStyle(el).appearance === "base-select",
-    )
-  ) {
+  {
     await picker.click();
-    await m.locator("select:open").waitFor();
+    await m.getByRole("listbox").waitFor();
     await m.keyboard.press("Escape");
-    await m.locator("select:open").waitFor({ state: "hidden" });
+    await m.getByRole("listbox").waitFor({ state: "hidden" });
     check(
       "Escape only closes the open project picker",
       (await title.isVisible()) &&
@@ -114,12 +110,10 @@ try {
         (await title.inputValue()) === "Daily project task",
     );
   }
-  await m
-    .getByLabel("New task project", { exact: true })
-    .selectOption("journey_project");
-  await m
-    .getByLabel("New task assignee", { exact: true })
-    .selectOption("journey_staff");
+  await chooseOption(m
+    .getByLabel("New task project", { exact: true }), "journey_project");
+  await chooseOption(m
+    .getByLabel("New task assignee", { exact: true }), "journey_staff");
   await m.getByLabel("Task name", { exact: true }).fill("Daily project task");
   await m.getByLabel("New task due date", { exact: true }).fill("2026-12-05");
   await m.getByRole("button", { name: "Create task", exact: true }).click();
@@ -134,13 +128,13 @@ try {
   );
   check(
     "Project choice remains selected after creation",
-    (await m.getByLabel("New task project", { exact: true }).inputValue()) ===
+    (await m.getByLabel("New task project", { exact: true }).getAttribute("value")) ===
       "journey_project",
   );
   const editLabel = "Edit assignee for Daily project task";
   await m.getByRole("button", { name: editLabel, exact: true }).click();
   const menu = m.getByRole("dialog", { name: editLabel, exact: true });
-  await menu.getByLabel("Priority", { exact: true }).selectOption("HIGH");
+  await chooseOption(menu.getByLabel("Priority", { exact: true }), "HIGH");
   await menu.getByRole("button", { name: "Save change", exact: true }).click();
   await menu.waitFor({ state: "hidden" });
   check(
@@ -259,9 +253,8 @@ try {
   await m
     .getByRole("button", { name: "Duplicate site survey", exact: true })
     .click();
-  await dialog
-    .getByLabel("Target project", { exact: true })
-    .selectOption("journey_project");
+  await chooseOption(dialog
+    .getByLabel("Target project", { exact: true }), "journey_project");
   await dialog.getByText(/checklist and subtasks stay private/).waitFor();
   await dialog
     .getByRole("button", { name: "Move to project", exact: true })
@@ -276,9 +269,8 @@ try {
       moved[0].status === "PENDING_ASSIGNMENT" &&
       !(await dialog.getByText("Private note", { exact: true }).count()),
   );
-  await dialog
-    .getByLabel("Move to or update", { exact: true })
-    .selectOption("CANCEL");
+  await chooseOption(dialog
+    .getByLabel("Move to or update", { exact: true }), "CANCEL");
   await dialog.getByLabel("Reason", { exact: true }).fill("Duplicate request");
   await dialog
     .getByRole("button", { name: "Cancel task", exact: true })
@@ -414,7 +406,7 @@ try {
     (await s.getByLabel("Display name", { exact: true }).inputValue()) ===
       "Fictional designer",
   );
-  await s.getByLabel("Celebrations", { exact: true }).selectOption("off");
+  await chooseOption(s.getByLabel("Celebrations", { exact: true }), "off");
   await s.goto(base + "/waiting");
   await s.getByRole("button", { name: "Add task", exact: true }).click();
   await s.getByLabel("Task name", { exact: true }).fill("Silent private task");
@@ -432,7 +424,7 @@ try {
       (await api("staff", "/api/celebrations")).data.events.length === 0,
   );
   await s.goto(base + "/profile");
-  await s.getByLabel("Celebrations", { exact: true }).selectOption("reduced");
+  await chooseOption(s.getByLabel("Celebrations", { exact: true }), "reduced");
   await s.goto(base + "/waiting");
   await s.getByRole("button", { name: "Add task", exact: true }).click();
   await s.getByLabel("Task name", { exact: true }).fill("Quiet private task");
@@ -458,8 +450,8 @@ try {
     const project = p.getByLabel("New task project", { exact: true });
     const date = p.getByLabel("New task due date", { exact: true });
     await taskName.fill(title);
-    await project.selectOption("journey_project");
-    await member.selectOption("journey_staff");
+    await chooseOption(project, "journey_project");
+    await chooseOption(member, "journey_staff");
     await date.fill("2026-12-20");
     if (actor === "manager") {
       await taskName.press("Control+Enter");
@@ -490,9 +482,9 @@ try {
     check(
       actor + " rapid entry keeps the project and starts a fresh draft",
       (await taskName.inputValue()) === "" &&
-        (await member.inputValue()) === "" &&
+        (await member.getAttribute("value")) === "" &&
         (await date.inputValue()) === "" &&
-        (await project.inputValue()) === "journey_project" &&
+        (await project.getAttribute("value")) === "journey_project" &&
         (await taskName.evaluate((el) => document.activeElement === el)),
     );
     await p.context().close();
@@ -500,9 +492,8 @@ try {
   const a = await pageFor("admin");
   await a.goto(base + "/projects/new");
   await a.getByLabel("Project name", { exact: true }).fill("Daily new studio");
-  await a
-    .getByLabel("Project manager", { exact: true })
-    .selectOption("journey_manager");
+  await chooseOption(a
+    .getByLabel("Project manager", { exact: true }), "journey_manager");
   await a.getByRole("button", { name: "Create project", exact: true }).click();
   await a.waitForURL(/\/projects\/[^/]+\/tasks/);
   check(

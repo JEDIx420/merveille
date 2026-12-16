@@ -117,7 +117,7 @@
   transform: translateY(-2px);
   box-shadow: var(--ui-shadow-menu);
 }
-.card select {
+.card [data-studio-select] {
   width: 100%;
   margin-top: 10px;
   font-size: var(--type-small);
@@ -339,11 +339,11 @@
   }
 }
 
-.inline > input[type="date"] {
+.inline > [data-studio-date] {
   flex: 0 1 155px;
   min-width: 140px;
 }
-.inline > select {
+.inline > [data-studio-select] {
   width: auto;
   max-width: 220px;
 }
@@ -381,7 +381,7 @@
     padding: 8px 0;
     font-size: var(--type-caption);
   }
-  .inline > select {
+  .inline > [data-studio-select] {
     max-width: 100%;
   }
 }
@@ -541,7 +541,7 @@
   gap: 6px;
   flex-wrap: wrap;
 }
-.viewTools select {
+.viewTools [data-studio-select] {
   width: auto;
   max-width: 180px;
   border-color: transparent;
@@ -648,7 +648,7 @@
   margin-top: 18px;
   gap: 8px;
 }
-.card select {
+.card [data-studio-select] {
   border-color: transparent;
   background: var(--ui-surface-subtle);
   min-height: 44px;
@@ -756,12 +756,12 @@
     grid-template-columns: 1fr;
   }
   .popover input,
-  .popover select,
+  .popover [data-studio-select],
   .workspace input,
-  .workspace select {
+  .workspace [data-studio-select] {
     font-size: var(--type-card-title);
   }
-  .viewTools select {
+  .viewTools [data-studio-select] {
     max-width: 145px;
   }
   .column {
@@ -810,7 +810,7 @@
   box-shadow: var(--ui-shadow-menu);
 }
 .quickOptions input,
-.quickOptions select {
+.quickOptions [data-studio-select] {
   width: 100%;
   max-width: 100%;
 }
@@ -1479,7 +1479,7 @@
 .workspace > .toolbar .inline {
   gap: 8px;
 }
-.viewTools select {
+.viewTools [data-studio-select] {
   max-width: none;
 }
 .quickAdd {
@@ -1558,7 +1558,7 @@
   padding: 6px 12px;
   font-size: var(--type-small);
 }
-.creationFields select {
+.creationFields [data-studio-select] {
   width: 100%;
 }
 .selfAssignee {

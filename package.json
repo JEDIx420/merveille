@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "company:config": "node scripts/company-config.mjs",
+    "company:verify-copy": "python3 scripts/verify-company-copy.py",
+    "company:access": "node scripts/company-access.mjs",
     "dev": "next dev",
     "build": "next build",
     "build:worker": "opennextjs-cloudflare build",

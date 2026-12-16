@@ -1,5 +1,7 @@
 "use client";
+import { StudioDate } from "@/components/ui/studio-date";
 
+import { StudioSelect } from "@/components/workspace/view-controls";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import {
@@ -522,7 +524,7 @@ export function LeadsWorkspace() {
               </div>
 
               <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap", alignItems: "center" }}>
-                <select
+                <StudioSelect
                   aria-label={`Stage for ${lead.contact_name}`}
                   value={lead.lead_stage || "NEW"}
                   onChange={(e) => handleStageChange(lead, e.target.value)}
@@ -531,7 +533,7 @@ export function LeadsWorkspace() {
                   {LEAD_STAGES.map((s) => (
                     <option key={s} value={s}>{s}</option>
                   ))}
-                </select>
+                </StudioSelect>
                 <button
                   type="button"
                   className="btn-secondary"
@@ -589,7 +591,7 @@ export function LeadsWorkspace() {
           <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <span className="text-muted" style={{ fontSize: "var(--type-small)" }}>
-                Only Name & Requirement are required. Voice fills fields for review without auto-saving.
+                Enter a contact name and requirement. You can add a follow-up now or later.
               </span>
 
             </div>
@@ -634,7 +636,7 @@ export function LeadsWorkspace() {
                 />
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem" }}>
-                <select
+                <StudioSelect
                   aria-label="Initial stage"
                   value={stage}
                   onChange={(e) => setStage(e.target.value)}
@@ -643,7 +645,7 @@ export function LeadsWorkspace() {
                   {LEAD_STAGES.filter((s) => s !== "LOST").map((s) => (
                     <option key={s} value={s}>{s}</option>
                   ))}
-                </select>
+                </StudioSelect>
                 <input
                   type="text"
                   placeholder="Next follow-up action"
@@ -653,19 +655,17 @@ export function LeadsWorkspace() {
                 />
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem" }}>
-                <input
+                <StudioDate
                   type="date"
                   aria-label="Follow-up date"
                   value={nextActionDate}
-                  onChange={(e) => setNextActionDate(e.target.value)}
-                  style={{ padding: "0.45rem 0.65rem", borderRadius: "6px", border: "1px solid var(--merveille-border)" }}
+                  onValueChange={setNextActionDate}
                 />
-                <input
+                <StudioDate
                   type="time"
                   aria-label="Follow-up time"
                   value={nextActionTime}
-                  onChange={(e) => setNextActionTime(e.target.value)}
-                  style={{ padding: "0.45rem 0.65rem", borderRadius: "6px", border: "1px solid var(--merveille-border)" }}
+                  onValueChange={setNextActionTime}
                 />
               </div>
               <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem" }}>
@@ -697,19 +697,17 @@ export function LeadsWorkspace() {
               style={{ padding: "0.45rem 0.65rem", borderRadius: "6px", border: "1px solid var(--merveille-border)" }}
             />
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem" }}>
-              <input
+              <StudioDate
                 type="date"
                 aria-label="Due date"
                 value={fuDate}
-                onChange={(e) => setFuDate(e.target.value)}
-                style={{ padding: "0.45rem 0.65rem", borderRadius: "6px", border: "1px solid var(--merveille-border)" }}
+                onValueChange={setFuDate}
               />
-              <input
+              <StudioDate
                 type="time"
                 aria-label="Due time"
                 value={fuTime}
-                onChange={(e) => setFuTime(e.target.value)}
-                style={{ padding: "0.45rem 0.65rem", borderRadius: "6px", border: "1px solid var(--merveille-border)" }}
+                onValueChange={setFuTime}
               />
             </div>
             <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem" }}>
@@ -755,7 +753,7 @@ export function LeadsWorkspace() {
                   {(["name", "phone", "email", "requirement", "stage", "nextAction", "nextActionDate"] as const).map((field) => (
                     <label key={field} style={{ fontSize: "var(--type-caption)", display: "flex", flexDirection: "column", gap: "0.2rem" }}>
                       <span>{field}</span>
-                      <select
+                      <StudioSelect
                         value={mapping[field] || ""}
                         onChange={(e) => setMapping((m) => ({ ...m, [field]: e.target.value }))}
                         style={{ padding: "0.3rem", borderRadius: "4px", border: "1px solid var(--merveille-border)" }}
@@ -764,7 +762,7 @@ export function LeadsWorkspace() {
                         {parsedBook.sheets[0].headers.map((h) => (
                           <option key={h} value={h}>{h}</option>
                         ))}
-                      </select>
+                      </StudioSelect>
                     </label>
                   ))}
                 </div>

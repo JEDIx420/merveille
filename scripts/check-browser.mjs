@@ -1,3 +1,4 @@
+import { chooseOption } from "./studio-picker.mjs";
 import { chromium } from "playwright";
 import fs from "node:fs";
 const out = process.env.BROWSER_OUTPUT || new URL("../docs/evidence/remediation/ui", import.meta.url)
@@ -614,9 +615,8 @@ mode = "archive-admin";
 await visit(base + "/projects/prj_review/finance");
 await page.getByRole("button", { name: /Receipts & Payments/ }).click();
 await page.getByRole("button", { name: /Record settlement payment/ }).click();
-await page
-  .getByLabel("Existing outstanding invoice", { exact: true })
-  .selectOption("invoice_existing");
+await chooseOption(page
+  .getByLabel("Existing outstanding invoice", { exact: true }), "invoice_existing");
 await page.getByLabel("Date received", { exact: true }).fill("2026-11-24");
 await page.getByLabel("Amount Paid (₹)", { exact: true }).fill("100.00");
 await page
@@ -694,7 +694,7 @@ await page.waitForFunction(() => {
 });
 results.push({
   case:"linked drawing comparison keeps C selected and pans both images at 125%",
-  visible: await sheet.getByLabel("Compare with revision").inputValue() === "version_old" &&
+  visible: await sheet.getByLabel("Compare with revision").getAttribute("value") === "version_old" &&
     new URL(page.url()).searchParams.get("versionId") === "version_review" &&
     await zoomed.evaluateAll(panes=>panes.every(pane=>pane.scrollWidth > pane.clientWidth)),
   contained: await sheet.evaluate(el=>el.scrollWidth<=el.clientWidth+1 && el.querySelector(":scope > div").scrollWidth<=el.querySelector(":scope > div").clientWidth+1),

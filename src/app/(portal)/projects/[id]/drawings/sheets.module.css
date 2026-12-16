@@ -38,9 +38,9 @@
   font-size: var(--type-small);
   color: var(--ui-text-secondary);
 }
-.filters select,
-.revision select,
-.tools select {
+.filters [data-studio-select],
+.revision [data-studio-select],
+.tools [data-studio-select] {
   width: auto;
   max-width: min(100%, 280px);
 }
@@ -228,7 +228,7 @@
   .revision label {
     width: 100%;
   }
-  .revision select {
+  .revision [data-studio-select] {
     flex: 1;
     min-width: min(150px, 100%);
   }

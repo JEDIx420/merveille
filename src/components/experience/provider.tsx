@@ -12,6 +12,11 @@ import {
   Effect,
 } from "@/shared/experience";
 import styles from "./experience.module.css";
+import {
+  nextCompletion,
+  nextPreview,
+  type CompletionFold,
+} from "./fold-sequence";
 import { PaperFlight } from "./paper-flight";
 const CACHE = "merveille-appearance";
 function valid(v: any): v is Appearance {
@@ -49,7 +54,7 @@ type ContextValue = {
   appearance: Appearance;
   save: (v: Appearance) => Promise<void>;
   notice: string;
-  preview: (effect: Effect) => void;
+  preview: (effect: Effect | "completion") => void;
 };
 const Context = createContext<ContextValue>({
   appearance: DEFAULT_APPEARANCE,
@@ -72,7 +77,7 @@ export function ExperienceProvider({
     [notice, setNotice] = useState("");
   const [effect, setEffect] = useState<{
     kind: Effect;
-    flight?: "jade" | "saffron";
+    flight?: CompletionFold;
     label: string;
     project?: string;
     staticOnly: boolean;
@@ -196,7 +201,7 @@ export function ExperienceProvider({
     project?: string,
     preview = false,
     dialog?: HTMLDialogElement,
-    flight?: "jade" | "saffron",
+    flight?: CompletionFold | "rotate",
   ) {
     if (!preview && prefs.current.celebrations === "off") return;
     const staticOnly =
@@ -217,7 +222,12 @@ export function ExperienceProvider({
       project,
       staticOnly,
       dialog,
-      flight: !quiet && !staticOnly ? flight : undefined,
+      flight:
+        quiet || staticOnly
+          ? undefined
+          : flight === "rotate"
+            ? nextCompletion()
+            : flight,
       key: Date.now(),
     });
   }
@@ -257,7 +267,7 @@ export function ExperienceProvider({
         task.title,
         false,
         dialog?.open ? dialog : undefined,
-        count % 2 ? "saffron" : "jade",
+        "rotate",
       );
     } catch {
       // A missed effect must never fail a committed change.
@@ -447,17 +457,13 @@ export function ExperienceProvider({
         notice,
         preview: (kind) =>
           show(
-            kind,
+            kind === "completion" ? "confetti" : kind,
             "Celebration preview",
             false,
             undefined,
             true,
             undefined,
-            kind === "confetti"
-              ? "jade"
-              : kind === "trail"
-                ? "saffron"
-                : undefined,
+            kind === "completion" ? nextPreview() : undefined,
           ),
       }}
     >

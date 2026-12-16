@@ -1,3 +1,4 @@
+import { chooseOption } from "./studio-picker.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -165,7 +166,7 @@ try {
   await screen("overview");
   await by("Accounting periods").click();
   await button("Close period").click();
-  await pick("Open accounting period").selectOption("period_1");
+  await chooseOption(pick("Open accounting period"), "period_1");
   await button("Review period closure").click();
   await page.getByText(/Close November 2026/).waitFor();
   await button("Confirm").click();
@@ -175,16 +176,21 @@ try {
     posts.at(-1)[1].periodId === "period_1",
   );
   await button("Expenses").click();
-  await pick("Filter by expense heading").selectOption("Lighting");
+  await chooseOption(pick("Filter by expense heading"), "Lighting");
   await by("Sample lights").waitFor();
   check("Filters by heading", (await by("Workshop visit").count()) === 0);
   await button("Record expense").click();
   const dialog = page.getByRole("dialog", { name: "Record expense" });
-  await dialog.getByText("Alpine Studio").waitFor({ state: "attached" });
+  await pick("Project (optional)").click();
+  await page.getByRole("option",{name:"Alpine Studio",exact:true}).waitFor();
+  await page.keyboard.press("Escape");
+  await pick("Expense heading").click();
+  await page.getByRole("listbox").waitFor();
   check(
     "Suggested prior headings available",
-    (await page.locator("datalist option").count()) === 2,
+    (await page.getByRole("option").count()) === 2,
   );
+  await page.keyboard.press("Escape");
   await dialog
     .getByLabel("Expense heading", { exact: true })
     .fill("   Furniture    ");
@@ -208,9 +214,9 @@ try {
   );
   await button("Consultant bills").click();
   await button("Record consultant bill").click();
-  await pick("Project").selectOption("p");
-  await pick("Consultant").selectOption("c");
-  await pick("Project").selectOption("z");
+  await chooseOption(pick("Project"), "p");
+  await chooseOption(pick("Consultant"), "c");
+  await chooseOption(pick("Project"), "z");
   await page.getByText(/no assigned consultants/).waitFor();
   check(
     "Changing project clears old consultant",

@@ -1,3 +1,4 @@
+import { chooseOption } from "./studio-picker.mjs";
 /** Fictional fixtures for localhost browser checks only. */
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -188,13 +189,13 @@ try {
       await detail.getByText(/Open the project Timeline/).waitFor();
       await page.keyboard.press("Escape");
       await detail.waitFor({ state: "hidden" });
-      await page.getByLabel("Group deadlines by").selectOption("project");
+      await chooseOption(page.getByLabel("Group deadlines by"), "project");
       await button(/^Orchid Offices, .*1 deadline$/)
         .first()
         .waitFor();
       await button(/^Same-day deadlines/).click();
       assert.equal(await queue.getByRole("article").count(), 2);
-      await page.getByLabel("Planner project").selectOption("p2");
+      await chooseOption(page.getByLabel("Planner project"), "p2");
       await button("Next week").click();
       await button("Client walk-through").waitFor();
       await button("Today").click();

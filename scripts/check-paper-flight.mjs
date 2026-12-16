@@ -20,7 +20,8 @@ async function journey(width, theme, level = "full", reduce = false) {
     viewport: { width, height: 844 },
     reducedMotion: reduce ? "reduce" : "no-preference",
   });
-  page.setDefaultTimeout(5500);
+  page.setDefaultTimeout(12000);
+  page.setDefaultNavigationTimeout(30000);
   page.on("pageerror", (e) => errors.push(e.message));
   const task = (title, id) => ({
     id,
@@ -32,7 +33,12 @@ async function journey(width, theme, level = "full", reduce = false) {
     assigneeName: person.name,
     revision: 1,
   });
-  const items = [task("Material board", "second"), task("Roof study", "third")];
+  const items = [
+    task("Material board", "second"),
+    task("Roof study", "third"),
+    task("Lighting concept", "fourth"),
+    task("Site inspection", "fifth"),
+  ];
   const claims = [];
   const button = (name) => page.getByRole("button", { name, exact: true });
   const toast = page.locator("[data-celebration]");
@@ -64,14 +70,15 @@ async function journey(width, theme, level = "full", reduce = false) {
         if (b.action === "update")
           items.find((t) => t.id === b.personalTaskId).status = b.patch.status;
         else {
-          items.unshift(task(b.title, "first"));
-          data = { id: "first", status: "TODO" };
+          const id = items.some((t) => t.id === "first") ? "sixth" : "first";
+          items.unshift(task(b.title, id));
+          data = { id, status: "TODO" };
         }
       } else data = { items, teamMembers: [], internalProjects: [] };
     }
     await route.fulfill({ json: data });
   });
-  async function checkFlight(fold) {
+  async function checkFlight(fold, suffix = "") {
     const selector = '[data-flight="' + fold + '"]';
     const locator = page.locator(selector);
     await page.waitForFunction(
@@ -85,6 +92,8 @@ async function journey(width, theme, level = "full", reduce = false) {
     const bounds = await locator.boundingBox();
     assert(
       bounds.width > 200 &&
+        bounds.y >= -1 &&
+        bounds.y + bounds.height <= page.viewportSize().height + 1 &&
         bounds.x >= -1 &&
         bounds.x + bounds.width <= width + 1,
       JSON.stringify(bounds),
@@ -98,7 +107,9 @@ async function journey(width, theme, level = "full", reduce = false) {
         () => document.documentElement.scrollWidth <= innerWidth + 1,
       ),
     );
-    await page.screenshot({ path: out + "/" + width + "-" + fold + ".png" });
+    await page.screenshot({
+      path: out + "/" + width + "-" + fold + suffix + ".png",
+    });
     await locator.waitFor({ state: "hidden" });
   }
   try {
@@ -143,6 +154,29 @@ async function journey(width, theme, level = "full", reduce = false) {
         await button("Dismiss celebration").click();
         assert.equal(await toast.count(), 0);
         assert.deepEqual(claims, ["first", "second", "third"]);
+        // A declined claim and preview leave the next completed task intact.
+        // Both rotations survive refresh independently, with no business data.
+        await page.reload({ waitUntil: "domcontentloaded" });
+        await button("Add task").click();
+        await page
+          .getByLabel("Task name", { exact: true })
+          .fill("Elevation revision");
+        await button("Create task").click();
+        await checkFlight("dart");
+        await button("Complete Lighting concept").click();
+        await checkFlight("butterfly");
+        await button("Complete Site inspection").click();
+        await checkFlight("sail");
+        await button("Complete Elevation revision").click();
+        await checkFlight("jade", "-repeat");
+        assert.deepEqual(claims, [
+          "first",
+          "second",
+          "third",
+          "fourth",
+          "fifth",
+          "sixth",
+        ]);
       } else
         assert.equal(
           await page

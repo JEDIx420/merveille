@@ -378,7 +378,7 @@ export default function Inbox() {
         <div className={styles.filters}>
           {!announcements && (
             <>
-              <label className={styles.search}>
+              <label className={styles.search} data-tour="inbox-search">
                 <Search size={16} aria-hidden="true" />
                 <input
                   type="search"

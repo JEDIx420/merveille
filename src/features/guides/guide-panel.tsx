@@ -29,7 +29,11 @@ function locate(selector: string) {
     ? '[data-tour="' + selector + '"]'
     : selector;
   return Array.from(document.querySelectorAll<HTMLElement>(query)).find(
-    (el) => el.getClientRects().length && el.offsetHeight > 0,
+    (el) =>
+      el.getClientRects().length &&
+      el.offsetHeight > 0 &&
+      el.offsetWidth > 0 &&
+      getComputedStyle(el).visibility === "visible",
   );
 }
 
@@ -42,14 +46,26 @@ function GuidedSteps({ user, path, onClose }: Props) {
   const last = index === steps.length - 1;
   useEffect(() => {
     const start = window.scrollY;
+    // Keep horizontal positions (Inbox tabs, project tables) intact on exit.
+    const scrollers = Array.from(
+      document.querySelectorAll<HTMLElement>("main *"),
+    )
+      .filter((el) => el.scrollWidth > el.clientWidth && el.clientWidth > 0)
+      .map((el) => ({ el, left: el.scrollLeft }));
     const main = document.querySelector("main")!;
     const collect = () => {
       const visible = chapter.steps.filter(([selector]) => locate(selector));
       if (!visible.length)
         visible.push([
-          headingSelector,
-          "Your workspace",
-          "Use the navigation to find projects and the Inbox. If a section is missing, check your project access with an administrator.",
+          "main#main-content",
+          chapter.title,
+          "This page is still loading or unavailable. Check your connection and project access, then open Tour again once the page is ready.",
+        ]);
+      if (visible.length === 1)
+        visible.push([
+          '[title="Take a tour of this page"]',
+          "Explore the guide",
+          "Choose Read guide for detailed instructions. As more tools appear here, you can return to Tour to see how to use them.",
         ]);
       visible.push([
         '[data-tour="ask"]',
@@ -58,7 +74,6 @@ function GuidedSteps({ user, path, onClose }: Props) {
       ]);
       setSteps(visible);
     };
-    const headingSelector = "main h1,main h2";
     let timer: number;
     const wait = () => {
       if (!main.querySelector('[data-skeleton],[aria-busy="true"]')) {
@@ -82,8 +97,10 @@ function GuidedSteps({ user, path, onClose }: Props) {
     return () => {
       clearTimeout(timer);
       observer.disconnect();
-      if (window.location.pathname === path)
+      if (window.location.pathname === path) {
+        for (const { el, left } of scrollers) el.scrollLeft = left;
         window.scrollTo({ top: start, behavior: "instant" });
+      }
     };
   }, [path]);
   useLayoutEffect(() => {
@@ -214,9 +231,13 @@ function GuidedSteps({ user, path, onClose }: Props) {
             <ChevronLeft size={15} aria-hidden />
             Back
           </button>
-          {last && (
+          {last ? (
             <Link href="/help#guided-tours" onClick={onClose}>
               All tours
+            </Link>
+          ) : (
+            <Link href={"/help#" + chapter.guide} onClick={onClose}>
+              Read guide
             </Link>
           )}
           <button

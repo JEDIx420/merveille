@@ -13,18 +13,18 @@
   margin: 0;
   min-width: 0;
 }
-.composer :is(input:not([type="checkbox"]), textarea, select) {
+.composer :is(input:not([type="checkbox"]), textarea, [data-studio-select]) {
   width: 100%;
   min-width: 0;
   max-width: 100%;
   font-size: var(--type-small);
 }
-.composer :is(textarea, input[type="date"]) {
+.composer :is(textarea, input[data-date-kind]) {
   border-color: var(--ui-divider);
   background: var(--ui-canvas);
   padding: 7px 10px;
 }
-.composer :is(textarea, input[type="date"]):focus-visible {
+.composer :is(textarea, input[data-date-kind]):focus-visible {
   border-color: var(--studio-teal);
   outline: 1px solid var(--studio-teal);
   outline-offset: 0;
@@ -355,8 +355,8 @@
   .composer {
     padding: 10px 12px;
   }
-  .composer .row :is(input, select),
-  .composer .options :is(textarea, select) {
+  .composer .row :is(input, [data-studio-select]),
+  .composer .options :is(textarea, [data-studio-select]) {
     font-size: var(--type-input-mobile);
   }
 }

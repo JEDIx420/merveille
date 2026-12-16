@@ -1,4 +1,5 @@
 "use client";
+import { StudioDate } from "@/components/ui/studio-date";
 import { createContext, useContext, useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import {
@@ -806,13 +807,13 @@ function TaskPanel({
                   {!personal &&
                     ["ASSIGN", "CHANGE_DEADLINE"].includes(action) && (
                       <Field label="Due date">
-                        <input
+                        <StudioDate
                           type="date"
                           required
                           disabled={busy}
                           value={date}
-                          onChange={(e) => {
-                            setDate(e.target.value);
+                          onValueChange={(dateValue) => {
+                            setDate(dateValue);
                             setActionDirty(true);
                           }}
                         />
@@ -886,12 +887,12 @@ function TaskPanel({
                   />
                 </Field>
                 <Field label="Due date">
-                  <input
+                  <StudioDate
                     name="date"
                     type="date"
                     disabled={busy}
                     value={details?.date ?? t.due_date ?? ""}
-                    onChange={(e) => editDetails("date", e.target.value)}
+                    onValueChange={(dateValue) => editDetails("date", dateValue)}
                   />
                 </Field>
                 <Button disabled={busy || !details}>Save details</Button>

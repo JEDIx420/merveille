@@ -1,5 +1,6 @@
 "use client";
 
+import { StudioSelect } from "@/components/workspace/view-controls";
 import { useState, useEffect } from "react";
 import { useSession } from "@/components/session";
 import { hasCapability } from "@/server/auth/principal";
@@ -137,17 +138,17 @@ export function ExternalClearancePanel({ projectId }: { projectId: string }) {
 
       {isAdmin && (
         <form onSubmit={handleRecord} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "0.5rem", alignItems: "end" }}>
-          <select aria-label="Scope entity type" value={entityType} onChange={(e) => setEntityType(e.target.value as any)} style={{ padding: "0.4rem", borderRadius: "6px", border: "1px solid var(--merveille-border)" }}>
+          <StudioSelect aria-label="Scope entity type" value={entityType} onChange={(e) => setEntityType(e.target.value as any)} style={{ padding: "0.4rem", borderRadius: "6px", border: "1px solid var(--merveille-border)" }}>
             <option value="QUOTATION">Quotation</option>
             <option value="CHANGE_REQUEST">Change Request</option>
-          </select>
+          </StudioSelect>
           <input type="text" required placeholder="Quote / CR ID *" value={entityId} onChange={(e) => setEntityId(e.target.value)} style={{ padding: "0.4rem", borderRadius: "6px", border: "1px solid var(--merveille-border)" }} />
           <input type="number" min={1} required placeholder="Version #" value={versionNumber} onChange={(e) => setVersionNumber(e.target.value)} style={{ padding: "0.4rem", borderRadius: "6px", border: "1px solid var(--merveille-border)" }} />
-          <select aria-label="Clearance type" value={clearanceType} onChange={(e) => setClearanceType(e.target.value as any)} style={{ padding: "0.4rem", borderRadius: "6px", border: "1px solid var(--merveille-border)" }}>
+          <StudioSelect aria-label="Clearance type" value={clearanceType} onChange={(e) => setClearanceType(e.target.value as any)} style={{ padding: "0.4rem", borderRadius: "6px", border: "1px solid var(--merveille-border)" }}>
             <option value="ADVANCE_RECEIVED">Advance Received</option>
             <option value="PAYMENT_CLEARED">Payment Cleared</option>
             <option value="WAIVED">Waived</option>
-          </select>
+          </StudioSelect>
           <input type="text" required placeholder="External Ref # *" value={externalReference} onChange={(e) => setExternalReference(e.target.value)} style={{ padding: "0.4rem", borderRadius: "6px", border: "1px solid var(--merveille-border)" }} />
           <Button type="submit" disabled={saving}>
             {saving ? "Recording…" : "Confirm Clearance"}

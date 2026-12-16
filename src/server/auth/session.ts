@@ -41,8 +41,10 @@ export async function getSessionPrincipal(
   if (!identity) return { principal: null, status: "UNAUTHENTICATED" };
   const binding = await queryFirst<{ user_id: string }>(
     env.DB,
-    "SELECT user_id FROM identities WHERE provider='cloudflare_access' AND issuer=? AND subject=?",
-    [identity.iss, identity.sub],
+    `SELECT i.user_id FROM identities i JOIN users u ON u.id=i.user_id
+       WHERE i.provider='cloudflare_access' AND i.issuer=? AND i.subject=?
+       AND lower(i.email)=? AND lower(u.email)=lower(i.email)`,
+    [identity.iss, identity.sub, identity.email.trim().toLowerCase()],
   );
   if (!binding) return { principal: null, status: "UNREGISTERED" };
   const result = await loadPrincipalById(binding.user_id, env.DB);

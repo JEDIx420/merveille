@@ -1,4 +1,6 @@
 "use client";
+import { StudioDate } from "@/components/ui/studio-date";
+import { StudioSelect } from "@/components/workspace/view-controls";
 import { useReviewLink } from "@/features/review-link";
 import { LoadingState } from "@/components/ui";
 import { PermissionGate } from "@/components/permission-gate";
@@ -331,6 +333,7 @@ export default function SelectionsPage() {
       {/* Tabs */}
       <div className={cx("flex border-b border-stone-200 mb-8 gap-8")}>
         <button
+          data-tour="materials-choices"
           onClick={() => setActiveTab("SELECTIONS")}
           className={cx(
             `pb-3 text-sm font-sans tracking-wide uppercase transition ${
@@ -343,6 +346,7 @@ export default function SelectionsPage() {
           Material Selections ({selectionItems.length})
         </button>
         <button
+          data-tour="materials-library"
           onClick={() => setActiveTab("REFERENCES")}
           className={cx(
             `pb-3 text-sm font-sans tracking-wide uppercase transition ${
@@ -853,10 +857,10 @@ export default function SelectionsPage() {
                   >
                     Needed by Date
                   </label>
-                  <input
+                  <StudioDate
                     type="date"
                     value={itemNeededDate}
-                    onChange={(e) => setItemNeededDate(e.target.value)}
+                    onValueChange={setItemNeededDate}
                     className={cx(
                       "w-full px-3 py-2 border border-stone-300 text-sm",
                     )}
@@ -1049,7 +1053,7 @@ export default function SelectionsPage() {
                 >
                   Preferred Option
                 </label>
-                <select
+                <StudioSelect
                   value={suggestOptionId}
                   onChange={(e) => setSuggestOptionId(e.target.value)}
                   className={cx(
@@ -1066,7 +1070,7 @@ export default function SelectionsPage() {
                         : ""}
                     </option>
                   ))}
-                </select>
+                </StudioSelect>
               </div>
 
               <div>

@@ -1,3 +1,4 @@
+import { StudioSelect } from "@/components/workspace/view-controls";
 import {
   Bell,
   CalendarDays,
@@ -142,7 +143,7 @@ export function RuleEditor({
   const schedule = (
     <div className={s.fields}>
       <Field label="Day">
-        <select
+        <StudioSelect
           value={definition.weekday}
           onChange={(e) =>
             update({ ...definition, weekday: Number(e.target.value) })
@@ -161,10 +162,10 @@ export function RuleEditor({
               {day}
             </option>
           ))}
-        </select>
+        </StudioSelect>
       </Field>
       <Field label="Time (IST)">
-        <select
+        <StudioSelect
           value={definition.hour}
           onChange={(e) =>
             update({ ...definition, hour: Number(e.target.value) })
@@ -175,7 +176,7 @@ export function RuleEditor({
               {String(i).padStart(2, "0")}:00
             </option>
           ))}
-        </select>
+        </StudioSelect>
       </Field>
     </div>
   );
@@ -194,7 +195,7 @@ export function RuleEditor({
       {!simple && (
         <div className={s.trigger}>
           <Field label="When">
-            <select
+            <StudioSelect
               value={definition.trigger}
               onChange={(e) => {
                 const trigger = e.target.value as RuleDefinition["trigger"];
@@ -219,7 +220,7 @@ export function RuleEditor({
                   A drawing is released
                 </option>
               )}
-            </select>
+            </StudioSelect>
           </Field>
           {hasLabel && (
             <p>
@@ -242,7 +243,7 @@ export function RuleEditor({
             ))}
           {taskEvent && (
             <Field label="Only tasks with label">
-              <select
+              <StudioSelect
                 value={definition.condition.label || ""}
                 onChange={(e) =>
                   update({
@@ -255,7 +256,7 @@ export function RuleEditor({
                 {labels.map((label) => (
                   <option key={label}>{label}</option>
                 ))}
-              </select>
+              </StudioSelect>
             </Field>
           )}
         </div>
@@ -268,7 +269,7 @@ export function RuleEditor({
           <div className={simple ? s.taskLine : s.fields}>
             {!simple && (
               <Field label="Action">
-                <select
+                <StudioSelect
                   value={a.type}
                   onChange={(e) => {
                     const type = e.target.value as Action["type"];
@@ -283,12 +284,12 @@ export function RuleEditor({
                   <option value="CREATE_TASK">Create a task</option>
                   <option value="REMIND">Send an internal reminder</option>
                   {taskEvent && <option value="LABEL">Add a task label</option>}
-                </select>
+                </StudioSelect>
               </Field>
             )}
             {a.type === "LABEL" ? (
               <Field label="Label">
-                <select
+                <StudioSelect
                   value={a.label}
                   onChange={(e) =>
                     setAction(i, { ...a, label: e.target.value })
@@ -297,7 +298,7 @@ export function RuleEditor({
                   {labels.map((label) => (
                     <option key={label}>{label}</option>
                   ))}
-                </select>
+                </StudioSelect>
               </Field>
             ) : (
               <Field
@@ -320,7 +321,7 @@ export function RuleEditor({
             )}
             {project && a.type !== "LABEL" && (
               <Field label={a.type === "CREATE_TASK" ? "Assign to" : "Notify"}>
-                <select
+                <StudioSelect
                   value={a.assigneeId || ""}
                   onChange={(e) =>
                     setAction(i, {
@@ -345,7 +346,7 @@ export function RuleEditor({
                       {m.name}
                     </option>
                   ))}
-                </select>
+                </StudioSelect>
               </Field>
             )}
             {a.type === "CREATE_TASK" && (

@@ -6,7 +6,7 @@ interface CloudflareEnv extends WranglerBindings {
   ACCESS_POLICY_ID?: string;
   ACCESS_API_TOKEN?: string;
   ACCESS_IDP_ID?: string;
-  /** Transitional compatibility with the first staging configuration. */
+  /** Optional additional Access provider. A lone ID remains supported for legacy deployments. */
   ACCESS_GOOGLE_IDP_ID?: string;
   BACKUP_FILES?: R2Bucket;
   WHATSAPP_GRAPH_VERSION?: string;

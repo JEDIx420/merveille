@@ -33,11 +33,10 @@
 .columns {
   display: grid;
   gap: 18px;
-  grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .focus {
-  gap: 14px;
-  align-content: start;
+  grid-template-rows: 1fr;
 }
 .heading {
   flex-wrap: wrap;
@@ -70,6 +69,8 @@
 .recent h2,
 .decisions h2 {
   font-size: var(--type-card-title);
+  line-height: 1.4;
+  letter-spacing: -0.02em;
   font-weight: 580;
 }
 .recent .heading,
@@ -136,7 +137,7 @@
   font-size: var(--type-small);
   flex-wrap: wrap;
 }
-.progress select {
+.progress [data-studio-select] {
   width: min(380px, 100%);
 }
 .recent [data-skeleton="cards"] > div > div {

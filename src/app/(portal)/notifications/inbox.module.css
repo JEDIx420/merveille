@@ -266,14 +266,14 @@
   .popover button {
     min-height: 44px;
   }
-  .popover select {
+  .popover [data-studio-select] {
     font-size: var(--type-input-mobile);
   }
   .refresh {
     min-height: 44px;
     min-width: 44px;
   }
-  .inbox :is(input, select) {
+  .inbox :is(input, [data-studio-select]) {
     min-height: 44px;
     font-size: var(--type-input-mobile);
     width: 100%;
@@ -511,7 +511,7 @@
   }
   .filters {
     display: flex;
-    flex: 1 1 270px;
+    flex: 1 1 312px;
     flex-wrap: nowrap;
     gap: 6px;
   }

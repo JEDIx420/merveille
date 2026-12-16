@@ -1,4 +1,5 @@
 "use client";
+import { StudioDate } from "@/components/ui/studio-date";
 import { LoadingState } from "@/components/ui";
 import { ProjectMutation } from "@/components/project-mutation";
 import { cx } from "@/components/utilities";
@@ -245,6 +246,7 @@ export default function UpdatesPage() {
         <div className={cx(layout.block7)}>
           <ProjectMutation>
             <button
+              data-tour="update-add"
               onClick={() => setShowAddUpdateModal(true)}
               className={cx(["btn-primary", layout.block8].join(" "))}
             >
@@ -254,6 +256,7 @@ export default function UpdatesPage() {
           {internalNotes !== undefined && (
             <ProjectMutation>
               <button
+                data-tour="private-note"
                 onClick={() => setShowAddNoteModal(true)}
                 className={cx(["btn-secondary", layout.block9].join(" "))}
               >
@@ -510,11 +513,11 @@ export default function UpdatesPage() {
                 <label className={cx(layout.block50)} htmlFor="updateDate">
                   Observation Date
                 </label>
-                <input
+                <StudioDate
                   type="date"
                   required
                   value={updateDate}
-                  onChange={(e) => setUpdateDate(e.target.value)}
+                  onValueChange={setUpdateDate}
                   className={cx(layout.block51)}
                   id="updateDate"
                 />

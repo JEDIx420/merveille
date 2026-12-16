@@ -1,3 +1,4 @@
+import { chooseOption } from "./studio-picker.mjs";
 /** Interactive UI checks with fictional, localhost-only API responses. */
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -163,13 +164,61 @@ async function run(width, height, theme) {
     });
   try {
     for (const [key, path] of [
+      ["home", "/overview"],
       ["my-tasks", "/waiting"],
       ["project-tasks", "/projects/" + project.id + "/tasks"],
     ]) {
       await page.goto(base + path);
-      await rows.nth(11).waitFor();
+      await rows.nth(key === "home" ? 5 : 11).waitFor();
       await page.evaluate(() => document.fonts.ready);
       await capture(key);
+      check(tag+" "+key+" uses only app-owned dropdowns", (await page.locator("select,datalist").count())===0);
+      if (key === "home") {
+        const cards = await page.locator('[data-tour="brief"] > section, [data-tour="recent"]').evaluateAll(
+          nodes => nodes.map(card => {
+            const {top, bottom, left, width} = card.getBoundingClientRect();
+            return {top, bottom, left, width, heading: card.querySelector('h2').getBoundingClientRect().top};
+          }),
+        );
+        const [a,b] = cards;
+        check(tag + " Home cards align", cards.length === 2 &&
+          Math.abs(a.width - b.width) <= 1 && (a.left === b.left
+            ? b.top > a.bottom
+            : ["top", "bottom", "heading"].every(prop => Math.abs(a[prop] - b[prop]) <= 1)), cards);
+      }
+      // Check text itself. The grid boxes can be perfectly aligned while the
+      // text inside a single flex cell is stuck to its top edge.
+      const headers = await page
+        .locator('[data-tour="task-list"]')
+        .evaluate((list) => {
+          const header = list.firstElementChild;
+          const bounds = header.getBoundingClientRect();
+          const offsets = {};
+          for (const cell of header.querySelectorAll(":scope > span")) {
+            const label = cell.textContent.trim();
+            if (!label || !cell.getClientRects().length) continue;
+            const text = document
+              .createTreeWalker(cell, NodeFilter.SHOW_TEXT)
+              .nextNode();
+            const range = document.createRange();
+            range.selectNodeContents(text);
+            const glyphs = range.getBoundingClientRect();
+            offsets[label] =
+              (glyphs.top + glyphs.bottom - bounds.top - bounds.bottom) / 2;
+          }
+          return offsets;
+        });
+      const values = Object.values(headers);
+      check(
+        tag + " " + key + " task header text centered and aligned",
+        mobile
+          ? values.length === 0
+          : ["Task name", "Assignee", "Due date", "Priority", "Status"].every(
+              (label) => Math.abs(headers[label]) <= 1.5,
+            ) && Math.max(...values) - Math.min(...values) <= 1,
+        headers,
+      );
+      if (key === "home") continue;
       const stats = await rows.evaluateAll((rows) => ({
         title: Math.round(
           rows[0]
@@ -195,6 +244,30 @@ async function run(width, height, theme) {
         !(await page.getByLabel("Task name", { exact: true }).count()),
       );
     }
+    const switcher = page.getByRole("combobox", { name: "Switch project" });
+    if (mobile) await switcher.tap();
+    else await switcher.press("Enter");
+    const switchList = page.getByRole("listbox", {name:"Switch project options"});
+    await switchList.waitFor();
+    await capture("project-picker");
+    check(tag+" project picker fits the viewport",await switchList.evaluate(list=>{
+      const rect=list.getBoundingClientRect();
+      return rect.left>=0 && rect.right<=innerWidth && rect.top>=0 && rect.bottom<=innerHeight;
+    }));
+    const find = page.getByLabel("Search Switch project", {exact:true});
+    await find.fill("survey 14");
+    check(tag+" long menus search by project name",(await switchList.getByRole("option").count())===1);
+    await page.keyboard.press("Escape");
+    await switchList.waitFor({state:"hidden"});
+    check(tag+" Escape returns focus without switching",await switcher.evaluate(el=>el===document.activeElement)&&page.url().endsWith("/tasks"));
+    await btn(page, "Display").click();
+    const grouping=page.getByLabel("Group tasks",{exact:true});
+    await grouping.click();
+    await page.getByRole("listbox").waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("listbox").waitFor({state:"hidden"});
+    check(tag+" Escape leaves parent menu open",await grouping.isVisible()&&await grouping.evaluate(el=>el===document.activeElement));
+    await btn(page, "Close Display").click();
     await page.goto(base + "/waiting");
     await rows.nth(11).waitFor();
     if (!mobile) {
@@ -335,8 +408,8 @@ async function run(width, height, theme) {
       };
       await btn(page, "Add task").click();
       await field("Task name").fill("Unsubmitted site notes");
-      await field("New task project").selectOption(project.id);
-      await field("New task assignee").selectOption(person.id);
+      await chooseOption(field("New task project"), project.id);
+      await chooseOption(field("New task assignee"), person.id);
       await field("New task due date").fill("2026-12-20");
       await btn(page, "More options").click();
       await field("New task description").fill("Keep this tab open");
@@ -344,14 +417,12 @@ async function run(width, height, theme) {
       await go("Projects", "/projects");
       await go("My Tasks", "/waiting");
       await field("Task name").waitFor();
-      await field("New task assignee")
-        .locator('option[value="' + person.id + '"]')
-        .waitFor({ state: "attached" });
+      await field("New task assignee").getByText(person.name,{ exact: false }).waitFor();
       check(
         tag + " navigation restores draft and owner",
         (await field("Task name").inputValue()) === "Unsubmitted site notes" &&
-          (await field("New task project").inputValue()) === project.id &&
-          (await field("New task assignee").inputValue()) === person.id &&
+          (await field("New task project").getAttribute("value")) === project.id &&
+          (await field("New task assignee").getAttribute("value")) === person.id &&
           (await field("New task due date").inputValue()) === "2026-12-20",
       );
       await btn(page, "More options").click();
@@ -389,7 +460,7 @@ async function run(width, height, theme) {
       check(
         tag + " explicit discard removes draft",
         (await field("Task name").inputValue()) === "" &&
-          (await field("New task project").inputValue()) === "",
+          (await field("New task project").getAttribute("value")) === "",
       );
       await btn(page, "Close task editor").click();
       await btn(page, "Sort by task name").press("Enter");
@@ -419,7 +490,7 @@ async function run(width, height, theme) {
       );
       await btn(page, "Sort by due date").click();
       await btn(page, "Display").click();
-      await field("Group tasks").selectOption("PRIORITY");
+      await chooseOption(field("Group tasks"), "PRIORITY");
       await btn(page, "Close Display").click();
       await btn(page, "Saved views").click();
       await field("Save view as").fill("By priority");
@@ -482,7 +553,7 @@ async function run(width, height, theme) {
     }
     if (mobile) {
       const more = page.getByLabel("More task filters", { exact: true });
-      await more.selectOption("COMPLETED");
+      await chooseOption(more, "COMPLETED");
       check(
         tag + " narrow filter changes the list",
         (await rows.count()) === 0,

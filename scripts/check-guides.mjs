@@ -60,6 +60,17 @@ const snap = async (p, name) => {
     animations: "disabled",
   });
 };
+async function fromHeader(p, name) {
+  const trigger = button(p, "Tour");
+  const before = p.url();
+  await trigger.click();
+  await tour(p, name);
+  check(
+    name + " stays on this page with keyboard focus restored",
+    before === p.url() &&
+      (await trigger.evaluate((el) => document.activeElement === el)),
+  );
+}
 async function tour(p, name) {
   const dialog = p.getByRole("dialog", { name: "Guided tour" });
   await dialog.getByRole("heading").waitFor();
@@ -68,6 +79,8 @@ async function tour(p, name) {
     const h = await dialog.getByRole("heading").innerText();
     steps.push(h);
     if (n === 0) {
+      const article = dialog.getByRole("link", { name: "Read guide" });
+      assert.match(await article.getAttribute("href"), /^\/help#[a-z-]+$/);
       await p.keyboard.press("ArrowRight");
       await dialog
         .getByRole("heading", { name: h, exact: true })
@@ -95,7 +108,10 @@ async function tour(p, name) {
     await button(dialog, "Next").click();
   }
   await dialog.waitFor({ state: "detached" });
-  if (name === "Profile") assert.ok(steps.includes("Adjust feedback"));
+  if (name === "Profile") {
+    assert.ok(steps.includes("Adjust feedback"));
+    assert.ok(steps.includes("Choose a theme"));
+  }
   check(name + " tour · " + steps.join(" / "), steps.length >= 3);
 }
 try {
@@ -146,6 +162,7 @@ try {
       }),
     );
     await snap(inbox, "inbox-" + width);
+    if ([1470, 320].includes(width)) await fromHeader(inbox, "Inbox-" + width);
     await button(inbox, "Create").click();
     const launch = inbox.getByRole("link", {
       name: "Team announcement",
@@ -277,6 +294,7 @@ try {
     "Project More returns focus",
     await more.evaluate((el) => el === document.activeElement),
   );
+  await fromHeader(p, "project-tasks");
   await button(p, "Ask help").click();
   await button(ask, "Tour this page").click();
   await tour(p, "project");
@@ -294,6 +312,7 @@ try {
       .count()),
   );
   await snap(small, "client-help");
+  await fromHeader(small, "client-help");
   await small.getByRole("link", { name: "Tour Inbox" }).click();
   await tour(small, "client-inbox");
   check(
@@ -307,8 +326,8 @@ try {
   await snap(small, "client-answer");
   await small.keyboard.press("Escape");
   await p.setViewportSize({ width: 375, height: 710 });
-  await p.goto(base + "/waiting?tour=start");
-  await tour(p, "phone-tasks");
+  await p.goto(base + "/waiting");
+  await fromHeader(p, "phone-tasks");
   await p.goto(base + "/notifications");
   await button(p, "Create").click();
   await p.getByRole("link", { name: "Team announcement", exact: true }).click();

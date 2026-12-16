@@ -1,4 +1,6 @@
 "use client";
+import { StudioDate } from "@/components/ui/studio-date";
+import { StudioSelect } from "@/components/workspace/view-controls";
 import { useEffect, useState } from "react";
 import { useSession } from "@/components/session";
 import { readWorkspaceJSON } from "@/components/workspace-read";
@@ -267,7 +269,7 @@ export function AccountingForms({
               <Field
                 label={mode === "consultant" ? "Project" : "Project (optional)"}
               >
-                <select
+                <StudioSelect
                   required={mode === "consultant"}
                   value={value("projectId")}
                   disabled={loading || busy}
@@ -289,7 +291,7 @@ export function AccountingForms({
                       {p.name}
                     </option>
                   ))}
-                </select>
+                </StudioSelect>
               </Field>
             )}
             {mode === "expense" && (
@@ -298,19 +300,18 @@ export function AccountingForms({
                   label="Expense heading"
                   help="Choose a previous heading or type a new one. You can filter expenses by this name."
                 >
-                  <input
+                  <StudioSelect
                     required
-                    list="expense-headings"
+                    editable
                     placeholder="e.g. Site travel"
                     value={value("category")}
                     onChange={(e) => set("category", e.target.value)}
-                  />
+                  >
+                    {headings.map((name) => (
+                      <option key={name}>{name}</option>
+                    ))}
+                  </StudioSelect>
                 </Field>
-                <datalist id="expense-headings">
-                  {headings.map((name) => (
-                    <option key={name} value={name} />
-                  ))}
-                </datalist>
                 <Field label="Description">
                   <textarea
                     rows={3}
@@ -330,7 +331,7 @@ export function AccountingForms({
             {mode === "consultant" && (
               <>
                 <Field label="Consultant">
-                  <select
+                  <StudioSelect
                     required
                     disabled={!participants.length}
                     value={value("userId")}
@@ -342,7 +343,7 @@ export function AccountingForms({
                         {p.name}
                       </option>
                     ))}
-                  </select>
+                  </StudioSelect>
                 </Field>
                 <Field label="Bill reference">
                   <input
@@ -363,7 +364,7 @@ export function AccountingForms({
             {mode === "payroll" && (
               <>
                 <Field label="Team member">
-                  <select
+                  <StudioSelect
                     required
                     value={value("userId")}
                     onChange={(e) => set("userId", e.target.value)}
@@ -384,14 +385,14 @@ export function AccountingForms({
                           {p.name}
                         </option>
                       ))}
-                  </select>
+                  </StudioSelect>
                 </Field>
                 <Field label="Payroll month">
-                  <input
+                  <StudioDate
                     type="month"
                     required
                     value={value("month")}
-                    onChange={(e) => set("month", e.target.value)}
+                    onValueChange={(dateValue) => set("month", dateValue)}
                   />
                 </Field>
               </>
@@ -412,11 +413,11 @@ export function AccountingForms({
             )}
             {["expense", "consultant"].includes(mode) && (
               <Field label="Record date">
-                <input
+                <StudioDate
                   type="date"
                   required
                   value={value("date")}
-                  onChange={(e) => set("date", e.target.value)}
+                  onValueChange={(dateValue) => set("date", dateValue)}
                 />
               </Field>
             )}
@@ -433,20 +434,20 @@ export function AccountingForms({
                   />
                 </Field>
                 <Field label="Start date">
-                  <input
+                  <StudioDate
                     required
                     type="date"
                     value={value("start")}
-                    onChange={(e) => set("start", e.target.value)}
+                    onValueChange={(dateValue) => set("start", dateValue)}
                   />
                 </Field>
                 <Field label="End date">
-                  <input
+                  <StudioDate
                     required
                     type="date"
                     min={value("start")}
                     value={value("end")}
-                    onChange={(e) => set("end", e.target.value)}
+                    onValueChange={(dateValue) => set("end", dateValue)}
                   />
                 </Field>
               </>
@@ -460,7 +461,7 @@ export function AccountingForms({
                     : "Closing locks the selected dates for further postings. Review all pending records first."
                 }
               >
-                <select
+                <StudioSelect
                   required
                   value={value("periodId")}
                   onChange={(e) => set("periodId", e.target.value)}
@@ -471,7 +472,7 @@ export function AccountingForms({
                       {p.period_label} · {p.start_date} to {p.end_date}
                     </option>
                   ))}
-                </select>
+                </StudioSelect>
               </Field>
             )}
             <div className={ui.actions}>

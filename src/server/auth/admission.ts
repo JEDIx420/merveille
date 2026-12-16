@@ -1,14 +1,19 @@
 import { query } from "@/server/db";
+import { matchesApplication, matchesPolicy } from "./access-config";
 type AdmissionEnv = Pick<CloudflareEnv,
   "DB" | "ACCESS_ACCOUNT_ID" | "ACCESS_APP_ID" | "ACCESS_POLICY_ID" |
   "ACCESS_API_TOKEN" | "ACCESS_IDP_ID" | "ACCESS_GOOGLE_IDP_ID"
->;
+> & Partial<Pick<CloudflareEnv, "APP_ORIGIN" | "ACCESS_AUDIENCE" | "ACCESS_ISSUER">>;
 
 /** Updates only the configured dedicated policy. Application revocation never waits on this. */
 export async function reconcileAccessAdmission(env: AdmissionEnv, orgId: string) {
   const idp = env.ACCESS_IDP_ID || env.ACCESS_GOOGLE_IDP_ID;
+  const dual = env.ACCESS_IDP_ID && env.ACCESS_GOOGLE_IDP_ID;
+  const providerId = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
+  if (dual && (dual === idp || !providerId.test(dual) || !env.ACCESS_AUDIENCE || !env.APP_ORIGIN))
+    return { status: "PENDING_SETUP", processed: 0 };
   if (!env.ACCESS_ACCOUNT_ID || !env.ACCESS_APP_ID || !env.ACCESS_POLICY_ID ||
-      !env.ACCESS_API_TOKEN || !idp || !/^[a-f0-9-]{36}$/.test(idp))
+      !env.ACCESS_API_TOKEN || !idp || !providerId.test(idp))
     return { status: "PENDING_SETUP", processed: 0 };
   const owner = crypto.randomUUID();
   try {
@@ -37,20 +42,36 @@ async function updatePolicy(env: AdmissionEnv, orgId: string, idp: string) {
     SELECT DISTINCT lower(u.email) AS email FROM users u
     JOIN organization_memberships m ON m.user_id=u.id
     WHERE m.org_id=? AND m.is_active=1 AND u.status='ACTIVE'
-      AND EXISTS(SELECT 1 FROM identities i WHERE i.user_id=u.id AND i.provider='cloudflare_access')
+      AND EXISTS(SELECT 1 FROM identities i WHERE i.user_id=u.id AND i.provider='cloudflare_access'
+        AND lower(i.email)=lower(u.email) AND (? IS NULL OR i.issuer=?))
     UNION SELECT lower(email) AS email FROM invitations
     WHERE org_id=? AND status='PENDING' AND expires_at>?
-  `, [orgId, orgId, snapshotAt]);
+  `, [orgId, env.ACCESS_ISSUER || null, env.ACCESS_ISSUER || null, orgId, snapshotAt]);
   if (!emails.length) return { status: "PENDING_SETUP", processed: 0 };
   const pendingJobs = await query<{id:string; email:string; desired_state:string}>(env.DB,
     "SELECT id,email,desired_state FROM access_admission_jobs WHERE org_id=? AND status!='COMPLETE' AND created_at<=?", [orgId,snapshotAt]);
-  const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(env.ACCESS_ACCOUNT_ID!)}/access/policies/${encodeURIComponent(env.ACCESS_POLICY_ID!)}`;
+  const root = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(env.ACCESS_ACCOUNT_ID!)}/access`;
+  const url = `${root}/policies/${encodeURIComponent(env.ACCESS_POLICY_ID!)}`;
   try {
     const headers = { Authorization: `Bearer ${env.ACCESS_API_TOKEN}`, "Content-Type": "application/json" };
     const currentResponse = await fetch(url, { headers, signal: AbortSignal.timeout(15000) });
     const current = await currentResponse.json() as {success?: boolean; result?: Record<string, any>};
     if (!currentResponse.ok || !current.success || current.result?.id !== env.ACCESS_POLICY_ID || current.result?.app_count !== 1 || current.result?.decision !== "allow")
       throw new Error("A dedicated application policy is required.");
+    const google = env.ACCESS_IDP_ID && env.ACCESS_GOOGLE_IDP_ID;
+    if (google) {
+      const target = {
+        appId: env.ACCESS_APP_ID!, audience: env.ACCESS_AUDIENCE!, origin: env.APP_ORIGIN!,
+        policyId: env.ACCESS_POLICY_ID!, otpIdpId: idp, googleIdpId: google,
+      };
+      // Do not remove an existing restriction, or rewrite a different app's policy.
+      if (!matchesPolicy(current.result, target)) throw new Error("Check the invitation policy.");
+      const response = await fetch(root + "/apps/" + encodeURIComponent(target.appId),
+        { headers, signal: AbortSignal.timeout(15000) });
+      const app = await response.json() as {success?: boolean; result?: Record<string, unknown>};
+      if (!response.ok || !app.success || !app.result || !matchesApplication(app.result, target))
+        throw new Error("Check the configured sign-in methods.");
+    }
     // Preserve independently configured MFA/session/approval controls rather than resetting them.
     const settings = Object.fromEntries([
       "approval_groups", "approval_required", "connection_rules", "isolation_required",
@@ -64,7 +85,7 @@ async function updatePolicy(env: AdmissionEnv, orgId: string, idp: string) {
         ...settings,
         name: "Merveille invited accounts", decision: "allow",
         include: emails.map(({email}) => ({email: {email}})),
-        require: [
+        require: google ? (current.result.require ?? []) : [
           ...(current.result?.require || []).filter((rule: Record<string, unknown>) => !rule.login_method),
           {login_method: {id: idp}},
         ],

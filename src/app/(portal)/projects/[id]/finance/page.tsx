@@ -1,4 +1,6 @@
 "use client";
+import { StudioDate } from "@/components/ui/studio-date";
+import { StudioSelect } from "@/components/workspace/view-controls";
 import { useReviewLink } from "@/features/review-link";
 import { LoadingState } from "@/components/ui";
 import { ProjectMutation } from "@/components/project-mutation";
@@ -1016,11 +1018,11 @@ export default function ProjectFinancePage() {
                 <label className={cx(layout.block94)} htmlFor="invDueDate">
                   Due Date
                 </label>
-                <input
+                <StudioDate
                   type="date"
                   required
                   value={invDueDate}
-                  onChange={(e) => setInvDueDate(e.target.value)}
+                  onValueChange={setInvDueDate}
                   className={cx(layout.block95)}
                   id="invDueDate"
                 />
@@ -1093,7 +1095,7 @@ export default function ProjectFinancePage() {
             <form onSubmit={handleReportReceipt} className="page-stack">
               {archived && (
                 <Field label="Existing outstanding invoice">
-                  <select
+                  <StudioSelect
                     required
                     value={settlementInvoiceId}
                     onChange={(e) => setSettlementInvoiceId(e.target.value)}
@@ -1109,19 +1111,19 @@ export default function ProjectFinancePage() {
                           {formatCurrency(i.outstanding_minor)} outstanding
                         </option>
                       ))}
-                  </select>
+                  </StudioSelect>
                 </Field>
               )}
               <Field label="Date received">
-                <input
+                <StudioDate
                   required
                   type="date"
                   value={rcpDate}
-                  onChange={(e) => setRcpDate(e.target.value)}
+                  onValueChange={setRcpDate}
                 />
               </Field>
               <Field label="Payment evidence (optional)">
-                <select
+                <StudioSelect
                   value={evidenceFileId}
                   onChange={(e) => setEvidenceFileId(e.target.value)}
                 >
@@ -1133,7 +1135,7 @@ export default function ProjectFinancePage() {
                       {f.file_name}
                     </option>
                   ))}
-                </select>
+                </StudioSelect>
               </Field>
               <p className="muted">
                 Record an actual payment received outside the portal.
@@ -1158,7 +1160,7 @@ export default function ProjectFinancePage() {
                 <label className={cx(layout.block112)} htmlFor="rcpMethod">
                   Payment Method
                 </label>
-                <select
+                <StudioSelect
                   value={rcpMethod}
                   onChange={(e) => setRcpMethod(e.target.value)}
                   className={cx(layout.block113)}
@@ -1168,7 +1170,7 @@ export default function ProjectFinancePage() {
                   <option value="RTGS">RTGS</option>
                   <option value="UPI">UPI</option>
                   <option value="CHEQUE">Cheque</option>
-                </select>
+                </StudioSelect>
               </div>
 
               <div className={cx(layout.block114)}>
@@ -1220,7 +1222,7 @@ export default function ProjectFinancePage() {
                 <label className={cx(layout.block124)} htmlFor="allocInvoiceId">
                   Target Invoice
                 </label>
-                <select
+                <StudioSelect
                   required
                   value={allocInvoiceId}
                   onChange={(e) => setAllocInvoiceId(e.target.value)}
@@ -1244,7 +1246,7 @@ export default function ProjectFinancePage() {
                         {formatCurrency(inv.outstanding_minor, inv.currency)})
                       </option>
                     ))}
-                </select>
+                </StudioSelect>
               </div>
 
               <div className={cx(layout.block126)}>

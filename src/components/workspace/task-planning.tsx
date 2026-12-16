@@ -1,4 +1,5 @@
 "use client";
+import { StudioDate } from "@/components/ui/studio-date";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -252,12 +253,12 @@ export function TaskPlanningPanel({
         >
           <label>
             Planned start
-            <input
+            <StudioDate
               aria-label="Planned task start"
               type="date"
               value={start}
               disabled={busy || milestone}
-              onChange={(e) => setStart(e.target.value)}
+              onValueChange={setStart}
             />
           </label>
           <label className={styles.check}>

@@ -1,3 +1,4 @@
+import { chooseOption } from "./studio-picker.mjs";
 /** Compiled UI + canonical D1 services. Fictional identities are localhost-only. */
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
@@ -203,14 +204,14 @@ try {
   await manager.getByRole("button",{name:"Create rule",exact:true}).click();
   dialog=manager.getByRole("dialog",{name:"Create rule",exact:true});
   await dialog.getByRole("button",{name:/Flag overdue work/}).click();
-  check("Project label actions require no task title, recipient or reminder", await dialog.getByLabel("Task title").count()===0 && await dialog.getByLabel("Label",{exact:true}).inputValue()==="Needs attention" && await dialog.getByRole("button",{name:"Publish rule",exact:true}).count()===0);
+  check("Project label actions require no task title, recipient or reminder", await dialog.getByLabel("Task title").count()===0 && await dialog.getByLabel("Label",{exact:true}).getAttribute("value")==="Needs attention" && await dialog.getByRole("button",{name:"Publish rule",exact:true}).count()===0);
   await dialog.getByRole("button",{name:"Test rule",exact:true}).click();
   await dialog.getByRole("status").getByText("Resolve courtyard dimensions",{exact:true}).waitFor();
   check("Project test names matching work and the specific proposed effect", await dialog.getByRole("status").getByText("Needs attention",{exact:true}).isVisible());
   const after=await projectRules();
   check("Project test leaves rule versions and run history unchanged",JSON.stringify(before)===JSON.stringify(after));
   await manager.screenshot({path:out+"/dark-project-preview.png",animations:"disabled"});
-  await dialog.getByLabel("Only tasks with label",{exact:true}).selectOption("Site visit");
+  await chooseOption(dialog.getByLabel("Only tasks with label",{exact:true}), "Site visit");
   check("Editing the criteria clears the previous preview", await dialog.getByRole("status").getByText("Resolve courtyard dimensions",{exact:true}).count()===0);
   await dialog.getByRole("button",{name:"Test rule",exact:true}).click();
   await dialog.getByRole("status").getByText("No matching work",{exact:true}).waitFor();

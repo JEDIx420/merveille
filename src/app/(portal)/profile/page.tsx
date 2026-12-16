@@ -1,4 +1,5 @@
 "use client";
+import { StudioSelect } from "@/components/workspace/view-controls";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useSession } from "@/components/session";
@@ -68,7 +69,8 @@ export default function Profile() {
       <section className={ui.panel}>
         <h2>Appearance</h2>
         <Field label="Theme">
-          <select
+          <StudioSelect
+            data-tour="profile-theme"
             value={appearance.theme}
             onChange={(e) =>
               save({ ...appearance, theme: e.target.value as Theme })
@@ -77,13 +79,13 @@ export default function Profile() {
             <option value="dark">Dark</option>
             <option value="light">Light</option>
             <option value="system">System</option>
-          </select>
+          </StudioSelect>
         </Field>
         <Field
           label="Celebrations"
           help="Quiet, silent effects. Motion follows your device preferences."
         >
-          <select
+          <StudioSelect
             data-tour="feedback-level"
             value={appearance.celebrations}
             onChange={(e) =>
@@ -96,7 +98,7 @@ export default function Profile() {
             <option value="full">Full</option>
             <option value="reduced">Reduced</option>
             <option value="off">Off</option>
-          </select>
+          </StudioSelect>
         </Field>
         {notice && <p role="status">{notice}</p>}
       </section>

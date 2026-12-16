@@ -126,7 +126,7 @@
 .scope {
   flex-shrink: 0;
 }
-.scope select {
+.scope [data-studio-select] {
   max-width: 146px;
 }
 .filters {
@@ -654,7 +654,7 @@
     grid-column: 1/-1;
   }
   .scope,
-  .scope select {
+  .scope [data-studio-select] {
     min-width: 0;
     max-width: 100%;
   }
@@ -800,7 +800,7 @@
   .heading h1 {
     font-size: var(--type-section-title);
   }
-  .scope select {
+  .scope [data-studio-select] {
     padding-left: 6px !important;
     padding-right: 18px !important;
   }
@@ -954,7 +954,7 @@
   color: var(--ui-text-muted);
   font-size: var(--type-caption);
 }
-.destination select {
+.destination [data-studio-select] {
   min-width: 0;
   width: 100%;
   font-size: var(--type-body);
@@ -966,7 +966,7 @@
   font-size: var(--type-small);
 }
 @media (max-width: 700px) {
-  .destination select {
+  .destination [data-studio-select] {
     font-size: var(--type-input-mobile);
   }
 }
@@ -1036,6 +1036,7 @@
   }
   .priorityColumn {
     display: flex;
+    align-items: center;
   }
   .priorityColumn .priority {
     padding: 3px 9px;
@@ -1299,11 +1300,11 @@
     display: flex;
     margin-left: 6px;
   }
-  .moreFilters select {
+  .moreFilters [data-studio-select] {
     max-width: 165px;
     background: transparent !important;
   }
-  .moreFilters select:not(:has(option:checked[value=""])) {
+  .moreFilters [data-studio-select][data-empty="false"] {
     color: var(--studio-teal);
   }
   .surface[data-project="true"] .controls {

@@ -122,22 +122,22 @@ export default function Home() {
         </Link>
       </header>
       {error && <ErrorState message={error} retry={reload} />}
+      {decisions.length > 0 && (
+        <section className={styles.decisions}>
+          <h2>Needs your decision</h2>
+          {decisions.slice(0, 4).map((d) => (
+            <TaskLink key={d.id} href={d.link}>
+              <span>
+                {d.title}
+                <small>{d.projectName || d.projectCode}</small>
+              </span>
+              <ChevronRight size={16} aria-hidden="true" />
+            </TaskLink>
+          ))}
+        </section>
+      )}
       <div className={styles.columns}>
         <div data-tour="brief" className={styles.focus}>
-          {decisions.length > 0 && (
-            <section className={styles.decisions}>
-              <h2>Needs your decision</h2>
-              {decisions.slice(0, 4).map((d) => (
-                <TaskLink key={d.id} href={d.link}>
-                  <span>
-                    {d.title}
-                    <small>{d.projectName || d.projectCode}</small>
-                  </span>
-                  <ChevronRight size={16} aria-hidden="true" />
-                </TaskLink>
-              ))}
-            </section>
-          )}
           <WorkBriefing compact />
         </div>
         <section data-tour="recent" className={styles.recent}>

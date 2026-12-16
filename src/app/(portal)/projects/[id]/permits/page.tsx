@@ -1,4 +1,5 @@
 "use client";
+import { StudioDate } from "@/components/ui/studio-date";
 import { LoadingState } from "@/components/ui";
 import { ProjectMutation } from "@/components/project-mutation";
 import { cx } from "@/components/utilities";
@@ -242,6 +243,7 @@ export default function PermitsPage() {
                 {isInternal && (
                   <ProjectMutation>
                     <button
+                      data-tour="permit-record"
                       onClick={() => {
                         setSelectedMilestoneId(milestone.milestoneId);
                         setShowAddObsModal(true);
@@ -479,11 +481,11 @@ export default function PermitsPage() {
                   <label className={cx(layout.block54)} htmlFor="checkedDate">
                     Last Checked Date
                   </label>
-                  <input
+                  <StudioDate
                     type="date"
                     required
                     value={checkedDate}
-                    onChange={(e) => setCheckedDate(e.target.value)}
+                    onValueChange={setCheckedDate}
                     className={cx(layout.block55)}
                     id="checkedDate"
                   />
@@ -492,10 +494,10 @@ export default function PermitsPage() {
                   <label className={cx(layout.block56)} htmlFor="decisionDate">
                     Order / Decision Date (Optional)
                   </label>
-                  <input
+                  <StudioDate
                     type="date"
                     value={decisionDate}
-                    onChange={(e) => setDecisionDate(e.target.value)}
+                    onValueChange={setDecisionDate}
                     className={cx(layout.block57)}
                     id="decisionDate"
                   />

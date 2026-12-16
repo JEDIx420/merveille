@@ -1,3 +1,4 @@
+import { chooseOption } from "./studio-picker.mjs";
 /** Browser -> canonical project-planning/task services -> isolated local workerd D1. */
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
@@ -27,7 +28,7 @@ try{
  await until(async()=>(await plan()).tasks.find(t=>t.id===b.id)?.planned_start_date==='2026-12-06');
  await planning.getByRole('button',{name:'Remove prerequisite Measure courtyard',exact:true}).click();
  await planning.getByText('No prerequisites.',{exact:true}).waitFor();
- await planning.getByLabel('Prerequisite task',{exact:true}).selectOption(a.id);await planning.getByRole('button',{name:'Add prerequisite',exact:true}).click();
+ await chooseOption(planning.getByLabel('Prerequisite task',{exact:true}), a.id);await planning.getByRole('button',{name:'Add prerequisite',exact:true}).click();
  await planning.getByRole('link',{name:'Measure courtyard',exact:true}).waitFor();
  check('Manager adds and removes real dependency links through browser controls');
  await dialog.getByRole('button',{name:'Close dialog',exact:true}).click();await manager.reload();
@@ -89,7 +90,7 @@ try{
  check('Blocked completion circle is disabled',await manager.getByRole('button',{name:'Complete Coordinate sections',exact:true}).isDisabled());
  check('Canonical completion refuses unfinished prerequisite',(await api('staff',`/api/tasks/${b.id}`,{action:'COMPLETE'})).data.code==='UNFINISHED_DEPENDENCIES');
  await manager.getByRole('button',{name:'Measure courtyard',exact:true}).click();dialog=manager.getByRole('dialog',{name:'Measure courtyard',exact:true});planning=dialog.getByRole('region',{name:'Task dependencies and milestone',exact:true});
- await planning.getByLabel('Prerequisite task',{exact:true}).selectOption(c.id);await planning.getByRole('button',{name:'Add prerequisite',exact:true}).click();
+ await chooseOption(planning.getByLabel('Prerequisite task',{exact:true}), c.id);await planning.getByRole('button',{name:'Add prerequisite',exact:true}).click();
  await planning.getByRole('alert').filter({hasText:'cycle'}).waitFor();
  check('A cyclic browser edit shows a useful error and commits no extra edge',(await plan()).dependencies.length===2);
  await dialog.getByRole('button',{name:'Close dialog',exact:true}).click();
@@ -108,7 +109,7 @@ try{
  const review=manager.getByRole('dialog',{name:'Request terrace review',exact:true});
  await review.getByLabel('Assign to',{exact:true}).waitFor();
  check('Manager can act directly on unscheduled work with the proposed owner prefilled',
-  await review.getByLabel('Assign to',{exact:true}).inputValue()==='journey_manager');
+  await review.getByLabel('Assign to',{exact:true}).getAttribute("value")==='journey_manager');
  await review.getByRole('button',{name:'Close dialog',exact:true}).click();
  await manager.screenshot({path:out+'/dark-timeline.png',fullPage:true,animations:'disabled'});
  await manager.getByRole('link',{name:'Planning guide',exact:true}).click();await manager.getByRole('heading',{name:'Plan dependencies, milestones and a project timeline',exact:true}).waitFor();

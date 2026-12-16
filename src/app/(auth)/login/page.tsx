@@ -32,8 +32,8 @@ export default function LoginPage() {
     <>
       <h1>Your projects, together.</h1>
       <p>
-        Sign in with the email account invited by your administrator to access
-        your Merveille Designs workspace.
+        Use the address on your invitation. Choose Google if available or
+        request an email code.
       </p>
       <a
         className="btn-primary auth-action"

@@ -102,6 +102,7 @@ export async function createRecoveryCheckpoint(
       "command_assertions",
       "security_rate_limits",
       "identities",
+      "company_identity_transfers",
       "external_identities",
       "identity_bindings",
       "bootstrap_state",

@@ -51,7 +51,8 @@
 .project[aria-pressed=true] .projectName { color:var(--ui-link); }
 .brief { padding:16px 18px; background:var(--ui-surface); border:1px solid var(--ui-divider); border-radius:var(--ui-radius); }
 .briefHeading { justify-content:space-between; }
-.briefHeading a,.briefLinks a { font-size:var(--type-caption); min-height:28px; }
+.briefHeading a { color:var(--studio-accent); min-height:28px; }
+.briefLinks a { font-size:var(--type-caption); min-height:28px; }
 .brief .task { margin-top:8px; border-top:1px solid var(--ui-divider); border-bottom:0; }
 .briefLinks { gap:4px 16px; }
 .brief .calm { margin-top:12px; }
@@ -75,7 +76,7 @@
   .side { grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr)); border-left:0; border-top:1px solid var(--ui-divider); padding:20px 0; }
 }
 @media(max-width:700px) {
-  .page :is(.search input,select) { font-size:var(--type-input-mobile); min-height:44px; }
+  .page :is(.search input,[data-studio-select]) { font-size:var(--type-input-mobile); min-height:44px; }
   .lenses button,.taskAction,.briefHeading a,.briefLinks a,.applied button { min-height:44px; }
   .brief { padding:10px 14px; }
   .task { flex-wrap:wrap; gap:4px; }
@@ -110,7 +111,7 @@
 .search input:focus-visible { outline:none; box-shadow:none; }
 @media (max-width:700px),(pointer:coarse) {
   .queue .checkDates,.queue a { min-height:44px; }
-  .filters > span select { min-height:44px!important; }
+  .filters > span [data-studio-select] { min-height:44px!important; }
 }
 
 @media(max-width:700px) {

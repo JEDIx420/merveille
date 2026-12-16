@@ -1,5 +1,6 @@
 "use client";
 
+import { StudioSelect } from "@/components/workspace/view-controls";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
   Columns2,
@@ -184,7 +185,7 @@ export default function SheetViewer({
           </Button>
         )}
         {other && (
-          <select
+          <StudioSelect
             aria-label="Compare with revision"
             value={other.id}
             onChange={(event) => {
@@ -200,7 +201,7 @@ export default function SheetViewer({
                   : v.status.replaceAll("_", " ").toLowerCase()}
               </option>
             ))}
-          </select>
+          </StudioSelect>
         )}
         {previews.some(isImage) && (
           <div className={styles.zoom} role="group" aria-label="Image zoom">

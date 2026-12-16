@@ -1,4 +1,5 @@
 "use client";
+import { StudioSelect } from "@/components/workspace/view-controls";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { AccessGrants, AccessProject } from "@/components/access-form";
@@ -306,7 +307,7 @@ export default function People() {
             {employeeMode && <>
               <p>Add an employee using their own sign-in email. Choose only the projects and permissions needed for their work; no payroll, profit or performance access is granted by default.</p>
               <Field label="Default role for newly selected projects" help="Choose a project below to apply this role. You can customise each selected project's roles and finance permissions separately.">
-                <select value={employeeRole} onChange={e=>setEmployeeRole(e.target.value as "TEAM_MEMBER"|"MANAGER")}><option value="TEAM_MEMBER">Team member — internal project work</option><option value="MANAGER">Project manager — project approvals and releases</option></select>
+                <StudioSelect value={employeeRole} onChange={e=>setEmployeeRole(e.target.value as "TEAM_MEMBER"|"MANAGER")}><option value="TEAM_MEMBER">Team member — internal project work</option><option value="MANAGER">Project manager — project approvals and releases</option></StudioSelect>
               </Field>
             </>}
             <AccessGrants

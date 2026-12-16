@@ -1,4 +1,5 @@
 "use client";
+import { StudioSelect } from "@/components/workspace/view-controls";
 import { LoadingState } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { hasCapability } from "@/server/auth/principal";
@@ -499,7 +500,7 @@ export default function EnquiryDetailPage({
                 <label className={cx(layout.block61)} htmlFor="closeStatus">
                   Outcome *
                 </label>
-                <select
+                <StudioSelect
                   value={closeStatus}
                   onChange={(e) =>
                     setCloseStatus(e.target.value as "LOST" | "DECLINED")
@@ -513,7 +514,7 @@ export default function EnquiryDetailPage({
                   <option value="DECLINED">
                     Declined (Practice capacity / location outside focus)
                   </option>
-                </select>
+                </StudioSelect>
               </div>
 
               <div className={cx(layout.block63)}>
@@ -604,7 +605,7 @@ export default function EnquiryDetailPage({
                 >
                   Main Client Authority *
                 </label>
-                <select
+                <StudioSelect
                   required
                   value={mainClientUserId}
                   onChange={(e) => setMainClientUserId(e.target.value)}
@@ -617,14 +618,14 @@ export default function EnquiryDetailPage({
                       {u.name} ({u.email})
                     </option>
                   ))}
-                </select>
+                </StudioSelect>
               </div>
 
               <div className={cx(layout.block80)}>
                 <label className={cx(layout.block81)} htmlFor="managerUserId">
                   Lead Project Manager *
                 </label>
-                <select
+                <StudioSelect
                   required
                   value={managerUserId}
                   onChange={(e) => setManagerUserId(e.target.value)}
@@ -637,7 +638,7 @@ export default function EnquiryDetailPage({
                       {u.name} ({u.email})
                     </option>
                   ))}
-                </select>
+                </StudioSelect>
               </div>
 
               <div className={cx(layout.block83)}>

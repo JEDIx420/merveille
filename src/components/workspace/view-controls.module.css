@@ -5,9 +5,11 @@
   max-width: 100%;
   align-items: center;
 }
-.select select {
-  appearance: none !important;
-  min-height: var(--ui-control-height) !important;
+.select .field {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: var(--ui-control-height);
   min-width: 0;
   width: 100%;
   padding: 7px 34px 7px 11px !important;
@@ -20,94 +22,159 @@
   font-size: var(--type-small);
   font-weight: 400;
   line-height: 20px;
+  text-align: left;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
-.select select:disabled {
+.select input.field {
+  cursor: text;
+}
+.select input[hidden] {
+  display: none !important;
+}
+.field > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.select .field:disabled {
   color: var(--ui-text-muted);
   cursor: default;
 }
-.select svg {
+.select > svg {
   position: absolute;
   right: 11px;
   pointer-events: none;
   color: var(--ui-text-muted);
 }
-.select select:hover:not(:disabled) {
+.select .field:hover:not(:disabled) {
   border-color: var(--ui-control-border) !important;
 }
-.select select:focus-visible,
+.select .field:focus-visible,
+.select .field[aria-expanded="true"],
 .popover input:not([type="checkbox"]):focus-visible {
   outline: 1px solid var(--studio-teal);
   outline-offset: 0;
   border-color: var(--studio-teal) !important;
   box-shadow: none;
 }
-.select:focus-within > svg {
+.select:focus-within > svg,
+.field[aria-expanded="true"] + svg {
   color: var(--studio-teal);
 }
-
-/* Enhanced desktop dropdowns retain native selection, semantics and typeahead.
-   Touch devices keep the OS picker. */
-@supports (appearance: base-select) {
-  @media (pointer: fine) {
-    .select select,
-    .select select::picker(select) {
-      appearance: base-select !important;
-    }
-    .select select::picker-icon {
-      display: none;
-    }
-    .select select::picker(select) {
-      min-width: anchor-size(width);
-      max-width: min(420px, calc(100vw - 24px));
-      width: max-content;
-      max-height: min(360px, 60dvh);
-      overflow: auto;
-      margin-block: 4px;
-      padding: 5px;
-      border: 1px solid var(--ui-divider);
-      border-radius: 12px;
-      color: var(--ui-text);
-      background: var(--ui-surface-raised);
-      box-shadow: var(--ui-shadow-menu);
-    }
-    .select select option {
-      min-height: 34px;
-      padding: 6px 10px;
-      font-size: var(--type-small);
-      line-height: 1.4;
-      justify-content: space-between;
-      gap: 12px;
-      white-space: normal;
-      overflow-wrap: anywhere;
-      border-radius: 7px;
-      cursor: pointer;
-    }
-    .select select option::checkmark {
-      order: 1;
-      color: currentColor;
-    }
-    .select select option:checked {
-      color: var(--studio-teal);
-      background: var(--studio-teal-bg);
-      font-weight: 500;
-    }
-    .select select option:disabled {
-      color: var(--ui-text-muted);
-      cursor: default;
-    }
-    .select select option:hover:not(:checked, :disabled) {
-      background: var(--ui-surface-subtle);
-    }
-    .select select option:focus-visible {
-      outline-offset: -2px;
-    }
-    .select select:open + svg {
-      color: var(--studio-teal);
-      transform: rotate(180deg);
-    }
+.field[aria-expanded="true"] + svg {
+  transform: rotate(180deg);
+}
+.select .field[aria-invalid="true"] {
+  border-color: var(--ui-danger) !important;
+}
+.select > small {
+  color: var(--ui-danger);
+  font-size: var(--type-caption);
+  margin-inline-start: 6px;
+}
+.picker {
+  z-index: 165;
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  min-width: min(
+    calc(100vw - 24px),
+    max(190px, var(--radix-popover-trigger-width))
+  );
+  max-width: min(
+    calc(100vw - 24px),
+    max(360px, var(--radix-popover-trigger-width))
+  );
+  max-height: min(390px, var(--radix-popover-content-available-height), 70dvh);
+  padding: 5px;
+  box-sizing: border-box;
+  color: var(--ui-text);
+  border: 1px solid var(--ui-control-border);
+  border-radius: 12px;
+  background: var(--ui-surface-raised);
+  box-shadow: var(--ui-shadow-menu);
+  transform-origin: var(--radix-popover-content-transform-origin);
+  font-size: var(--type-small);
+}
+.find {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ui-text-muted);
+  border-bottom: 1px solid var(--ui-divider);
+  padding-inline: 9px;
+  margin-bottom: 5px;
+}
+.find input[type="text"] {
+  min-width: 0;
+  min-height: var(--ui-control-height);
+  width: 100%;
+  padding: 0 !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  outline: none;
+  background: transparent !important;
+  font-size: var(--type-small);
+}
+.find:focus-within {
+  color: var(--studio-teal);
+  border-bottom-color: var(--studio-teal);
+}
+.choices {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.choices [role="option"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: var(--ui-control-height);
+  padding: 7px 10px;
+  line-height: 1.4;
+  font-weight: 400;
+  border-radius: 7px;
+  cursor: pointer;
+  user-select: none;
+  overflow-wrap: anywhere;
+}
+.choices [role="option"] > svg {
+  flex: none;
+}
+.choices [role="option"][aria-selected="true"] {
+  color: var(--studio-teal);
+  font-weight: 550;
+}
+.choices [role="option"][data-highlight="true"] {
+  background: var(--studio-teal-bg);
+}
+.choices [role="option"][aria-disabled="true"],
+.choices p {
+  color: var(--ui-text-muted);
+  cursor: default;
+}
+.choices p {
+  margin: 10px;
+}
+@media (hover: hover) {
+  .choices [role="option"]:hover:not([aria-disabled="true"]) {
+    background: var(--ui-surface-subtle);
+  }
+}
+@media (max-width: 700px), (pointer: coarse) {
+  .choices [role="option"],
+  .find input[type="text"] {
+    min-height: 44px;
+  }
+  .find input[type="text"] {
+    font-size: var(--type-input-mobile);
+  }
+  .picker {
+    font-size: var(--type-body);
   }
 }
 .trigger {
@@ -206,7 +273,7 @@
   background: var(--ui-surface-subtle);
 }
 @media (max-width: 700px), (pointer: coarse) {
-  .select select {
+  .select .field {
     font-size: var(--type-input-mobile);
   }
   .heading button {
@@ -222,6 +289,7 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
+  :global(html[data-motion="full"]) .picker,
   :global(html[data-motion="full"]) .popover {
     animation: menuArrive 150ms cubic-bezier(0.16, 1, 0.3, 1);
   }
@@ -231,7 +299,7 @@
   :global(html[data-motion="full"])
     :is(
       .trigger,
-      .select select,
+      .select .field,
       .select svg,
       .trigger > svg,
       .heading button

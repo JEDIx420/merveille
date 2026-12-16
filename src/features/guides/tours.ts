@@ -68,7 +68,7 @@ export const chapters: Record<string, Chapter> = {
         "Open a project by name or choose All projects for the full list. The label beneath the name shows its code and design stage.",
       ],
       [
-        "announce",
+        'main [data-tour="announce"]',
         "Reach the team",
         "Open Announcements to read studio news. If you can draft, New team announcement opens with Team only selected. You can save without choosing a project.",
       ],
@@ -94,7 +94,7 @@ export const chapters: Record<string, Chapter> = {
         "Start in Unread, switch to Needs action for unresolved work, or use All activity to revisit a reminder you marked read.",
       ],
       [
-        '[aria-label="Search Inbox"]',
+        "inbox-search",
         "Narrow the list",
         "Search for a task. Choose Filter for a project, urgency or sort order. Open a result for the task, reason and next action. Mark read clears the reminder while leaving the work open.",
       ],
@@ -149,12 +149,142 @@ export const chapters: Record<string, Chapter> = {
       [
         "project-card",
         "Go inside a project",
-        "Open a project for its working tabs. Use the star to keep it close by. Inside, choose Ask help → Tour this page for a tour of that section.",
+        "Open a project for its working tabs. Use the star to keep it close by. Choose Tour at the top of each section to explore its tools.",
       ],
       [
         'main a[href="/projects/new"]',
         "Start a draft",
         "Choose Add project, enter the name and select the responsible manager. Existing work has a separate handover path. A draft leaves formal approvals for later.",
+      ],
+    ],
+  },
+  "/projects/new": {
+    title: "New project",
+    guide: "project-setup",
+    steps: [
+      [
+        heading,
+        "Choose the right starting point",
+        "Use a draft for a new project. If the work is already underway, keep the background and outstanding decisions together in an existing project handover.",
+      ],
+      [
+        'main input[name="name"]',
+        "Name the project",
+        "Use a short, distinctive name the team can recognise in tasks and updates. Check Projects for a matching entry first.",
+      ],
+      [
+        "project-manager",
+        "Choose who is responsible",
+        "The selected manager takes responsibility for project assignments, deadlines and releases. Check the name before creating the workspace.",
+      ],
+      [
+        "main form summary",
+        "Add site details",
+        "Expand Stage & site if you know the current stage or location. A draft can hold tasks while the project awaits acceptance and activation.",
+      ],
+      [
+        "main details:not(form details) > summary",
+        "Start from existing records",
+        "Open this section for an enquiry or a handover. Record the original scope, current stage and next action before reconciling earlier work.",
+      ],
+      [
+        'main textarea[name="handover"]',
+        "Document what remains",
+        "Record both the work completed and the first outstanding actions. Handover notes alone cannot confirm approval or payment.",
+      ],
+    ],
+  },
+  "/enquiries/new": {
+    title: "New enquiry",
+    guide: "leads",
+    steps: [
+      [
+        heading,
+        "Record an initial conversation",
+        "Search Leads first. When this is a new prospect, add their details once so the team can follow up.",
+      ],
+      [
+        "main form input",
+        "Check the contact",
+        "Enter the name and check the email and phone number against the enquiry. This record stays with the intake team.",
+      ],
+      [
+        "main form textarea",
+        "Summarise the brief",
+        "Add the location, type of work, approximate area and important constraints. Record uncertainties as questions for the next call.",
+      ],
+    ],
+  },
+  "/enquiries/[id]": {
+    title: "Enquiry details",
+    guide: "leads",
+    steps: [
+      [
+        heading,
+        "Confirm the enquiry",
+        "Check the contact, location and current status before planning another site visit.",
+      ],
+      [
+        "main h2",
+        "Compare the brief with site findings",
+        "Review the requirements and any feasibility studies. Keep a note of missing evidence and the next decision.",
+      ],
+      [
+        'main a[href="/enquiries"]',
+        "Return to Leads",
+        "Use Leads to plan a follow-up. An administrator can convert a confirmed enquiry into a project. Close lost work only once you have the reason.",
+      ],
+      [
+        'main a[href$="/overview"]',
+        "Follow the project",
+        "This enquiry already has a project. Open the linked record to continue planning with the team.",
+      ],
+    ],
+  },
+  "/people/[id]": {
+    title: "Account access",
+    guide: "people",
+    steps: [
+      [
+        heading,
+        "Check the identity",
+        "Verify the person and sign-in address before changing access. Company responsibilities and project membership are separate.",
+      ],
+      [
+        "main form input",
+        "Review each grant",
+        "Check the company roles and each selected project. Preserve the person’s other responsibilities when making a change.",
+      ],
+      [
+        "main form textarea",
+        "Explain the change",
+        "Give a specific reason before saving. Disabling the account stops future access while retaining the history.",
+      ],
+      [
+        "main section h2",
+        "Check access history",
+        "Review earlier changes and reasons before granting access again. The last active administrator must remain in place.",
+      ],
+    ],
+  },
+  "/performance": {
+    title: "Performance",
+    guide: "performance",
+    steps: [
+      [
+        heading,
+        "Choose a review window",
+        "Select a period to compare work across the same dates. A short window is useful for recent issues. Use a longer one to confirm patterns.",
+      ],
+      [
+        "main h2",
+        "Check what each measure counts",
+        "Read the definitions before comparing results. Rework and changes requested by clients are tracked separately.",
+      ],
+      [
+        "main table thead",
+        "Follow a result to the work",
+        "Consider overdue work alongside completion volume. Open a person’s details to check the supporting records before drawing conclusions.",
       ],
     ],
   },
@@ -278,7 +408,7 @@ export const chapters: Record<string, Chapter> = {
         "Open your Trash and use Restore beside a removed task. Check the Cancelled filter in My Tasks if you cancelled it instead.",
       ],
       [
-        "main select",
+        "profile-theme",
         "Choose a theme",
         "Dark and Light stay fixed. System follows your device. You can also change the theme in Appearance at the top of any page.",
       ],
@@ -387,6 +517,11 @@ export const chapters: Record<string, Chapter> = {
   },
 };
 const projectTopics: Record<string, [string, string, string]> = {
+  onboarding: [
+    "Project setup",
+    "existing-handover",
+    "Check the starting stage and any handover notes. The original account preserves the history while formal approvals and activation remain separate.",
+  ],
   overview: [
     "Project overview",
     "projects",
@@ -454,6 +589,124 @@ const projectTopics: Record<string, [string, string, string]> = {
   ],
 };
 const projectSteps: Record<string, Step[]> = {
+  onboarding: [
+    [
+      'main ol a[href="/people"]',
+      "Confirm project responsibilities",
+      "Check the main client, consultants and staff. Ask the administrator to correct access before adding sensitive records.",
+    ],
+    [
+      'main ol a[href$="/documents"]',
+      "Gather the originals",
+      "Attach the agreement and supporting documents. Check each audience before sharing.",
+    ],
+    [
+      'main ol a[href$="/finance"]',
+      "Verify the accepted version",
+      "For external billing, the administrator confirms clearance against the exact quotation the main client accepted. The assigned manager reviews activation separately.",
+    ],
+  ],
+  overview: [
+    [
+      "main h1",
+      "Read the project summary",
+      "Confirm the project name and stage. Review the latest update before opening individual drawings or decisions.",
+    ],
+    [
+      'main a[aria-label^="Download "]',
+      "Use a released drawing",
+      "Check the revision and issue date before downloading. Ask the project manager if the revision you expected is missing.",
+    ],
+    [
+      'main [aria-label^="View photo "]',
+      "Inspect a site photo",
+      "Choose a thumbnail for a larger view. Compare its date with the latest published update.",
+    ],
+  ],
+  documents: [
+    [
+      heading,
+      "Check the audience",
+      "Files inherit project access restrictions. If you need a current drawing for site work, confirm its released revision in Drawings.",
+    ],
+    [
+      'main button[aria-pressed="true"]',
+      "Filter the register",
+      "Choose a file category to narrow the list. Return to All Files to check other categories before requesting another copy.",
+    ],
+  ],
+  updates: [
+    [
+      heading,
+      "Read the latest report",
+      "Use Updates Feed to compare dates, site photos and reported progress. Look for the next milestone or pending decision.",
+    ],
+    [
+      "update-add",
+      "Prepare a progress update",
+      "Summarise what changed, attach relevant evidence and send it for manager review. Clients see the published update.",
+    ],
+    [
+      "private-note",
+      "Keep internal notes separate",
+      "Use Private Note for working observations that belong with the team. Check the audience before saving.",
+    ],
+  ],
+  selections: [
+    [
+      "materials-choices",
+      "Compare the options",
+      "Check the room, finish and available options. Only the person with decision authority can make the formal selection.",
+    ],
+    [
+      "materials-library",
+      "Look up inspiration",
+      "Use Reference Library for examples and preferences. Return to Material Selections to check the recorded decision.",
+    ],
+  ],
+  changes: [
+    [
+      heading,
+      "Review the scope",
+      "Check what the request adds or removes and whether it affects the schedule. Review the current estimate before making any formal decision.",
+    ],
+    [
+      'main [aria-label="Request details"]',
+      "Check the exact revision",
+      "Compare the description, price and time impact with the agreed scope. The manager authorises additional work after the required acceptance and clearance.",
+    ],
+  ],
+  snags: [
+    [
+      heading,
+      "Follow a site issue",
+      "Use the location and description to identify the issue. Check its assignee and latest repair evidence before following up.",
+    ],
+    [
+      "report-issue",
+      "Report the problem clearly",
+      "Give one issue per report, describe its exact location, and attach evidence. A manager verifies a submitted repair before closure.",
+    ],
+  ],
+  permits: [
+    [
+      heading,
+      "Read the last observation",
+      "Match the K-SMART reference, observation date and supporting document. Ask for an updated check if the record is old.",
+    ],
+    [
+      "permit-record",
+      "Record a manual check",
+      "Copy the observed status and reference from the authority’s record. Attach the source evidence and keep the observation date accurate.",
+    ],
+  ],
+  finance: [
+    [
+      heading,
+      "Review the commercial record",
+      "Check the scope revision and recorded amounts separately. Ask the manager about any difference between the agreement and the historical record.",
+    ],
+  ],
   drawings: [
     [
       '[aria-label="Drawing view"]',
@@ -492,12 +745,65 @@ const projectSteps: Record<string, Step[]> = {
   ],
 };
 export function chapterFor(path: string, user: UserPrincipal): Chapter {
+  const team = isInternal(user);
+  const admin = hasCapability(user, "ADMIN");
+  const owner = hasCapability(user, "OWNER");
   const project = path.match(/^\/projects\/([^/]+)\/([^/]+)/);
-  if (project && projectTopics[project[2]]) {
+  const projectId = project?.[1];
+  const projectTeam =
+    projectId &&
+    (admin ||
+      owner ||
+      hasCapability(user, "MANAGER", projectId) ||
+      hasCapability(user, "TEAM_MEMBER", projectId));
+  if (
+    (path === "/performance" && !owner) ||
+    (!team &&
+      [
+        "/insights",
+        "/automations",
+        "/waiting",
+        "/waiting/automations",
+        "/trash",
+        "/projects/new",
+      ].includes(path)) ||
+    (project &&
+      !projectTeam &&
+      ["timeline", "tasks", "progress", "automations", "onboarding"].includes(
+        project[2],
+      )) ||
+    (path.startsWith("/people") && !admin) ||
+    (path.startsWith("/enquiries") &&
+      !(team && (owner || admin || user.intakeAccess))) ||
+    (path === "/finance" && !owner && !admin)
+  ) {
+    return {
+      title: "Workspace access",
+      guide: "access",
+      steps: [
+        [
+          "main h1,main [role=alert]",
+          "Check your access",
+          "If you expected to see this page, ask the administrator to check your invited address and current permissions.",
+        ],
+      ],
+    };
+  }
+  if (path === "/settings/notifications") return chapters["/notifications"];
+  if (path === "/enquiries/new") return chapters[path];
+  if (/^\/(people|enquiries)\/[^/]+$/.test(path))
+    return chapters[path.replace(/[^/]+$/, "[id]")];
+  if (project?.[2] === "materials") project[2] = "selections";
+  if (project && Object.hasOwn(projectTopics, project[2])) {
     const [title, guide, body] = projectTopics[project[2]];
+    const intro = project[2] === "overview" && !projectTeam;
     return {
       title,
-      guide,
+      guide: intro
+        ? hasCapability(user, "CONSULTANT", projectId)
+          ? "consultant-start"
+          : "client-start"
+        : guide,
       steps: [
         ['[aria-label="Project sections"]', title, body],
         [
@@ -548,7 +854,7 @@ export function chapterFor(path: string, user: UserPrincipal): Chapter {
         [
           'main a[href^="/projects/"]',
           "Find the right revision",
-          "Check Drawings for the current release and Updates for news. In a project, choose Ask help to learn about the current section.",
+          "Check Drawings for the current release and Updates for news. In a project, choose Tour to learn about the current section.",
         ],
         [
           '[aria-label="Find a project"]',
@@ -604,7 +910,8 @@ export function tourRoutes(user: UserPrincipal) {
       hasCapability(user, "ADMIN"))
       ? ["/enquiries"]
       : []),
-    ...(hasCapability(user, "ADMIN") ? ["/people"] : []),
+    ...(hasCapability(user, "ADMIN") ? ["/people", "/projects/new"] : []),
+    ...(hasCapability(user, "OWNER") ? ["/performance"] : []),
     ...(hasCapability(user, "OWNER") || hasCapability(user, "ADMIN")
       ? ["/finance"]
       : []),

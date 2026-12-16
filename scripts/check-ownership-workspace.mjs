@@ -1,3 +1,4 @@
+import { chooseOption } from "./studio-picker.mjs";
 /** Local browser → canonical services in disposable workerd/D1. Never uses a hosted identity. */
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
@@ -57,12 +58,12 @@ try {
   const a = await pageFor("admin"), title = "Review courtyard ownership";
   await a.goto(base + "/waiting");
   await a.getByRole("button", { name: "Add task", exact: true }).click();
-  await a.getByLabel("New task project", { exact: true }).selectOption("journey_project");
-  await a.getByLabel("Suggested assignee", { exact: true }).selectOption("journey_staff");
+  await chooseOption(a.getByLabel("New task project", { exact: true }), "journey_project");
+  await chooseOption(a.getByLabel("Suggested assignee", { exact: true }), "journey_staff");
   await a.getByLabel("Task name", { exact: true }).fill(title);
   await a.getByLabel("New task due date", { exact: true }).fill("2026-12-08");
   await a.getByRole("button", { name: "More options", exact: true }).click();
-  await a.getByLabel("New task priority", { exact: true }).selectOption("HIGH");
+  await chooseOption(a.getByLabel("New task priority", { exact: true }), "HIGH");
   await a.getByRole("button", { name: "Close More options", exact: true }).click();
   await a.getByRole("button", { name: "Request assignment", exact: true }).click();
   await row(a, title).waitFor();
@@ -71,7 +72,7 @@ try {
   const requestedText = await row(a, title).innerText();
   check("Creator row shows requested person and date without generic Unassigned", requestedText.includes("Julia Fictional") && requestedText.includes("8 Dec 2026") && requestedText.includes("Awaiting confirmation") && !/\bunassigned\b/i.test(requestedText));
   check("Creation receipt explains manager confirmation", (await a.getByRole("status").allTextContents()).some(text => text.includes("Requested for Julia Fictional") && text.includes("Awaiting manager confirmation")));
-  check("Consecutive task creation retains selected person", await a.getByLabel("Suggested assignee", { exact: true }).inputValue() === "journey_staff");
+  check("Consecutive task creation retains selected person", await a.getByLabel("Suggested assignee", { exact: true }).getAttribute("value") === "journey_staff");
   await a.reload();
   await row(a, title).waitFor();
   check("Requested ownership survives a browser reload", (await row(a, title).innerText()).includes("Julia Fictional"));
@@ -96,7 +97,7 @@ try {
   const dialog = m.getByRole("dialog", { name: title, exact: true });
   await dialog.getByLabel("Assign to", { exact: true }).waitFor();
   const actionForm = dialog.locator("form").filter({ has: m.getByLabel("Move to or update", { exact: true }) });
-  check("Manager review is prefilled with the originally requested person and date", await dialog.getByLabel("Assign to", { exact: true }).inputValue() === "journey_staff" && await actionForm.getByLabel("Due date", { exact: true }).inputValue() === "2026-12-08");
+  check("Manager review is prefilled with the originally requested person and date", await dialog.getByLabel("Assign to", { exact: true }).getAttribute("value") === "journey_staff" && await actionForm.getByLabel("Due date", { exact: true }).inputValue() === "2026-12-08");
   await dialog.getByRole("button", { name: "Save change", exact: true }).click();
   await dialog.getByLabel("Assign to", { exact: true }).waitFor({ state: "hidden" });
   const confirmed = (await api("manager", `/api/tasks/${created.id}`)).data.task;
@@ -116,22 +117,22 @@ try {
   await a.reload();
   await row(a, "Urgent drawing follow-up").waitFor();
   await a.getByRole("button", { name: /^Filters(?: \(\d+\))?$/ }).click();
-  await a.getByLabel("Filter task priority", { exact: true }).selectOption("HIGH");
+  await chooseOption(a.getByLabel("Filter task priority", { exact: true }), "HIGH");
   await a.keyboard.press("Escape");
   await row(a, "Low priority review").waitFor({ state: "hidden" });
   check("Priority filtering narrows the visible canonical work", await row(a, title).isVisible() && await row(a, "Urgent drawing follow-up").count() === 0);
   // Clear through the explicit filter surface so this also checks the filter control remains reachable.
   await a.getByRole("button", { name: /^Filters(?: \(\d+\))?$/ }).click();
-  await a.getByLabel("Filter task priority", { exact: true }).selectOption("");
+  await chooseOption(a.getByLabel("Filter task priority", { exact: true }), "");
   await a.keyboard.press("Escape");
   await openDisplay(a);
-  await a.getByLabel("Sort tasks", { exact: true }).selectOption("PRIORITY");
+  await chooseOption(a.getByLabel("Sort tasks", { exact: true }), "PRIORITY");
   await closeDisplay(a);
   await row(a, "Low priority review").waitFor();
   const ordered = await a.locator('[data-child] button[aria-description]').allTextContents();
   check("Display sorts Urgent ahead of High and Low", ordered.findIndex(text => text.includes("Urgent drawing follow-up")) < ordered.findIndex(text => text.includes(title)) && ordered.findIndex(text => text.includes(title)) < ordered.findIndex(text => text.includes("Low priority review")));
   await openDisplay(a);
-  await a.getByLabel("Group tasks", { exact: true }).selectOption("PRIORITY");
+  await chooseOption(a.getByLabel("Group tasks", { exact: true }), "PRIORITY");
   await closeDisplay(a);
   const highGroup = a.getByRole("button", { name: /^high\s*1$/i });
   await highGroup.click();
@@ -141,7 +142,7 @@ try {
   await row(a, title).waitFor();
   await a.screenshot({ path: out + "/priority-groups-dark.png", fullPage: true });
   await openDisplay(a);
-  await a.getByLabel("Group tasks", { exact: true }).selectOption("NONE");
+  await chooseOption(a.getByLabel("Group tasks", { exact: true }), "NONE");
   await closeDisplay(a);
 
   if (await a.getByRole("button",{name:"Select tasks",exact:true}).count()) await a.getByRole("button",{name:"Select tasks",exact:true}).click();

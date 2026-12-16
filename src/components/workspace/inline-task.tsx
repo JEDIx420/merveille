@@ -1,4 +1,5 @@
 "use client";
+import { StudioDate } from "@/components/ui/studio-date";
 import * as Popover from "@radix-ui/react-popover";
 import { useState } from "react";
 import { useSession } from "@/components/session";
@@ -174,10 +175,12 @@ export function InlineTask({
                     </option>
                   ))}
                 </StudioSelect>
+              ) : field === "due" ? (
+                <StudioDate type="date" required={!personal} value={value} onValueChange={setValue} />
               ) : (
                 <input
-                  required={!personal || field === "title"}
-                  type={field === "due" ? "date" : "text"}
+                  required
+                  type="text"
                   maxLength={300}
                   value={value}
                   onChange={(e) => setValue(e.target.value)}
@@ -186,11 +189,11 @@ export function InlineTask({
             </Field>
             {field === "assignee" && (
               <Field label="Assignment due date">
-                <input
+                <StudioDate
                   type="date"
                   required
                   value={assignmentDate}
-                  onChange={(e) => setAssignmentDate(e.target.value)}
+                  onValueChange={setAssignmentDate}
                 />
               </Field>
             )}

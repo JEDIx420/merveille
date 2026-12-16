@@ -56,6 +56,7 @@ const audienceOptions: HelpAudience[] = [
   "Clients",
   "Consultants",
   "Administrators",
+  "Owners",
   "Lead intake",
 ];
 export default function HelpCentre() {
@@ -80,6 +81,7 @@ export default function HelpCentre() {
   const memberships = principal?.projectMemberships || [];
   const allowedAudience = new Set<HelpAudience>(["Everyone"]);
   if (roles.includes("ADMIN")) allowedAudience.add("Administrators");
+  if (roles.includes("OWNER")) allowedAudience.add("Owners");
   if (
     roles.some((r) => ["ADMIN", "OWNER"].includes(r)) ||
     principal?.intakeAccess
@@ -278,8 +280,7 @@ export default function HelpCentre() {
             })}
           </div>
           <p>
-            Already inside a project? Choose <b>Ask help</b> and then{" "}
-            <b>Tour this page</b> to explore its tools.
+            Already inside a project? Choose <b>Tour</b> at the top of any page to explore its tools.
           </p>
         </section>
       )}

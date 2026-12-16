@@ -1,4 +1,5 @@
 "use client";
+import { StudioSelect } from "@/components/workspace/view-controls";
 import { LoadingState } from "@/components/ui";
 import { PermissionGate } from "@/components/permission-gate";
 import { cx } from "@/components/utilities";
@@ -779,7 +780,7 @@ export default function ArchivePage() {
             <form onSubmit={handleSettleInvoice} className={cx("space-y-3")}>
               <label>
                 Confirmed receipt
-                <select
+                <StudioSelect
                   required
                   value={settleReceiptId}
                   onChange={(e) => setSettleReceiptId(e.target.value)}
@@ -793,7 +794,7 @@ export default function ArchivePage() {
                       — {formatRupees(r.amount_minor)}
                     </option>
                   ))}
-                </select>
+                </StudioSelect>
               </label>
               <p className="muted">
                 Settlement allocates an existing confirmed receipt. It does not

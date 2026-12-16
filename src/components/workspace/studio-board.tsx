@@ -1,4 +1,5 @@
 "use client";
+import { StudioSelect } from "@/components/workspace/view-controls";
 import { useState } from "react";
 import {
   DragDropProvider,
@@ -235,7 +236,7 @@ function Card({
         </div>
       )}
       {!disabled && (
-        <select
+        <StudioSelect
           aria-label={`Move ${t.title}`}
           value={t.status}
           onChange={(e) => move(t, e.target.value)}
@@ -247,7 +248,7 @@ function Card({
                 {l}
               </option>
             ))}
-        </select>
+        </StudioSelect>
       )}
     </motion.article>
   );

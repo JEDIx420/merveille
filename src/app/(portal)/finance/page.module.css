@@ -156,7 +156,7 @@
   color: var(--ui-text-secondary);
   font-size: var(--type-small);
 }
-.filter select {
+.filter [data-studio-select] {
   font-size: inherit;
   width: min(240px, 100%);
 }
@@ -223,7 +223,7 @@
   .page details {
     padding: 2px 14px;
   }
-  .filter select {
+  .filter [data-studio-select] {
     font-size: 1rem;
   }
 }

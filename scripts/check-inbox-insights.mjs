@@ -1,3 +1,4 @@
+import { chooseOption } from "./studio-picker.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -39,8 +40,8 @@ try {
  await a.getByRole("heading",{name:"No saved updates"}).waitFor();
  await a.getByRole("button",{name:/^Unread \(/}).click();
  await button("Filter Inbox").click();
- await a.getByLabel("Order updates",{exact:true}).selectOption("oldest");
- await a.getByLabel("Inbox project",{exact:true}).selectOption({index:1});
+ await chooseOption(a.getByLabel("Order updates",{exact:true}), "oldest");
+ await chooseOption(a.getByLabel("Inbox project",{exact:true}), {index:1});
  await button("Review needed").click();
  await button("Done").click();
  await a.getByRole("heading",{name:"No matching updates"}).waitFor();
@@ -78,12 +79,12 @@ try {
   await m.getByRole("heading",{name:"Confirm assignments",exact:true}).isVisible() &&
   await m.getByRole("heading",{name:"Assignment queue",exact:true}).isVisible() &&
   await m.getByRole("region",{name:"Seven-day deadline outlook"}).count()===0);
- await m.getByLabel("More insight views").selectOption("WEEK");
+ await chooseOption(m.getByLabel("More insight views"), "WEEK");
  await m.getByRole("heading",{name:"No tasks in this view",exact:true}).waitFor();
  check("Empty views remain accessible and the chosen view is addressable",new URL(m.url()).searchParams.get("view")==="WEEK");
  await m.getByRole("button",{name:/^Assignment requests/}).click();check("Assignment lens retains the requested work and manager next step",await m.getByRole("button",{name:"Review assignment",exact:true}).isVisible());
  await m.getByRole("button",{name:"Review assignment",exact:true}).click();await m.getByRole("dialog").waitFor();await m.getByRole("dialog").getByLabel("Assign to",{exact:true}).waitFor();
- check("Insight action opens actual prefilled manager confirmation",await m.getByRole("dialog").getByLabel("Assign to",{exact:true}).inputValue()==="journey_staff");await m.getByRole("button",{name:"Close dialog",exact:true}).click();
+ check("Insight action opens actual prefilled manager confirmation",await m.getByRole("dialog").getByLabel("Assign to",{exact:true}).getAttribute("value")==="journey_staff");await m.getByRole("button",{name:"Close dialog",exact:true}).click();
  const s=await pageFor("staff");await s.goto(base+"/insights");await s.getByRole("button",{name:"Resolve courtyard dimensions",exact:true}).waitFor();
  check("Recipient insights show overdue assigned work with a concrete next step",await s.getByRole("article").filter({hasText:"Resolve courtyard dimensions"}).getByText(/days overdue\. Update progress/).isVisible());
  await s.getByRole("button",{name:/^Overdue/}).click();check("Overdue insight is named and filters out unconfirmed assignment dates",await s.getByRole("button",{name:"Resolve courtyard dimensions",exact:true}).isVisible()&&await s.getByRole("button",{name:"Prepare courtyard review",exact:true}).count()===0);
@@ -107,7 +108,7 @@ try {
  await s.getByRole("region",{name:"My work by project"}).getByRole("button",{name:/Courtyard House/}).click();
  await work.getByRole("button",{name:"Resolve courtyard dimensions",exact:true}).waitFor();
  check("Project drilldown clears a selected day and includes the rest of the open project work",
-  await work.getByLabel("Filter insights by project").inputValue()==="journey_project" &&
+  await work.getByLabel("Filter insights by project").getAttribute("value")==="journey_project" &&
   await work.getByRole("button",{name:"Prepare courtyard review",exact:true}).isVisible());
  await s.screenshot({path:out+"/insights-calendar.png",fullPage:true,animations:"disabled"});
  // Reproduce an inbox-independent queue with a single manager and no confirmed dates.
@@ -156,11 +157,11 @@ try {
  await a.goto(base+"/help?article=inbox");await a.getByRole("heading",{name:/Inbox/}).waitFor();await a.screenshot({path:out+"/help-dark.png",fullPage:true,animations:"disabled"});
  for(const theme of ["dark","light"]){const p=await pageFor("admin",theme,390);for(const path of ["/notifications","/insights","/help?article=assignment","/waiting"]){await p.goto(base+path);await p.getByRole("heading",{level:1}).waitFor();await p.waitForTimeout(300);if(path==="/notifications"){await p.getByRole("button",{name:"All activity",exact:true}).click();await p.getByRole("heading",{name:"Resolve courtyard dimensions",exact:true}).waitFor();check(`${theme} mobile Inbox preserves the named task and context`,await p.getByRole('article').getByText("Check the west courtyard measurements against the latest structural plan.",{exact:true}).isVisible());
   const picker=p.getByLabel("Choose an update",{exact:true});
-  await picker.selectOption({index:1});
+  await chooseOption(picker, {index:1});
   await p.getByRole("heading",{name:"Check entrance levels",exact:true}).waitFor();
   check(`${theme} mobile Inbox picker opens the second update with its actual context`,
     await p.getByRole("article").getByText("Verify the ramp slope against the survey.",{exact:true}).isVisible());
-  await picker.selectOption({index:0});
+  await chooseOption(picker, {index:0});
  }if(path.startsWith("/help"))check(`${theme} mobile Help guide cards do not overlap`,await p.getByRole("complementary",{name:"Help article index"}).locator("button").evaluateAll(nodes=>nodes.every((el,i)=>i===0||el.getBoundingClientRect().top>=nodes[i-1].getBoundingClientRect().bottom-1)));check(`${theme} mobile ${path} uses readable input sizes`,await p.locator("input,select,textarea").evaluateAll(nodes=>nodes.filter(el=>el.getClientRects().length).every(el=>parseFloat(getComputedStyle(el).fontSize)>=16)));check(`${theme} mobile ${path} has no horizontal overflow`,await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await p.screenshot({path:out+`/${theme}-${path.split('?')[0].slice(1)}-390.png`,fullPage:true,animations:"disabled"});}await p.context().close();}
  console.log(JSON.stringify({passed:results.length}));
 } finally {await fs.writeFile(out+"/results.json",JSON.stringify(results,null,2));await browser.close();}

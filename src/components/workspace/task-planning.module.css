@@ -75,7 +75,7 @@
   .linkRow { flex-wrap:wrap; }
 }
 @media(max-width:700px) {
-  .timeline .toolbar input,.panel :is(select,input[type=date]) { max-width:100%; min-height:44px; font-size:var(--type-input-mobile); }
+  .timeline .toolbar input,.panel :is([data-studio-select],input[type=date]) { max-width:100%; min-height:44px; font-size:var(--type-input-mobile); }
   .timeline :is(a,button),.linkRow >button { min-height:44px; }
   .linkRow >button { min-width:44px; }
   .tabs { gap:2px; }

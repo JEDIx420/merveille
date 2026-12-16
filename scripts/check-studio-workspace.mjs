@@ -1,3 +1,4 @@
+import { chooseOption } from "./studio-picker.mjs";
 /** Isolated fictional browser harness. Never supplies an identity to a hosted deployment. */
 import { chromium } from "playwright";
 import fs from "node:fs/promises";
@@ -454,7 +455,7 @@ try {
     );
     await page.keyboard.press("ArrowRight");
     await page.getByRole("tab", { name: "Board", exact: true }).click();
-    await page.getByLabel(`Move ${task.title}`).selectOption("COMPLETED");
+    await chooseOption(page.getByLabel(`Move ${task.title}`), "COMPLETED");
     await page
       .getByRole("status")
       .filter({ hasText: `Completed: ${task.title}` })
@@ -498,9 +499,8 @@ try {
       .getByText("Ready for the next review.", { exact: true })
       .waitFor();
     await check("comments persist after panel refresh");
-    await page
-      .getByLabel("Move to or update", { exact: true })
-      .selectOption("REOPEN");
+    await chooseOption(page
+      .getByLabel("Move to or update", { exact: true }), "REOPEN");
     await page
       .getByLabel("Reason", { exact: true })
       .fill("Need to coordinate north wall");
@@ -718,10 +718,9 @@ try {
     // Grouping applies to List. The previous part of this journey saved Board.
     await page.getByRole("tab", { name: "List", exact: true }).click();
     await page.getByRole("button", { name: "Display", exact: true }).click();
-    await page.getByLabel("Group tasks", {exact:true}).selectOption("STATUS");
-    await page
-      .getByLabel("Task density", { exact: true })
-      .selectOption("COMPACT");
+    await chooseOption(page.getByLabel("Group tasks", {exact:true}), "STATUS");
+    await chooseOption(page
+      .getByLabel("Task density", { exact: true }), "COMPACT");
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Saved views", exact: true }).click();
     await page
@@ -738,9 +737,8 @@ try {
       .getByRole("button", { name: "Create rule", exact: true })
       .click();
     await page.getByRole("button", { name: /Weekly site review/ }).click();
-    await page
-      .getByLabel("Assign to", { exact: true })
-      .selectOption(principal.id);
+    await chooseOption(page
+      .getByLabel("Assign to", { exact: true }), principal.id);
     await page.getByRole("button", { name: "Test rule", exact: true }).click();
     await page.getByText("Schedule checked", { exact: true }).waitFor();
     await check(
