@@ -885,42 +885,44 @@ export default function ChangesPage() {
 
                     {/* Revision allowed when already estimated */}
                     {activeChange.currentVersion && (
-                      <ProjectMutation>
-                        <button
-                          onClick={() => {
-                            setEstScope(
-                              activeChange.currentVersion?.scope_summary || "",
-                            );
-                            setEstPrice(
-                              activeChange.currentVersion?.price_minor
-                                ? (
-                                    activeChange.currentVersion.price_minor /
-                                    100
-                                  ).toString()
-                                : "",
-                            );
-                            setEstAdvance(
-                              activeChange.currentVersion
-                                ?.required_prework_payment_minor
-                                ? (
-                                    activeChange.currentVersion
-                                      .required_prework_payment_minor / 100
-                                  ).toString()
-                                : "",
-                            );
-                            setEstDays(
-                              activeChange.currentVersion?.schedule_impact_days?.toString() ||
-                                "0",
-                            );
-                            setShowReviseModal(true);
-                          }}
-                          className={cx(
-                            "px-3 py-2 border border-stone-300 text-stone-700 text-xs font-sans hover:bg-stone-50 uppercase tracking-wider",
-                          )}
-                        >
-                          Revise Scope / Price (Invalidates Prior Consent)
-                        </button>
-                      </ProjectMutation>
+                      <PermissionGate projectId={projectId} roles={["MANAGER"]}>
+                        <ProjectMutation>
+                          <button
+                            onClick={() => {
+                              setEstScope(
+                                activeChange.currentVersion?.scope_summary || "",
+                              );
+                              setEstPrice(
+                                activeChange.currentVersion?.price_minor
+                                  ? (
+                                      activeChange.currentVersion.price_minor /
+                                      100
+                                    ).toString()
+                                  : "",
+                              );
+                              setEstAdvance(
+                                activeChange.currentVersion
+                                  ?.required_prework_payment_minor
+                                  ? (
+                                      activeChange.currentVersion
+                                        .required_prework_payment_minor / 100
+                                    ).toString()
+                                  : "",
+                              );
+                              setEstDays(
+                                activeChange.currentVersion?.schedule_impact_days?.toString() ||
+                                  "0",
+                              );
+                              setShowReviseModal(true);
+                            }}
+                            className={cx(
+                              "px-3 py-2 border border-stone-300 text-stone-700 text-xs font-sans hover:bg-stone-50 uppercase tracking-wider",
+                            )}
+                          >
+                            Revise Scope / Price (Invalidates Prior Consent)
+                          </button>
+                        </ProjectMutation>
+                      </PermissionGate>
                     )}
                   </div>
                 </div>
@@ -1101,29 +1103,31 @@ export default function ChangesPage() {
                     )}
                   </div>
 
-                  <form
-                    onSubmit={handleAddComment}
-                    className={cx("flex gap-2")}
-                  >
-                    <input
-                      type="text"
-                      required
-                      value={commentText}
-                      onChange={(e) => setCommentText(e.target.value)}
-                      placeholder="Add comment, specification clarification, or consultant note..."
-                      className={cx(
-                        "flex-1 px-3 py-2 border border-stone-300 text-xs font-sans",
-                      )}
-                    />
-                    <button
-                      type="submit"
-                      className={cx(
-                        "px-4 py-2 bg-stone-900 text-white text-xs font-sans hover:bg-stone-800",
-                      )}
+                  <ProjectMutation>
+                    <form
+                      onSubmit={handleAddComment}
+                      className={cx("flex gap-2")}
                     >
-                      Post Comment
-                    </button>
-                  </form>
+                      <input
+                        type="text"
+                        required
+                        value={commentText}
+                        onChange={(e) => setCommentText(e.target.value)}
+                        placeholder="Add comment, specification clarification, or consultant note..."
+                        className={cx(
+                          "flex-1 px-3 py-2 border border-stone-300 text-xs font-sans",
+                        )}
+                      />
+                      <button
+                        type="submit"
+                        className={cx(
+                          "px-4 py-2 bg-stone-900 text-white text-xs font-sans hover:bg-stone-800",
+                        )}
+                      >
+                        Post Comment
+                      </button>
+                    </form>
+                  </ProjectMutation>
                 </div>
               </div>
             )}

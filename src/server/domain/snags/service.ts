@@ -726,8 +726,15 @@ export class SnagsService {
       throw new AuthorizationError("Comment text is required", "INVALID_INPUT");
     }
 
-    const canInternal = canReadInternalNotes(principal, snag.project_id);
-    const isInternal = Boolean(params.isInternalOnly && canInternal);
+    const isInternal = Boolean(params.isInternalOnly);
+    if (!canReadInternalNotes(principal, snag.project_id)) {
+      if (!snag.is_client_shared && snag.reported_by_user_id !== principal.id)
+        throw new AuthorizationError("Site issue not found.", "NOT_FOUND");
+      if (isInternal)
+        throw new AuthorizationError(
+          "Only project staff can post internal comments.",
+        );
+    }
 
     const commentId = generateId("snc");
     const now = Date.now();

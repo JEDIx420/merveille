@@ -129,6 +129,14 @@ const photoDemo = {
     outstandingBalanceMinor: 200000,
   },
 };
+const issue = {
+  id: "issue",
+  title: "Loose tile",
+  status: "OPEN",
+  created_at: Date.now(),
+  events: [],
+  comments: [],
+};
 try {
   for (const [theme, width, role, archived] of [
     ["light", 1440, "MAIN_CLIENT", false],
@@ -188,6 +196,19 @@ try {
           stages,
         };
       else if (path.endsWith("/client-overview")) json = photoDemo;
+      else if (path.endsWith("/demo/updates"))
+        json = { updates: [], internalNotes: [] };
+      else if (path.endsWith("/demo/drawings")) json = { drawings: [] };
+      else if (path.endsWith("/demo/snags")) json = { snags: [issue] };
+      else if (path === "/api/snags/issue") json = { snag: issue };
+      else if (path.endsWith("/demo/files"))
+        json = {
+          files: [{
+            id: "brief", file_name: "Project brief.pdf", file_class: "PDF",
+            reference_type: "GENERAL", is_referenced: 0, created_at: Date.now(),
+            size_bytes: 1234,
+          }],
+        };
       else if (path.endsWith("/permits")) {
         if (failPermit) {
           failPermit = false;
@@ -305,6 +326,7 @@ try {
               .last()
               .waitFor();
             assert(requests.includes("/api/changes/covered"));
+            assert.equal(await page.getByText(/Revise Scope/i).count(), 0);
           } else {
             const panel = page.getByRole("region", {
               name: "Opened from your project",
@@ -352,6 +374,23 @@ try {
         await page.goto(base + "/projects/demo/selections?item=unavailable");
         await openText(/no longer available/);
         assert.equal(await page.getByText(/Request Selection/).count(), 0);
+      }
+      await page.goto(base + "/projects/demo/updates");
+      await open("No published updates yet.");
+      assert.equal(await page.getByText(/Add Update|Private Note|Internal Notes/i).count(), 0);
+      await shot("updates");
+      await page.goto(base + "/projects/demo/drawings");
+      await open("Plans appear here once your project manager releases them.");
+      assert.equal(await page.getByText(/assigned review versions/i).count(), 0);
+      await page.goto(base + "/projects/demo/documents");
+      await open("Project brief.pdf");
+      assert.equal(await page.getByRole("button", { name: "Delete" }).count(), 0);
+      assert.equal(await page.getByText(/Mark Internal Practice Only/i).count(), 0);
+      if (!archived) {
+        await open("Upload File");
+        await page.goto(base + "/projects/demo/snags");
+        await open("Post Comment");
+        assert.equal(await page.getByText(/Internal Practice Only/i).count(), 0);
       }
       assert(
         !requests.some(

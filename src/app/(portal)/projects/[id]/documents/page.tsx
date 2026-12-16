@@ -4,7 +4,7 @@ import { LoadingState } from "@/components/ui";
 import { ProjectMutation } from "@/components/project-mutation";
 import { useProject } from "@/components/project-context";
 import { useSession } from "@/components/session";
-import { hasCapability } from "@/server/auth/principal";
+import { canReadInternalNotes, hasCapability } from "@/server/auth/policy";
 import { cx } from "@/components/utilities";
 import { Dialog, FilePreview, readResponse } from "@/components/ui";
 import layout from "./page.module.css";
@@ -40,6 +40,10 @@ export default function ProjectDocumentsPage({
   const archived = project?.is_archived === 1 || project?.status === "ARCHIVED";
   const settlementUpload = archived && hasCapability(principal, "ADMIN");
   const { id: projectId } = use(params);
+  const canUploadInternal = canReadInternalNotes(principal, projectId);
+  const canDelete =
+    hasCapability(principal, "ADMIN") ||
+    hasCapability(principal, "MANAGER", projectId);
   const [files, setFiles] = useState<ProjectFile[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -117,6 +121,10 @@ export default function ProjectDocumentsPage({
   async function handleUploadSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedFile) return;
+    if (!canUploadInternal && (isInternalOnly || referenceType === "DRAWING")) {
+      setError("Your access has changed. Refresh this page before uploading.");
+      return;
+    }
 
     setUploading(true);
     setError("");
@@ -359,7 +367,9 @@ export default function ProjectDocumentsPage({
                   <option value="FEASIBILITY">
                     Feasibility Assessment Attachment
                   </option>
-                  <option value="DRAWING">Architectural Drawing Draft</option>
+                  {canUploadInternal && (
+                    <option value="DRAWING">Architectural Drawing Draft</option>
+                  )}
                 </StudioSelect>
               </div>
 
@@ -388,17 +398,19 @@ export default function ProjectDocumentsPage({
                 </StudioSelect>
               </div>
 
-              <div className={cx(layout.block19)}>
-                <label className={cx(layout.block20)}>
-                  <input
-                    type="checkbox"
-                    checked={isInternalOnly}
-                    onChange={(e) => setIsInternalOnly(e.target.checked)}
-                    disabled={uploading}
-                  />
-                  Mark Internal Practice Only (Hide from Client)
-                </label>
-              </div>
+              {canUploadInternal && !settlementUpload && (
+                <div className={cx(layout.block19)}>
+                  <label className={cx(layout.block20)}>
+                    <input
+                      type="checkbox"
+                      checked={isInternalOnly}
+                      onChange={(e) => setIsInternalOnly(e.target.checked)}
+                      disabled={uploading}
+                    />
+                    Mark Internal Practice Only (Hide from Client)
+                  </label>
+                </div>
+              )}
             </div>
 
             {/* Upload Progress Bar */}
@@ -584,16 +596,19 @@ export default function ProjectDocumentsPage({
                     Download
                   </a>
 
-                  {file.is_referenced === 0 && (
-                    <ProjectMutation>
-                      <button
-                        onClick={() => handleDelete(file)}
-                        className={cx(layout.block57)}
-                      >
-                        Delete
-                      </button>
-                    </ProjectMutation>
-                  )}
+                  {canDelete &&
+                    file.is_referenced === 0 &&
+                    file.reference_type !== "DRAWING" &&
+                    file.reference_type !== "INVOICE" && (
+                      <ProjectMutation>
+                        <button
+                          onClick={() => handleDelete(file)}
+                          className={cx(layout.block57)}
+                        >
+                          Delete
+                        </button>
+                      </ProjectMutation>
+                    )}
                 </div>
               </div>
             );

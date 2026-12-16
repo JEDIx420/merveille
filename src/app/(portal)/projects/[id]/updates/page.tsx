@@ -5,7 +5,8 @@ import { ProjectMutation } from "@/components/project-mutation";
 import { cx } from "@/components/utilities";
 import { Dialog, readResponse } from "@/components/ui";
 import { ManualWhatsAppShare } from "@/components/manual-whatsapp-share";
-import { useProject } from "@/components/project-context";
+import { useSession } from "@/components/session";
+import { canPublishProjectUpdates, canReadInternalNotes } from "@/server/auth/policy";
 import layout from "./page.module.css";
 import { useFeedback } from "@/components/ui";
 
@@ -37,6 +38,7 @@ interface ProjectUpdate {
   body_text?: string;
   observed_date?: string;
   published_at?: number;
+  version_number?: number;
   author_name?: string;
   is_retracted?: number;
   current_published_version_id?: string;
@@ -63,6 +65,9 @@ export default function UpdatesPage() {
   const feedback = useFeedback();
   const params = useParams();
   const projectId = params?.id as string;
+  const { principal } = useSession();
+  const internal = canReadInternalNotes(principal, projectId);
+  const reviewer = canPublishProjectUpdates(principal, projectId);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -236,25 +241,25 @@ export default function UpdatesPage() {
             ← Back to Project Overview
           </a>
           <h1 className={cx(["text-display", layout.block5].join(" "))}>
-            Project Updates & Progress Feed
+            Project updates
           </h1>
           <p className={cx(["text-muted", layout.block6].join(" "))}>
-            Site milestones, design progress, and verified project observations.
+            {internal
+              ? "Prepare updates for review and keep working notes with the team."
+              : "Follow design progress and site visits shared by your project manager."}
           </p>
         </div>
 
-        <div className={cx(layout.block7)}>
+        {internal && (
           <ProjectMutation>
-            <button
-              data-tour="update-add"
-              onClick={() => setShowAddUpdateModal(true)}
-              className={cx(["btn-primary", layout.block8].join(" "))}
-            >
-              + Add Update
-            </button>
-          </ProjectMutation>
-          {internalNotes !== undefined && (
-            <ProjectMutation>
+            <div className={cx(layout.block7)}>
+              <button
+                data-tour="update-add"
+                onClick={() => setShowAddUpdateModal(true)}
+                className={cx(["btn-primary", layout.block8].join(" "))}
+              >
+                + Add Update
+              </button>
               <button
                 data-tour="private-note"
                 onClick={() => setShowAddNoteModal(true)}
@@ -262,55 +267,57 @@ export default function UpdatesPage() {
               >
                 + Private Note
               </button>
-            </ProjectMutation>
-          )}
-        </div>
+            </div>
+          </ProjectMutation>
+        )}
       </div>
 
       {error && <div className={cx(layout.block10)}>{error}</div>}
 
       {/* Tabs */}
-      <div className={cx(layout.block11)}>
-        <button
-          onClick={() => setActiveTab("FEED")}
-          style={{
-            borderBottom:
-              activeTab === "FEED"
-                ? "2px solid var(--ui-action)"
-                : "2px solid transparent",
-            fontWeight: activeTab === "FEED" ? 600 : 400,
-            color:
-              activeTab === "FEED"
-                ? "var(--ui-action)"
-                : "var(--ui-text-muted)",
-          }}
-          className={cx(layout.block12)}
-        >
-          Updates Feed
-        </button>
-        {internalNotes.length > 0 && (
+      {internal && (
+        <div className={cx(layout.block11)}>
           <button
-            onClick={() => setActiveTab("INTERNAL_NOTES")}
+            onClick={() => setActiveTab("FEED")}
             style={{
               borderBottom:
-                activeTab === "INTERNAL_NOTES"
+                activeTab === "FEED"
                   ? "2px solid var(--ui-action)"
                   : "2px solid transparent",
-              fontWeight: activeTab === "INTERNAL_NOTES" ? 600 : 400,
+              fontWeight: activeTab === "FEED" ? 600 : 400,
               color:
-                activeTab === "INTERNAL_NOTES"
+                activeTab === "FEED"
                   ? "var(--ui-action)"
                   : "var(--ui-text-muted)",
             }}
-            className={cx(layout.block13)}
+            className={cx(layout.block12)}
           >
-            Internal Notes ({internalNotes.length})
+            Updates Feed
           </button>
-        )}
-      </div>
+          {internalNotes.length > 0 && (
+            <button
+              onClick={() => setActiveTab("INTERNAL_NOTES")}
+              style={{
+                borderBottom:
+                  activeTab === "INTERNAL_NOTES"
+                    ? "2px solid var(--ui-action)"
+                    : "2px solid transparent",
+                fontWeight: activeTab === "INTERNAL_NOTES" ? 600 : 400,
+                color:
+                  activeTab === "INTERNAL_NOTES"
+                    ? "var(--ui-action)"
+                    : "var(--ui-text-muted)",
+              }}
+              className={cx(layout.block13)}
+            >
+              Internal Notes ({internalNotes.length})
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Feed Tab */}
-      {activeTab === "FEED" && (
+      {(activeTab === "FEED" || !internal) && (
         <div>
           {updates.length === 0 ? (
             <div className={cx(layout.block14)}>
@@ -318,8 +325,9 @@ export default function UpdatesPage() {
                 No published updates yet.
               </p>
               <p className={cx(["text-muted", layout.block16].join(" "))}>
-                Staff draft and manager review workflow ensures verified
-                outward-facing updates.
+                {internal
+                  ? "Draft an update and send it to the project manager for review."
+                  : "New reports and photos will appear here when your project manager shares them."}
               </p>
             </div>
           ) : (
@@ -367,7 +375,7 @@ export default function UpdatesPage() {
                             kind: "PUBLISHED_UPDATE",
                             projectName: `Project ${projectId}`,
                             title: item.title || publishedVersion?.title || "Update",
-                            revisionLabel: `V${publishedVersion?.version_number || 1}`,
+                            revisionLabel: `V${item.version_number || publishedVersion?.version_number || 1}`,
                             releasedAt: item.published_at || publishedVersion?.published_at || Date.now(),
                             approvedSummary: item.body_text || publishedVersion?.body_text || "",
                             authenticatedPath: `/projects/${projectId}/updates`,
@@ -381,14 +389,16 @@ export default function UpdatesPage() {
                       <div className={cx(layout.block24)}>
                         {item.attachments.map((att) => (
                           <div key={att.id} className={cx(layout.block25)}>
-                            <span>📎 {att.file_name}</span>
+                            <a href={`/api/files/${encodeURIComponent(att.id)}/download`}>
+                              {att.file_name}
+                            </a>
                           </div>
                         ))}
                       </div>
                     )}
 
                     {/* Internal version controls if present */}
-                    {isInternalFormat && item.versions && (
+                    {internal && isInternalFormat && item.versions && (
                       <div className={cx(layout.block26)}>
                         <p className={cx(layout.block27)}>
                           Review & Version History (Internal Staff Only)
@@ -418,7 +428,7 @@ export default function UpdatesPage() {
                                     </button>
                                   </ProjectMutation>
                                 )}
-                                {ver.status === "IN_REVIEW" && (
+                                {reviewer && ver.status === "IN_REVIEW" && (
                                   <>
                                     <ProjectMutation>
                                       <button
@@ -461,7 +471,7 @@ export default function UpdatesPage() {
       )}
 
       {/* Internal Notes Tab */}
-      {activeTab === "INTERNAL_NOTES" && (
+      {internal && activeTab === "INTERNAL_NOTES" && (
         <div className={cx(layout.block35)}>
           <div className={cx(layout.block36)}>
             🔒 <strong>Strictly Private:</strong> Internal notes are accessible
@@ -486,7 +496,7 @@ export default function UpdatesPage() {
       )}
 
       {/* Add Update Modal */}
-      {showAddUpdateModal && (
+      {internal && showAddUpdateModal && (
         <Dialog
           title="New Project Update"
           onClose={() => setShowAddUpdateModal(false)}
@@ -558,7 +568,7 @@ export default function UpdatesPage() {
       )}
 
       {/* Add Internal Note Modal */}
-      {showAddNoteModal && (
+      {internal && showAddNoteModal && (
         <Dialog
           title="New Private Internal Note"
           onClose={() => setShowAddNoteModal(false)}
@@ -626,7 +636,7 @@ export default function UpdatesPage() {
       )}
 
       {/* Review Modal */}
-      {showReviewModal && (
+      {reviewer && showReviewModal && (
         <Dialog
           title="Review details"
           onClose={() => setShowReviewModal(false)}

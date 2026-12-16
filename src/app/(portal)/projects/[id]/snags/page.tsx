@@ -4,6 +4,8 @@ import { StudioSelect } from "@/components/workspace/view-controls";
 import { LoadingState } from "@/components/ui";
 import { ProjectMutation } from "@/components/project-mutation";
 import { PermissionGate } from "@/components/permission-gate";
+import { useSession } from "@/components/session";
+import { canReadInternalNotes, hasCapability } from "@/server/auth/policy";
 import { cx } from "@/components/utilities";
 import { Dialog, readResponse } from "@/components/ui";
 import { useFeedback } from "@/components/ui";
@@ -76,6 +78,9 @@ export default function SnagsPage() {
   const feedback = useFeedback();
   const params = useParams();
   const projectId = params?.id as string;
+  const { principal } = useSession();
+  const canCommentInternally = canReadInternalNotes(principal, projectId);
+  const canTriage = hasCapability(principal, "MANAGER", projectId);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -101,11 +106,12 @@ export default function SnagsPage() {
 
   const [participants, setParticipants] = useState<any[]>([]);
   useEffect(() => {
+    if (!canTriage) return;
     fetch(`/api/projects/${projectId}/participants`)
       .then(readResponse)
       .then((d) => setParticipants(d.participants || []))
       .catch((e) => setError(e.message));
-  }, [projectId]);
+  }, [projectId, canTriage]);
   const [triageAssigneeId, setTriageAssigneeId] = useState("");
   const [triageTargetDate, setTriageTargetDate] = useState("");
   const [triageSeverity, setTriageSeverity] = useState<
@@ -332,6 +338,10 @@ export default function SnagsPage() {
   const handleAddComment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedSnagId || !commentText.trim()) return;
+    if (commentInternal && !canCommentInternally) {
+      feedback.notify("You no longer have access to post an internal comment.");
+      return;
+    }
     try {
       const res = await fetch(`/api/projects/${projectId}/snags`, {
         method: "POST",
@@ -950,40 +960,44 @@ export default function SnagsPage() {
                     )}
                   </div>
 
-                  <form onSubmit={handleAddComment} className={cx("space-y-2")}>
-                    <input
-                      type="text"
-                      required
-                      value={commentText}
-                      onChange={(e) => setCommentText(e.target.value)}
-                      placeholder="Add comment..."
-                      className={cx(
-                        "w-full px-3 py-2 border border-stone-300 text-xs font-sans",
-                      )}
-                    />
-                    <div className={cx("flex items-center justify-between")}>
-                      <label
+                  <ProjectMutation>
+                    <form onSubmit={handleAddComment} className={cx("space-y-2")}>
+                      <input
+                        type="text"
+                        required
+                        value={commentText}
+                        onChange={(e) => setCommentText(e.target.value)}
+                        placeholder="Add comment..."
                         className={cx(
-                          "flex items-center gap-2 text-xs text-stone-600 font-sans cursor-pointer",
+                          "w-full px-3 py-2 border border-stone-300 text-xs font-sans",
                         )}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={commentInternal}
-                          onChange={(e) => setCommentInternal(e.target.checked)}
-                        />
-                        Internal Practice Only (Hidden from client)
-                      </label>
-                      <button
-                        type="submit"
-                        className={cx(
-                          "px-4 py-1.5 bg-stone-900 text-white text-xs font-sans hover:bg-stone-800",
+                      />
+                      <div className={cx("flex items-center justify-between")}>
+                        {canCommentInternally && (
+                          <label
+                            className={cx(
+                              "flex items-center gap-2 text-xs text-stone-600 font-sans cursor-pointer",
+                            )}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={commentInternal}
+                              onChange={(e) => setCommentInternal(e.target.checked)}
+                            />
+                            Internal Practice Only (Hidden from client)
+                          </label>
                         )}
-                      >
-                        Post Comment
-                      </button>
-                    </div>
-                  </form>
+                        <button
+                          type="submit"
+                          className={cx(
+                            "px-4 py-1.5 bg-stone-900 text-white text-xs font-sans hover:bg-stone-800",
+                          )}
+                        >
+                          Post Comment
+                        </button>
+                      </div>
+                    </form>
+                  </ProjectMutation>
                 </div>
               </div>
             )}

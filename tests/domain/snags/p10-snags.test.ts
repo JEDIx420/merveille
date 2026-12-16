@@ -204,6 +204,30 @@ describe("Phase 10: Site Issues, Snag Resolution, and Verification Controls", ()
       .run();
   });
 
+  it("rejects private client comments without turning them into shared comments", async () => {
+    const issue = await SnagsService.reportSnag(db, clientUser, {
+      projectId: testProjectId,
+      title: "Window latch",
+      description: "The latch is stiff.",
+      locationArea: "Study",
+    });
+    await expect(
+      SnagsService.addComment(db, clientUser, {
+        snagId: issue.id,
+        commentText: "Do not publish",
+        isInternalOnly: true,
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await SnagsService.addComment(db, clientUser, {
+      snagId: issue.id,
+      commentText: "Please check the latch",
+    });
+    const detail = await SnagsService.getSnag(db, managerUser, issue.id);
+    expect(detail.comments).toMatchObject([
+      { comment_text: "Please check the latch", is_internal_only: 0 },
+    ]);
+  });
+
   // ---------------------------------------------------------------------------
   // AC-044 — Snag resolution needs verification
   // ---------------------------------------------------------------------------
@@ -322,6 +346,13 @@ describe("Phase 10: Site Issues, Snag Resolution, and Verification Controls", ()
       internalNotes:
         "Contractor negligence; backcharge full amount to tiling team invoice.",
     });
+
+    await expect(
+      SnagsService.addComment(db, clientUser, {
+        snagId: internalSnag.id,
+        commentText: "Cannot comment on an unshared site issue",
+      }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
 
     // 2. Create a shared snag (is_client_shared = 1) with confidential cost note and internal comments
     const sharedSnag = await SnagsService.reportSnag(db, staffUser, {

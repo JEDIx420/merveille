@@ -438,7 +438,9 @@ export default function Drawings({
               description={
                 author
                   ? "Add a drawing to start its revision and review history."
-                  : "Released drawings and your assigned review versions will appear here."
+                  : consultant
+                    ? "Released drawings and revisions assigned to you for review will appear here."
+                    : "Plans appear here once your project manager releases them."
               }
             />
           </div>
