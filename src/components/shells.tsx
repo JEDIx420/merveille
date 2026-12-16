@@ -35,7 +35,6 @@ import {
   ErrorState,
   FeedbackProvider,
   Badge,
-  readResponse,
 } from "./ui";
 import styles from "./shell.module.css";
 import { Avatar, ProjectMark } from "./workspace/studio-controls";
@@ -413,7 +412,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className={styles.desktopActions}>
                 <AppearanceControl />
                 <Link
-                  href={contextualHelp(path)}
+                  href={
+                    !internal && !isConsultant && path.startsWith("/projects")
+                      ? "/help?article=client-start"
+                      : contextualHelp(path)
+                  }
                   aria-label="Help for this page"
                 >
                   <CircleHelp size={18} aria-hidden="true" />
@@ -453,15 +456,18 @@ export function ProjectShell({
     return () => document.removeEventListener("pointerdown", dismiss);
   }, [path]);
   const [project, setProject] = useState<any>(null);
+  const [attempt, retry] = useState(0);
   const [projects, setProjects] = useState<any[]>([]);
   const [error, setError] = useState("");
   useEffect(() => {
     setProject(null);
     setError("");
     const controller = new AbortController();
-    fetch(`/api/projects/${projectId}`, { signal: controller.signal })
-      .then(readResponse)
-      .then((d) => setProject(d.project))
+    readWorkspace(`/api/projects/${projectId}`, controller.signal)
+      .then((d) => {
+        if (!controller.signal.aborted)
+          setProject({ ...d.project, stages: d.stages ?? [] });
+      })
       .catch((e) => {
         if (e.name !== "AbortError") setError(e.message);
       });
@@ -469,7 +475,7 @@ export function ProjectShell({
       .then((d) => setProjects(d.projects || []))
       .catch(() => {});
     return () => controller.abort();
-  }, [projectId, readWorkspace]);
+  }, [projectId, readWorkspace, attempt]);
   useEffect(() => {
     const updateHeader = (event: Event) => {
       const next = (event as CustomEvent).detail;
@@ -489,8 +495,9 @@ export function ProjectShell({
       window.removeEventListener("merveille:project-updated", updateHeader);
   }, [projectId]);
   if (!principal) return null;
-  if (error) return <ErrorState message={error} />;
-  if (!project)
+  if (error)
+    return <ErrorState message={error} retry={() => retry((n) => n + 1)} />;
+  if (!project || project.id !== projectId)
     return <LoadingState label="Loading project…" variant="project" />;
   const grant = principal.projectMemberships.find(
     (m) => m.projectId === projectId,
@@ -507,13 +514,15 @@ export function ProjectShell({
     roles.some((r) =>
       ["MANAGER", "CONSULTANT", "MAIN_CLIENT"].includes(r || ""),
     );
+  const clientView =
+    !internal && roles.some((r) => r === "MAIN_CLIENT" || r === "CLIENT_REP");
   const sections = [
     ["overview", "Overview"],
     ["drawings", "Drawings"],
     ["updates", "Updates"],
     ["documents", "Documents"],
     ["permits", "Permits"],
-    ["selections", "Materials & references"],
+    ["selections", clientView ? "Materials" : "Materials & references"],
     ["changes", "Changes"],
     ["snags", "Site issues"],
   ];
@@ -522,23 +531,40 @@ export function ProjectShell({
     sections.splice(2, 0, ["progress", "Progress"], ["timeline", "Timeline"]);
   if (internal) sections.push(["automations", "Automations"]);
   if (finance) sections.splice(5, 0, ["finance", "Finance"]);
+  const primary = [
+    "overview",
+    "tasks",
+    "drawings",
+    "updates",
+    "progress",
+    "timeline",
+    "automations",
+  ];
+  if (clientView) primary.push("selections");
   return (
     <ProjectContext.Provider value={project}>
       <section className={styles.project}>
         <div className={styles.projectIdentity}>
-          <div className={styles.projectTitle}>
-            <ProjectMark name={projectId} />
-            <div>
-              <h2>
-                <span className={styles.projectCode}>{project.code}</span>{" "}
-                {project.name}
-              </h2>
-              <div className={styles.stage}>
-                {project.stage?.replaceAll("_", " ")}{" "}
-                <Badge>{project.status}</Badge>
+          {clientView && path.endsWith("/overview") ? (
+            <Link className={styles.backToLibrary} href="/projects">
+              <ChevronDown size={15} aria-hidden />
+              My Projects
+            </Link>
+          ) : (
+            <div className={styles.projectTitle}>
+              <ProjectMark name={projectId} />
+              <div>
+                <h2>
+                  <span className={styles.projectCode}>{project.code}</span>{" "}
+                  {project.name}
+                </h2>
+                <div className={styles.stage}>
+                  {project.stage?.replaceAll("_", " ")}{" "}
+                  <Badge>{project.status}</Badge>
+                </div>
               </div>
             </div>
-          </div>
+          )}
           {projects.length > 1 && (
             <label className={styles.projectSelect}>
               <span className="sr-only">Switch project</span>
@@ -566,17 +592,7 @@ export function ProjectShell({
         <nav className={styles.projectNav} aria-label="Project sections">
           <ScrollStrip className={styles.projectTabs}>
             {sections
-              .filter(([slug]) =>
-                [
-                  "overview",
-                  "tasks",
-                  "drawings",
-                  "updates",
-                  "progress",
-                  "timeline",
-                  "automations",
-                ].includes(slug),
-              )
+              .filter(([slug]) => primary.includes(slug))
               .map(([slug, label]) => (
                 <Link
                   href={`/projects/${projectId}/${slug}`}
@@ -615,32 +631,13 @@ export function ProjectShell({
             <summary>
               {sections.some(
                 ([slug]) =>
-                  ![
-                    "overview",
-                    "tasks",
-                    "drawings",
-                    "updates",
-                    "progress",
-                    "timeline",
-                    "automations",
-                  ].includes(slug) && path.endsWith("/" + slug),
+                  !primary.includes(slug) && path.endsWith("/" + slug),
               ) && <span className={styles.activeDot} />}
               More <ChevronDown size={14} aria-hidden="true" />
             </summary>
             <div>
               {sections
-                .filter(
-                  ([slug]) =>
-                    ![
-                      "overview",
-                      "tasks",
-                      "drawings",
-                      "updates",
-                      "progress",
-                      "timeline",
-                      "automations",
-                    ].includes(slug),
-                )
+                .filter(([slug]) => !primary.includes(slug))
                 .map(([slug, label]) => (
                   <Link
                     key={slug}

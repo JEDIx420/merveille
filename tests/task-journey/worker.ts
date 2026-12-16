@@ -2,13 +2,17 @@ import { getProjectPlanning, updateTaskPlanning } from "../../src/server/domain/
 import { listRules, saveRule } from "../../src/server/automations/service";
 import { runPersonalRoutineNow } from "../../src/server/automations/manual";
 import { DashboardService } from "../../src/server/domain/dashboard/service";
+import { UpdatesService } from "../../src/server/domain/updates/service";
 import { NotificationService } from "../../src/server/notifications/service";
 import { businessDateISO } from "../../src/shared/config";
-import { personalDetail } from "../../src/server/workspace/service";
+import { personalDetail, projectProgress } from "../../src/server/workspace/service";
+import { listProjects } from "../../src/server/domain/projects/service";
+import { saveProjectCategory } from "../../src/server/workspace/project-category";
 import { listTrash, taskTrash } from "../../src/server/domain/tasks/trash";
 import {
   listCelebrations,
   claimCelebration,
+  claimTaskCompletion,
   getAppearance,
   setAppearance,
 } from "../../src/server/experience/service";
@@ -21,12 +25,15 @@ import {
   getTask,
   assignTask,
   completeTask,
+  cancelTask,
   reopenTask,
   startTask,
 } from "../../src/server/domain/tasks/service";
 import {
   getMyTasksUnified,
   createPersonalTask,
+  listTaskDestinations,
+  promotePersonalTaskToProject,
   updatePersonalTask,
   getPersonalTask,
 } from "../../src/server/domain/tasks/personal-service";
@@ -36,7 +43,7 @@ const org = "org_merveille_main",
   projectId = "journey_project";
 function person(key: string): UserPrincipal {
   const role =
-    key === "manager"
+    key === "manager" || key === "publisher"
       ? "MANAGER"
       : key === "admin"
         ? "ADMIN"
@@ -49,9 +56,9 @@ function person(key: string): UserPrincipal {
     email: `${key}@example.invalid`,
     orgId: org,
     role,
-    roles: role === "ADMIN" ? ["ADMIN"] : [],
+    roles: role === "ADMIN" ? ["ADMIN"] : key === "publisher" ? ["MANAGER"] : [],
     projectMemberships:
-      role === "ADMIN" ? [] : [{ projectId, projectRole: role, roles: [role] }],
+      role === "ADMIN" || key === "publisher" ? [] : [{ projectId, projectRole: role, roles: [role] }],
   };
 }
 export default {
@@ -64,13 +71,37 @@ export default {
       method = "GET",
       body = {},
     } = (await req.json()) as any;
-    if (!["manager", "staff", "admin", "client"].includes(actor))
+    if (!["manager", "staff", "admin", "client", "publisher"].includes(actor))
       return new Response("Unknown fixture", { status: 400 });
     const p = person(actor),
       db = env.DB;
     const u = new URL(path, "http://localhost"),
       route = u.pathname;
     try {
+      if (route === "/seed-announcements") {
+        const publisher = person("publisher");
+        await db.batch([
+          db
+            .prepare("DELETE FROM company_announcements WHERE org_id=? AND author_id='journey_admin'")
+            .bind(org),
+          db
+            .prepare(
+              "INSERT OR IGNORE INTO users(id,email,display_name,status,created_at) VALUES(?,?,?,'ACTIVE',1)",
+            )
+            .bind(publisher.id, publisher.email, publisher.name),
+          db
+            .prepare(
+              "INSERT OR IGNORE INTO organization_memberships(id,org_id,user_id,is_active,created_at) VALUES('publisher-org',?,?,1,1)",
+            )
+            .bind(org, publisher.id),
+          db
+            .prepare(
+              "INSERT OR IGNORE INTO role_assignments(id,org_id,user_id,role,scope,granted_at) VALUES('publisher-grant',?,?,'MANAGER','GLOBAL',1)",
+            )
+            .bind(org, publisher.id),
+        ]);
+        return Response.json({ ok: true });
+      }
       if (route === "/seed-routines") {
         // Repeatable fictional routines only; this bridge refuses non-local requests.
         const fixtureRules = "SELECT id FROM automation_rules WHERE project_id IS NULL AND owner_id IN ('journey_manager','journey_staff')";
@@ -219,6 +250,13 @@ export default {
         };
       else if (route === "/api/automations")
         d = method === "POST" ? body.operation === "run_now" ? await runPersonalRoutineNow(db,p,body) : await saveRule(db,p,body,false) : {...(await listRules(db,p,u.searchParams.get("projectId"))),executionEnabled:false,manualRoutinesEnabled:true,aiDraftingEnabled:false};
+      else if (route === "/api/announcements")
+        d =
+          method !== "POST"
+            ? { announcements: await UpdatesService.listCompanyAnnouncements(db, p) }
+            : body.action === "PUBLISH"
+              ? await UpdatesService.publishCompanyAnnouncement(db, p, body.announcementId)
+              : await UpdatesService.createCompanyAnnouncement(db, p, body);
       else if (route === "/api/notifications")
         d = method === "POST" ? {result:await NotificationService.markNotificationRead(db,p,body.notificationId)} : {notifications:await NotificationService.listUserNotifications(db,p)};
       else if (route === "/api/tasks/trash")
@@ -240,17 +278,19 @@ export default {
           ),
         };
       else if (route === "/api/celebrations/claim")
-        d = { claimed: await claimCelebration(db, p, body.id) };
+        d = { claimed: body.taskId !== undefined
+          ? await claimTaskCompletion(db, p, body.taskId, body.scope)
+          : await claimCelebration(db, p, body.id) };
       else if (route === "/api/projects" && method === "POST")
         d = await createProjectDraft(p, body, db);
       else if (route === "/api/projects")
         d = {
-          projects: await db
-            .prepare("SELECT * FROM projects WHERE id=?")
-            .bind(projectId)
-            .all()
-            .then((x) => x.results),
+          projects: (await listProjects(p, db, {
+            includeHandoff: u.searchParams.get("handoff") === "true",
+          })).filter((row) => row.id === projectId || row.id === u.searchParams.get("portfolioDraft")),
         };
+      else if (/^\/api\/projects\/[^/]+\/progress$/.test(route))
+        d = await projectProgress(db, p, route.split("/")[3]);
       else if (route === `/api/projects/${projectId}/client-overview`)
         d = await DashboardService.getClientProjectOverview(db, p, projectId);
       else if (route === `/api/projects/${projectId}`)
@@ -283,7 +323,9 @@ export default {
       else if (route === "/api/my-tasks") {
         if (method === "POST")
           d =
-            body.action === "update"
+            body.action === "promote"
+              ? await promotePersonalTaskToProject(p, body.personalTaskId, body, db)
+              : body.action === "update"
               ? {
                   task: await updatePersonalTask(
                     p,
@@ -301,15 +343,15 @@ export default {
               (u.searchParams.get("scope") || "MY_WORK") as any,
             )),
             teamMembers: [],
-            internalProjects: canReadInternalNotes(p, projectId)
-              ? [{ id: projectId, name: "Courtyard House", code: "JOURNEY" }]
-              : [],
+            internalProjects: await listTaskDestinations(p, db),
           };
       } else if (route.startsWith("/api/tasks/")) {
         const id = route.split("/").at(-1)!;
         if (method === "GET") d = await getTask(p, id, db);
         else if (body.action === "COMPLETE")
           d = await completeTask(p, id, body, db);
+        else if (body.action === "CANCEL")
+          d = await cancelTask(p, id, body.reason, db, body.expectedRevision);
         else if (body.action === "ASSIGN")
           d = await assignTask(p, id, body, db);
         else if (body.action === "REOPEN")
@@ -317,6 +359,8 @@ export default {
         else if (body.action === "START")
           d = await startTask(p, id, db, body.expectedRevision);
         else throw new Error("Unsupported test command");
+      } else if (route === "/api/workspace" && method === "POST" && body.action === "project-category") {
+        d = await saveProjectCategory(db, p, body.projectId, body.category);
       } else if (route === "/api/workspace") {
         d = u.searchParams.has("personalTaskId")
           ? await personalDetail(db, p, u.searchParams.get("personalTaskId")!)

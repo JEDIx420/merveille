@@ -123,3 +123,34 @@ const privateEligible = `FROM personal_celebration_events e JOIN personal_tasks 
 WHERE e.org_id=?1 AND e.owner_user_id=?2 AND e.created_at>=?3 AND e.consumed_at IS NULL
 AND t.status='COMPLETED' AND t.trashed_at IS NULL AND t.revision=e.revision
 AND EXISTS(SELECT 1 FROM users u JOIN organization_memberships m ON m.user_id=u.id WHERE u.id=?2 AND u.status='ACTIVE' AND m.org_id=?1 AND m.is_active=1)`;
+
+/** Claim only the signed-in actor's committed completion, even if other events are queued. */
+export async function claimTaskCompletion(
+  db: D1Database,
+  p: UserPrincipal,
+  taskId: string,
+  scope: string,
+) {
+  if (
+    typeof taskId !== "string" ||
+    !taskId ||
+    taskId.length > 160 ||
+    !["PERSONAL", "PROJECT"].includes(scope)
+  )
+    throw new AuthorizationError("Invalid task reference.", "INVALID_INPUT");
+  const enabled = `NOT EXISTS (SELECT 1 FROM appearance_preferences a
+    WHERE a.org_id=?1 AND a.user_id=?2 AND a.celebrations='off')`;
+  const statement =
+    scope === "PERSONAL"
+      ? `UPDATE personal_celebration_events SET consumed_at=?5 WHERE id IN (
+         SELECT e.id ${privateEligible} AND e.task_id=?4 AND ${enabled})`
+      : `INSERT OR IGNORE INTO celebration_consumptions(org_id,user_id,event_id,consumed_at)
+       SELECT e.org_id,?2,e.id,?5 ${eligible}
+       AND e.resource_id=?4 AND e.kind='task_completed' AND e.actor_id=?2 AND ${enabled}`;
+  const now = Date.now();
+  const result = await db
+    .prepare(statement)
+    .bind(p.orgId, p.id, now - 86400000, taskId, now)
+    .run();
+  return !!result.meta.changes;
+}

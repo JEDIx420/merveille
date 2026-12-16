@@ -141,8 +141,9 @@ export async function POST(
         const result = await cancelTask(
           auth.principal,
           taskId,
-          body.reason || "Cancelled by manager",
+          body.reason,
           env.DB,
+          body.expectedRevision,
         );
         return NextResponse.json({ ok: true, ...result });
       }
@@ -211,9 +212,9 @@ export async function POST(
     const status =
       err.code === "NOT_FOUND"
         ? 404
-        : err.code === "CONCURRENCY_CONFLICT"
+        : err.code === "CONCURRENCY_CONFLICT" || err.code === "INVALID_STATE"
           ? 409
-          : 403;
+          : err.code === "INVALID_INPUT" ? 422 : 403;
     return NextResponse.json(
       { error: publicError(err), code: err.code || "OPERATION_FAILED" },
       { status },

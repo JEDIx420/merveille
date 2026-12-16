@@ -163,7 +163,7 @@ function TaskSurface({
   const requestSeq = useRef(0);
 
   const osReduce = useReducedMotion();
-  const { appearance } = useAppearance();
+  const { appearance, celebrateTask } = useAppearance();
   const reduce = osReduce || appearance.celebrations !== "full";
   const [group, setGroup] = useState("NONE"),
     [density, setDensity] = useState("COMFORTABLE"),
@@ -423,6 +423,7 @@ function TaskSurface({
           },
         ),
       );
+      if (target === "COMPLETED") celebrateTask(t);
       setNotice(
         target === "COMPLETED"
           ? appearance.celebrations === "off"
@@ -624,6 +625,10 @@ function TaskSurface({
       }
     }
     setSelected((current) => current.filter((id) => !succeeded.includes(id)));
+    if (action === "COMPLETE" && succeeded.length) {
+      const last = operations.find((t) => t.scope + t.id === succeeded.at(-1));
+      if (last) celebrateTask(last);
+    }
     window.dispatchEvent(new Event("workspace:changed"));
     await load();
     if (failures.length)

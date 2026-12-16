@@ -71,9 +71,7 @@ export default function ChangesPage() {
   const [error, setError] = useState<string | null>(null);
   const [changesList, setChangesList] = useState<any[]>([]);
   const [selectedChangeId, setSelectedChangeId] = useState<string | null>(null);
-  const [activeChange, setActiveChange] = useState<ChangeRequestDetail | null>(
-    null,
-  );
+  const [detail, setActiveChange] = useState<ChangeRequestDetail | null>(null);
 
   // Modals
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -123,6 +121,21 @@ export default function ChangesPage() {
   }, [showPaymentModal, projectId]);
   const [payAmount, setPayAmount] = useState("");
 
+  const [missingRequest, setMissingRequest] = useState(false);
+  const activeChange = detail?.id === selectedChangeId ? detail : null;
+  const sequence = React.useRef(0);
+  const currentId = React.useRef<string | null>(null);
+  const detailPanel = React.useRef<HTMLDivElement>(null);
+  const lastViewed = React.useRef("");
+  useEffect(() => {
+    if (!activeChange || lastViewed.current === activeChange.id) return;
+    const requested = new URLSearchParams(window.location.search).get("change");
+    if (requested || lastViewed.current) {
+      detailPanel.current?.focus({ preventScroll: true });
+      detailPanel.current?.scrollIntoView({ block: "start" });
+    }
+    lastViewed.current = activeChange.id;
+  }, [activeChange]);
   const loadChanges = async () => {
     try {
       setLoading(true);
@@ -134,8 +147,15 @@ export default function ChangesPage() {
       }
       const data = (await readResponse(res)) as any;
       setChangesList(data.changes || []);
-      if (data.changes?.length > 0 && !selectedChangeId) {
-        setSelectedChangeId(data.changes[0].id);
+      if (!selectedChangeId) {
+        const requested = new URLSearchParams(window.location.search).get(
+          "change",
+        );
+        const found = requested
+          ? data.changes?.find((row: { id: string }) => row.id === requested)
+          : data.changes?.[0];
+        setMissingRequest(!!requested && !found);
+        setSelectedChangeId(found?.id ?? null);
       }
     } catch (e: any) {
       setError(e.message);
@@ -145,6 +165,8 @@ export default function ChangesPage() {
   };
 
   const loadChangeDetail = async (id: string) => {
+    if (currentId.current !== id) return;
+    const ticket = ++sequence.current;
     try {
       const res = await fetch(`/api/changes/${id}`);
       if (!res.ok) {
@@ -152,8 +174,10 @@ export default function ChangesPage() {
         throw new Error(err.error || "Failed to load change detail");
       }
       const data = (await readResponse(res)) as any;
-      setActiveChange(data.change);
+      if (ticket === sequence.current && data.change?.id === id)
+        setActiveChange(data.change);
     } catch (e: any) {
+      if (ticket !== sequence.current) return;
       setError(e.message);
     }
   };
@@ -163,7 +187,13 @@ export default function ChangesPage() {
   }, [projectId]);
 
   useEffect(() => {
+    currentId.current = selectedChangeId;
+    setActiveChange(null);
     if (selectedChangeId) loadChangeDetail(selectedChangeId);
+    return () => {
+      sequence.current++;
+      currentId.current = null;
+    };
   }, [selectedChangeId]);
 
   const handleCreateChange = async (e: React.FormEvent) => {
@@ -384,7 +414,11 @@ export default function ChangesPage() {
     }
   };
 
-  const formatCurrency = (minor: number) => {
+  const formatCurrency = (
+    minor: number,
+    currency = activeChange?.currentVersion?.currency ?? "INR",
+  ) => {
+    if (currency !== "INR") return currency + " " + (minor / 100).toFixed(2);
     return `₹${(minor / 100).toLocaleString("en-IN")}`;
   };
 
@@ -402,14 +436,14 @@ export default function ChangesPage() {
               "text-xs uppercase tracking-widest text-stone-500 font-sans",
             )}
           >
-            Commercial Control
+            Project decisions
           </span>
           <h1 className={cx("text-3xl font-serif text-stone-900 mt-1")}>
-            Change Requests & Extra Work
+            Additional work
           </h1>
           <p className={cx("text-sm text-stone-600 mt-1")}>
-            Three independent conditions gate additional work: Main-Client
-            Acceptance + Confirmed Pre-work Payment + Manager Authorization.
+            Work can start once the main client accepts the estimate, commercial
+            clearance is confirmed and the manager authorizes it.
           </p>
         </div>
         <ProjectMutation>
@@ -424,6 +458,11 @@ export default function ChangesPage() {
         </ProjectMutation>
       </div>
 
+      {missingRequest && !selectedChangeId && (
+        <p role="status">
+          This request is no longer available. Choose another request to review.
+        </p>
+      )}
       {error && (
         <div
           className={cx(
@@ -462,6 +501,15 @@ export default function ChangesPage() {
                 return (
                   <div
                     key={cr.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={isSelected}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setSelectedChangeId(cr.id);
+                      }
+                    }}
                     onClick={() => setSelectedChangeId(cr.id)}
                     className={cx(
                       `p-4 border cursor-pointer transition ${
@@ -528,11 +576,19 @@ export default function ChangesPage() {
                   "p-12 text-center border border-stone-200 bg-stone-50 text-stone-400",
                 )}
               >
-                Select a change request to view estimate details and commercial
-                readiness.
+                {selectedChangeId && !error
+                  ? "Opening the estimate…"
+                  : "Choose a request to see the estimate."}
               </div>
             ) : (
-              <div className={cx("space-y-6")}>
+              <div
+                className={cx("space-y-6")}
+                ref={detailPanel}
+                role="region"
+                aria-label="Request details"
+                tabIndex={-1}
+                style={{ scrollMarginTop: 28 }}
+              >
                 {/* Change Header */}
                 <div
                   className={cx(
@@ -948,7 +1004,7 @@ export default function ChangesPage() {
                             <span
                               className={cx("font-semibold text-stone-900")}
                             >
-                              {formatCurrency(ver.total_minor)}
+                              {formatCurrency(ver.total_minor, ver.currency)}
                             </span>
                           </div>
                           <div>
@@ -960,6 +1016,7 @@ export default function ChangesPage() {
                             >
                               {formatCurrency(
                                 ver.required_prework_payment_minor,
+                                ver.currency,
                               )}
                             </span>
                           </div>
@@ -980,7 +1037,10 @@ export default function ChangesPage() {
                             <span
                               className={cx("font-semibold text-emerald-800")}
                             >
-                              {formatCurrency(ver.allocated_payment_minor)}
+                              {formatCurrency(
+                                ver.allocated_payment_minor,
+                                ver.currency,
+                              )}
                             </span>
                           </div>
                         </div>

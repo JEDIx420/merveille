@@ -9,12 +9,24 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/ui";
 import { ProjectMark } from "@/components/workspace/studio-controls";
 import { TaskWorkspace } from "@/components/workspace/task-workspace";
 import { TaskLink } from "@/components/workspace/task-panel";
-import { ProjectProgress } from "@/components/workspace/progress";
+import {
+  ProjectProgress,
+  useProjectRefresh,
+} from "@/components/workspace/progress";
+import type { ProjectCategory } from "@/shared/project-category";
 import { WorkBriefing } from "@/components/workspace/work-insights";
 import { formatBusinessDate } from "@/shared/config";
 import styles from "./home.module.css";
 
-type Project = { id: string; name: string; code: string; stage?: string };
+type Project = {
+  id: string;
+  name: string;
+  code: string;
+  stage?: string;
+  task_count?: number;
+  completed_count?: number;
+  category?: ProjectCategory;
+};
 type Decision = {
   id: string;
   link: string;
@@ -30,7 +42,7 @@ export default function Home() {
   const [decisions, setDecisions] = useState<Decision[]>([]);
   const [tracking, setTracking] = useState("");
   const [error, setError] = useState("");
-  const [request, retry] = useState(0);
+  const { revision, reload } = useProjectRefresh();
   const [loading, setLoading] = useState(true);
   const internal =
     principal &&
@@ -50,7 +62,6 @@ export default function Home() {
     const controller = new AbortController();
     const { signal } = controller;
     setError("");
-    setLoading(true);
     const failed = (e: Error) => {
       if (!signal.aborted) setError(e.message);
     };
@@ -58,7 +69,10 @@ export default function Home() {
       .then((p) => {
         if (!signal.aborted) setProjects(p.projects || []);
       })
-      .catch(failed)
+      .catch((e) => {
+        if (!signal.aborted) setProjects([]);
+        failed(e);
+      })
       .finally(() => {
         if (!signal.aborted) setLoading(false);
       });
@@ -71,15 +85,21 @@ export default function Home() {
             ),
           );
       })
-      .catch(failed);
+      .catch((e) => {
+        if (!signal.aborted) setDecisions([]);
+        failed(e);
+      });
     return () => controller.abort();
-  }, [principal, internal, router, readWorkspace, request]);
+  }, [principal, internal, router, readWorkspace, revision]);
 
   if (!internal) return <LoadingState variant="dashboard" />;
   const available = projects.filter((p) =>
     canReadInternalNotes(principal, p.id),
   );
-  const selected = available.find((p) => p.id === tracking) ?? available[0];
+  const selected =
+    available.find((p) => p.id === tracking) ??
+    available.find((p) => p.task_count) ??
+    available[0];
   return (
     <div className={styles.home}>
       <header className={styles.greeting}>
@@ -91,9 +111,7 @@ export default function Home() {
         </div>
         <StudioElevation />
       </header>
-      {error && (
-        <ErrorState message={error} retry={() => retry((v) => v + 1)} />
-      )}
+      {error && <ErrorState message={error} retry={reload} />}
       <div className={styles.columns}>
         <div className={styles.focus}>
           {decisions.length > 0 && (
@@ -135,15 +153,22 @@ export default function Home() {
                 href={`/projects/${p.id}/${canReadInternalNotes(principal, p.id) ? "tasks" : "overview"}`}
                 key={p.id}
               >
-                <ProjectMark name={p.id} />
+                <ProjectMark name={p.id} tone={p.category?.color} />
                 <span>
                   <strong>{p.name}</strong>
                   <small>
-                    {[p.code, p.stage?.replaceAll("_", " ")]
+                    {[p.category?.name, p.code, p.stage?.replaceAll("_", " ")]
                       .filter(Boolean)
                       .join(" · ")}
                   </small>
                 </span>
+                {p.task_count !== undefined && (
+                  <span className={styles.count}>
+                    {p.task_count
+                      ? `${p.completed_count || 0}/${p.task_count} done`
+                      : "No tasks"}
+                  </span>
+                )}
                 <ChevronRight size={16} aria-hidden="true" />
               </Link>
             ))
@@ -164,6 +189,9 @@ export default function Home() {
                   {available.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
+                      {p.task_count !== undefined
+                        ? ` (${p.completed_count || 0}/${p.task_count})`
+                        : ""}
                     </option>
                   ))}
                 </select>
@@ -174,7 +202,12 @@ export default function Home() {
               <ArrowUpRight size={15} aria-hidden="true" />
             </Link>
           </div>
-          <ProjectProgress key={selected.id} projectId={selected.id} compact />
+          <ProjectProgress
+            key={selected.id}
+            projectId={selected.id}
+            onRefresh={reload}
+            compact
+          />
         </section>
       )}
     </div>

@@ -700,6 +700,178 @@ describe("Phase 09: References, Material Selections, and Commercial Change Gates
     expect(finalItem.status).toBe("SELECTED");
     expect(finalItem.selected_option_id).toBe(optionAId);
     expect(finalItem.selected_by_user_id).toBe(clientUser.id);
+    const retry = await MaterialsService.selectOption(db, clientUser, {
+      selectionItemId: item.id,
+      optionId: optionAId,
+    });
+    expect(retry).toEqual(selection);
+    await expect(
+      MaterialsService.selectOption(db, clientUser, {
+        selectionItemId: item.id,
+        optionId: optionBId,
+      }),
+    ).rejects.toThrow(/no longer open/);
+    await expect(
+      MaterialsService.requestChanges(db, clientUser, {
+        selectionItemId: item.id,
+        reason: "Late request",
+      }),
+    ).rejects.toThrow(/no longer open/);
+    expect(
+      await MaterialsService.getSelectionItem(db, clientUser, item.id),
+    ).toMatchObject({
+      selected_option_id: optionAId,
+      selected_at: finalItem.selected_at,
+      status: "SELECTED",
+    });
+  });
+
+  it("lists ordered options with only client-safe fields and hides drafts from external readers", async () => {
+    const item = await MaterialsService.createSelectionItem(db, staffUser, {
+      projectId: testProjectId,
+      title: "Finish",
+      question: "Which finish?",
+      internalNotes: "Trade pricing",
+      options: [
+        { label: "Oak", externalLink: "https://example.invalid/catalog" },
+        {
+          label: "Stone",
+          description: "Local",
+          isRecommended: true,
+          costImplicationMinor: 2500,
+          scheduleImplicationDays: 2,
+        },
+      ],
+    });
+    const draft = await MaterialsService.createSelectionItem(db, staffUser, {
+      projectId: testProjectId,
+      title: "Not ready",
+      question: "Unpublished",
+      options: [{ label: "Draft option" }],
+    });
+    await db
+      .prepare("UPDATE material_selection_items SET status='DRAFT' WHERE id=?")
+      .bind(draft.id)
+      .run();
+    const staff = await MaterialsService.listSelectionItems(
+      db,
+      staffUser,
+      testProjectId,
+    );
+    expect(staff).toHaveLength(2);
+    expect(staff.find((m) => m.id === item.id)?.internal_notes).toBe(
+      "Trade pricing",
+    );
+    for (const actor of [clientUser, repUser, consultantUser]) {
+      const visible = await MaterialsService.listSelectionItems(
+        db,
+        actor,
+        testProjectId,
+      );
+      expect(visible).toHaveLength(1);
+      expect(visible[0].id).toBe(item.id);
+      expect(visible[0].internal_notes).toBeUndefined();
+      expect(visible[0].options).toEqual([
+        {
+          id: expect.any(String),
+          version_number: 1,
+          option_label: "Stone",
+          description: "Local",
+          is_recommended: 1,
+          cost_implication_minor: 2500,
+          schedule_implication_days: 2,
+        },
+        {
+          id: expect.any(String),
+          version_number: 1,
+          option_label: "Oak",
+          description: null,
+          is_recommended: 0,
+          cost_implication_minor: 0,
+          schedule_implication_days: 0,
+        },
+      ]);
+      await expect(
+        MaterialsService.getSelectionItem(db, actor, draft.id),
+      ).rejects.toThrow(/not found/);
+    }
+  });
+
+  it("rejects a mismatched option, revoked grant, archived project and stale decisions", async () => {
+    for (const title of ["Floor", "Wall"]) {
+      await MaterialsService.createSelectionItem(db, staffUser, {
+        projectId: testProjectId,
+        title,
+        question: "Pick a finish",
+        options: [{ label: "Oak" }],
+      });
+    }
+    const [first, second] = await MaterialsService.listSelectionItems(
+      db,
+      clientUser,
+      testProjectId,
+    );
+    const selection = {
+      selectionItemId: String(first.id),
+      optionId: first.options[0].id,
+    };
+    await expect(
+      MaterialsService.selectOption(db, clientUser, {
+        ...selection,
+        expectedVersion: first.options[0].version_number + 1,
+      }),
+    ).rejects.toThrow(/option changed/);
+    await expect(
+      MaterialsService.selectOption(db, clientUser, {
+        ...selection,
+        optionId: second.options[0].id,
+      }),
+    ).rejects.toThrow(/Option not found/);
+    await db
+      .prepare("UPDATE project_memberships SET is_active=0 WHERE user_id=?")
+      .bind(clientUser.id)
+      .run();
+    await expect(
+      MaterialsService.selectOption(db, clientUser, selection),
+    ).rejects.toThrow(/access changed/);
+    await db
+      .prepare("UPDATE project_memberships SET is_active=1 WHERE user_id=?")
+      .bind(clientUser.id)
+      .run();
+    await db
+      .prepare("UPDATE projects SET is_archived=1 WHERE id=?")
+      .bind(testProjectId)
+      .run();
+    await expect(
+      MaterialsService.selectOption(db, clientUser, selection),
+    ).rejects.toThrow(/archived/i);
+    await db
+      .prepare("UPDATE projects SET is_archived=0 WHERE id=?")
+      .bind(testProjectId)
+      .run();
+    for (const status of [
+      "DRAFT",
+      "READY_FOR_EXECUTION",
+      "CANCELLED",
+      "CHANGES_REQUESTED",
+    ]) {
+      await db
+        .prepare("UPDATE material_selection_items SET status=? WHERE id=?")
+        .bind(status, first.id)
+        .run();
+      await expect(
+        MaterialsService.selectOption(db, clientUser, selection),
+      ).rejects.toThrow(/no longer open|not found/);
+    }
+    expect(
+      (
+        await MaterialsService.getSelectionItem(
+          db,
+          staffUser,
+          selection.selectionItemId,
+        )
+      ).selected_option_id,
+    ).toBeNull();
   });
 
   // ---------------------------------------------------------------------------

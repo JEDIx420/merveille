@@ -1,4 +1,5 @@
 "use client";
+import { useReviewLink } from "@/features/review-link";
 import { LoadingState } from "@/components/ui";
 import { PermissionGate } from "@/components/permission-gate";
 import { ProjectMutation } from "@/components/project-mutation";
@@ -22,6 +23,7 @@ interface ClientReference {
 }
 
 interface SelectionOption {
+  version_number: number;
   id: string;
   selection_item_id: string;
   option_label: string;
@@ -59,6 +61,7 @@ export default function SelectionsPage() {
   const [error, setError] = useState<string | null>(null);
   const [references, setReferences] = useState<ClientReference[]>([]);
   const [selectionItems, setSelectionItems] = useState<SelectionItem[]>([]);
+  const review = useReviewLink("item", selectionItems, loading);
   const [activeTab, setActiveTab] = useState<"SELECTIONS" | "REFERENCES">(
     "SELECTIONS",
   );
@@ -234,6 +237,7 @@ export default function SelectionsPage() {
           action: "select_option",
           selectionItemId: activeItemId,
           optionId: selectOptionId,
+          expectedVersion: activeItem?.options?.find(opt => opt.id === selectOptionId)?.version_number,
         }),
       });
       if (!res.ok) {
@@ -288,11 +292,11 @@ export default function SelectionsPage() {
             Client Collaboration
           </span>
           <h1 className={cx("text-3xl font-serif text-stone-900 mt-1")}>
-            Materials, Selections & References
+            Materials & references
           </h1>
           <p className={cx("text-sm text-stone-600 mt-1")}>
-            Authoritative material decisions bind scope. Inspiration references
-            and suggestions guide design without unapproved cost.
+            Share inspiration or suggest a preference. Only the main client can
+            confirm a material choice.
           </p>
         </div>
         <div className={cx("flex gap-3 mt-4 md:mt-0")}>
@@ -306,16 +310,21 @@ export default function SelectionsPage() {
               + Add Reference
             </button>
           </ProjectMutation>
-          <ProjectMutation>
-            <button
-              onClick={() => setShowCreateItemModal(true)}
-              className={cx(
-                "px-4 py-2 bg-stone-900 text-stone-100 text-sm font-sans hover:bg-stone-800 transition",
-              )}
-            >
-              + Request Selection
-            </button>
-          </ProjectMutation>
+          <PermissionGate
+            projectId={projectId}
+            roles={["TEAM_MEMBER", "MANAGER"]}
+          >
+            <ProjectMutation>
+              <button
+                onClick={() => setShowCreateItemModal(true)}
+                className={cx(
+                  "px-4 py-2 bg-stone-900 text-stone-100 text-sm font-sans hover:bg-stone-800 transition",
+                )}
+              >
+                + Request Selection
+              </button>
+            </ProjectMutation>
+          </PermissionGate>
         </div>
       </div>
 
@@ -357,11 +366,22 @@ export default function SelectionsPage() {
         </div>
       )}
 
+      {review.missing && !error && (
+        <p role="status">This material request is no longer available.</p>
+      )}
       {loading ? (
-        <LoadingState label="Loading selections and reference library…" variant="cards" />
+        <LoadingState
+          label="Loading selections and reference library…"
+          variant="cards"
+        />
       ) : activeTab === "SELECTIONS" ? (
         /* Selections Section */
         <div className={cx("space-y-6")}>
+          {review.expand && (
+            <button className="btn-secondary" onClick={review.expand}>
+              Show all materials ({selectionItems.length})
+            </button>
+          )}
           {selectionItems.length === 0 ? (
             <div
               className={cx(
@@ -372,9 +392,10 @@ export default function SelectionsPage() {
               project.
             </div>
           ) : (
-            selectionItems.map((item) => (
+            review.rows.map((item) => (
               <div
                 key={item.id}
+                {...review.props(item.id)}
                 className={cx(
                   "bg-white border border-stone-200 p-6 shadow-sm hover:border-stone-300 transition",
                 )}
@@ -441,40 +462,50 @@ export default function SelectionsPage() {
                   </div>
 
                   <div className={cx("flex flex-wrap gap-2")}>
-                    {item.status === "AWAITING_MAIN_CLIENT" && (
-                      <>
-                        <ProjectMutation>
-                          <button
-                            onClick={() => {
-                              setActiveItemId(item.id);
-                              setActiveItem(item);
-                              setShowSuggestModal(true);
-                            }}
-                            className={cx(
-                              "px-3 py-1.5 text-xs font-sans border border-stone-300 hover:bg-stone-50 text-stone-700",
-                            )}
-                          >
-                            Suggest Preference (Rep/Staff)
-                          </button>
-                        </ProjectMutation>
-                        <ProjectMutation>
-                          <PermissionGate projectId={projectId} contractual>
+                    {item.status === "AWAITING_MAIN_CLIENT" &&
+                      !item.options?.length && (
+                        <p role="status">
+                          The team has not added any options yet.
+                        </p>
+                      )}
+                    {item.status === "AWAITING_MAIN_CLIENT" &&
+                      !!item.options?.length && (
+                        <>
+                          <ProjectMutation>
                             <button
                               onClick={() => {
                                 setActiveItemId(item.id);
                                 setActiveItem(item);
-                                setShowSelectModal(true);
+                                setSuggestOptionId("");
+                                setSuggestText("");
+                                setShowSuggestModal(true);
                               }}
                               className={cx(
-                                "px-3 py-1.5 text-xs font-sans bg-stone-900 hover:bg-stone-800 text-white",
+                                "px-3 py-1.5 text-xs font-sans border border-stone-300 hover:bg-stone-50 text-stone-700",
                               )}
                             >
-                              Select Option (Main Client)
+                              Suggest a preference
                             </button>
-                          </PermissionGate>
-                        </ProjectMutation>
-                      </>
-                    )}
+                          </ProjectMutation>
+                          <ProjectMutation>
+                            <PermissionGate projectId={projectId} contractual>
+                              <button
+                                onClick={() => {
+                                  setActiveItemId(item.id);
+                                  setActiveItem(item);
+                                  setSelectOptionId("");
+                                  setShowSelectModal(true);
+                                }}
+                                className={cx(
+                                  "px-3 py-1.5 text-xs font-sans bg-stone-900 hover:bg-stone-800 text-white",
+                                )}
+                              >
+                                Choose a material
+                              </button>
+                            </PermissionGate>
+                          </ProjectMutation>
+                        </>
+                      )}
 
                     {item.status === "SELECTED" && (
                       <ProjectMutation>
@@ -1089,7 +1120,7 @@ export default function SelectionsPage() {
       {/* Select Option Modal (Main Client Binding Decision) */}
       {showSelectModal && activeItem && (
         <Dialog
-          title="Authoritative Material Decision"
+          title={activeItem.title}
           onClose={() => setShowSelectModal(false)}
         >
           <div
@@ -1097,14 +1128,10 @@ export default function SelectionsPage() {
               "bg-white max-w-md w-full p-6 shadow-xl border border-stone-200",
             )}
           >
-            <h3 className={cx("text-lg font-serif text-stone-900 mb-1")}>
-              Authoritative Material Decision
-            </h3>
-            <p className={cx("text-xs text-stone-500 font-sans mb-4")}>
-              Main Client binding selection for:{" "}
-              <strong className={cx("text-stone-800")}>
-                {activeItem.title}
-              </strong>
+            <p>{activeItem.question}</p>
+            <p className="text-muted">
+              Confirming records your binding choice. Any extra cost still needs
+              separate approval.
             </p>
             <form onSubmit={handleSelectOption} className={cx("space-y-4")}>
               <div>
@@ -1113,7 +1140,7 @@ export default function SelectionsPage() {
                     "block text-xs font-sans uppercase text-stone-600 mb-1",
                   )}
                 >
-                  Select Option *
+                  Choose one option
                 </label>
                 <div className={cx("space-y-2")}>
                   {activeItem.options?.map((opt) => (
@@ -1182,7 +1209,7 @@ export default function SelectionsPage() {
                     "px-4 py-2 bg-emerald-800 text-white text-sm font-sans hover:bg-emerald-700",
                   )}
                 >
-                  Confirm Binding Choice
+                  Confirm material
                 </button>
               </div>
             </form>

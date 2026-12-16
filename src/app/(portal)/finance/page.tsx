@@ -1,13 +1,23 @@
 "use client";
-import { LoadingState } from "@/components/ui";
+import Link from "next/link";
+import { useState, useEffect } from "react";
+import { ArrowUpRight, ReceiptText } from "lucide-react";
+import { useSession } from "@/components/session";
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  PageHeader,
+  readResponse,
+  useFeedback,
+} from "@/components/ui";
+import { readWorkspaceJSON } from "@/components/workspace-read";
 import { AccountingForms } from "@/features/accounting-forms";
-import { PermissionGate } from "@/components/permission-gate";
-import { cx } from "@/components/utilities";
-import { ErrorState, readResponse } from "@/components/ui";
-import layout from "./page.module.css";
-import { useFeedback } from "@/components/ui";
-
-import React, { useState, useEffect } from "react";
+import { hasCapability } from "@/server/auth/principal";
+import type { CommercialMode } from "@/server/domain/finance/external-clearance";
+import { formatBusinessDate, formatRupees } from "@/shared/config";
+import styles from "./page.module.css";
 
 interface FinancialReport {
   reportingBasis: string;
@@ -17,502 +27,452 @@ interface FinancialReport {
   moneyReceivedMinor: number;
   directExpensesMinor: number;
   consultantFeesMinor: number;
-  nonSensitiveCostsMinor: number;
   salariesMinor?: number;
-  totalCostsMinor?: number;
   operatingProfitMinor?: number;
 }
 
-interface Expense {
+interface RecordBase {
   id: string;
+  currency: string;
+  project_name?: string;
+  status: string;
+}
+interface Expense extends RecordBase {
   category: string;
   description: string;
   supplier_name?: string;
   amount_minor: number;
   incurred_date: string;
-  status: string;
   submitter_name: string;
-  approver_name?: string;
-  project_name?: string;
 }
-
-interface ConsultantBill {
-  id: string;
+interface ConsultantBill extends RecordBase {
   consultant_name: string;
   bill_reference: string;
   discipline: string;
   amount_minor: number;
   bill_date: string;
-  status: string;
-  project_name: string;
 }
-
-interface PayrollRecord {
-  id: string;
+interface PayrollRecord extends RecordBase {
   employee_name: string;
   period_month: string;
   gross_salary_minor: number;
-  project_name?: string;
 }
+type Entry = Expense | ConsultantBill | PayrollRecord;
+const tabs = {
+  reports: "Overview",
+  expenses: "Expenses",
+  consultants: "Consultant bills",
+  payroll: "Payroll",
+};
+type Tab = keyof typeof tabs;
+type Register = Exclude<Tab, "reports">;
+const registerCopy = {
+  expenses:
+    "Group costs by expense heading. Each expense belongs to a project or to firm overhead.",
+  consultants:
+    "These are bills from consultants for their work on a project. Posting a bill records a cost. Payment is tracked separately.",
+  payroll:
+    "Only administrators can see individual salaries and payroll allocations.",
+};
+const fields = {
+  expenses: "expenses",
+  consultants: "bills",
+  payroll: "payroll",
+};
 
 export default function FirmFinancePage() {
-  const feedback = useFeedback();
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const [report, setReport] = useState<FinancialReport | null>(null);
-  const [expenses, setExpenses] = useState<Expense[]>([]);
-  const [consultantBills, setConsultantBills] = useState<ConsultantBill[]>([]);
-  const [payrollRecords, setPayrollRecords] = useState<PayrollRecord[] | null>(
-    null,
-  ); // null if unauthorized
-  const [activeTab, setActiveTab] = useState<
-    "OVERVIEW" | "EXPENSES" | "CONSULTANTS" | "PAYROLL"
-  >("OVERVIEW");
-
-  // Modals
-  const [showExpenseModal, setShowExpenseModal] = useState(false);
-  const [showConsultantModal, setShowConsultantModal] = useState(false);
-  const [showSalaryModal, setShowSalaryModal] = useState(false);
-
-  // Form states
-  const [expDesc, setExpDesc] = useState("");
-  const [expCategory, setExpCategory] = useState("SITE_TRAVEL");
-  const [expAmount, setExpAmount] = useState("");
-  const [expSupplier, setExpSupplier] = useState("");
-  const [cblRef, setCblRef] = useState("");
-  const [cblDiscipline, setCblDiscipline] = useState("STRUCTURAL");
-  const [cblAmount, setCblAmount] = useState("");
-  const [salEmployee, setSalEmployee] = useState("");
-  const [salMonth, setSalMonth] = useState("2026-11");
-  const [salAmount, setSalAmount] = useState("");
-
-  const formatCurrency = (minor: number) => {
-    const rupees = (minor / 100).toFixed(2);
-    return `₹ ${Number(rupees).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
-  };
-
-  const fetchFinancials = async () => {
-    setLoading(true);
-    try {
-      const [repRes, expRes, cblRes, payRes] = await Promise.all([
-        fetch("/api/finance/reports"),
-        fetch("/api/finance/expenses"),
-        fetch("/api/finance/consultants"),
-        fetch("/api/finance/payroll"),
-      ]);
-
-      if (repRes.ok) {
-        const data = (await readResponse(repRes)) as any;
-        setReport(data.report || null);
-      }
-      if (expRes.ok) {
-        const data = (await readResponse(expRes)) as any;
-        setExpenses(data.expenses || []);
-      }
-      if (cblRes.ok) {
-        const data = (await readResponse(cblRes)) as any;
-        setConsultantBills(data.bills || []);
-      }
-      if (payRes.ok) {
-        const data = (await readResponse(payRes)) as any;
-        setPayrollRecords(data.payroll || []);
-      } else {
-        setPayrollRecords(null); // non-admin: strictly unavailable
-      }
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchFinancials();
-  }, []);
-
-  const handleApproveExpense = async (expenseId: string) => {
-    try {
-      const res = await fetch("/api/finance/expenses", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "APPROVE", expenseId }),
-      });
-      if (!res.ok) throw new Error("Failed to approve expense");
-      fetchFinancials();
-    } catch (err: any) {
-      feedback.notify(err.message);
-    }
-  };
-
-  const handlePostExpense = async (expenseId: string) => {
-    try {
-      const res = await fetch("/api/finance/expenses", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "POST", expenseId }),
-      });
-      if (!res.ok) throw new Error("Failed to post expense to ledger");
-      fetchFinancials();
-    } catch (err: any) {
-      feedback.notify(err.message);
-    }
-  };
-
-  const handleApproveConsultantBill = async (billId: string) => {
-    try {
-      const res = await fetch("/api/finance/consultants", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "APPROVE", billId }),
-      });
-      if (!res.ok) throw new Error("Failed to approve consultant bill");
-      fetchFinancials();
-    } catch (err: any) {
-      feedback.notify(err.message);
-    }
-  };
-
-  const handlePostConsultantBill = async (billId: string) => {
-    try {
-      const res = await fetch("/api/finance/consultants", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "POST", billId }),
-      });
-      if (!res.ok) throw new Error("Failed to post consultant bill to ledger");
-      fetchFinancials();
-    } catch (err: any) {
-      feedback.notify(err.message);
-    }
-  };
-
-  if (loading) {
+  const { principal } = useSession();
+  if (!principal) return <LoadingState variant="chart" />;
+  const admin = hasCapability(principal, "ADMIN");
+  if (!admin && !hasCapability(principal, "OWNER"))
     return (
-      <div className={cx(["portal-container", layout.block1].join(" "))}>
-        <LoadingState label="Loading practice financial accounts…" variant="chart" />
-      </div>
+      <ErrorState message="Only administrators and owners can view the practice summary." />
     );
-  }
-
-  if (error) return <ErrorState message={error} retry={fetchFinancials} />;
   return (
-    <div className={cx(["portal-container", layout.block2].join(" "))}>
-      {/* Header */}
-      <div className={cx(layout.block3)}>
-        <div>
-          <h1 className={cx(["text-display", layout.block4].join(" "))}>
-            Finance
-          </h1>
-          <p className={cx(["text-muted", layout.block5].join(" "))}>
-            Income, expenses and consultant accounts for your practice.
-          </p>
-        </div>
+    <FinanceWorkspace
+      key={principal.orgId + "/" + principal.id + "/" + admin}
+      admin={admin}
+    />
+  );
+}
 
-      </div>
-      <AccountingForms onSaved={fetchFinancials} />
-
-      {error && <div className={cx(layout.block8)}>{error}</div>}
-
-      {/* Tabs */}
-      <div className={cx(layout.block9)}>
-        <button
-          onClick={() => setActiveTab("OVERVIEW")}
-          style={{
-            borderBottom:
-              activeTab === "OVERVIEW"
-                ? "2px solid var(--ui-action)"
-                : "2px solid transparent",
-            fontWeight: activeTab === "OVERVIEW" ? 600 : 400,
-            color:
-              activeTab === "OVERVIEW"
-                ? "var(--ui-action)"
-                : "var(--ui-text-muted)",
-          }}
-          className={cx(layout.block10)}
-        >
-          Statement Overview
-        </button>
-        <button
-          onClick={() => setActiveTab("EXPENSES")}
-          style={{
-            borderBottom:
-              activeTab === "EXPENSES"
-                ? "2px solid var(--ui-action)"
-                : "2px solid transparent",
-            fontWeight: activeTab === "EXPENSES" ? 600 : 400,
-            color:
-              activeTab === "EXPENSES"
-                ? "var(--ui-action)"
-                : "var(--ui-text-muted)",
-          }}
-          className={cx(layout.block11)}
-        >
-          Expenses ({expenses.length})
-        </button>
-        <button
-          onClick={() => setActiveTab("CONSULTANTS")}
-          style={{
-            borderBottom:
-              activeTab === "CONSULTANTS"
-                ? "2px solid var(--ui-action)"
-                : "2px solid transparent",
-            fontWeight: activeTab === "CONSULTANTS" ? 600 : 400,
-            color:
-              activeTab === "CONSULTANTS"
-                ? "var(--ui-action)"
-                : "var(--ui-text-muted)",
-          }}
-          className={cx(layout.block12)}
-        >
-          Consultant Obligations ({consultantBills.length})
-        </button>
-        {payrollRecords !== null && (
-          <button
-            onClick={() => setActiveTab("PAYROLL")}
-            style={{
-              borderBottom:
-                activeTab === "PAYROLL"
-                  ? "2px solid var(--ui-action)"
-                  : "2px solid transparent",
-              fontWeight: activeTab === "PAYROLL" ? 600 : 400,
-              color:
-                activeTab === "PAYROLL"
-                  ? "var(--ui-action)"
-                  : "var(--ui-text-muted)",
-            }}
-            className={cx(layout.block13)}
-          >
-            Payroll & Salaries ({payrollRecords.length})
-          </button>
-        )}
-      </div>
-
-      {/* Overview Tab */}
-      {activeTab === "OVERVIEW" && report && (
-        <div>
-          <div className={cx(layout.block14)}>
-            <strong>Reporting Basis:</strong> {report.reportingBasis} ·{" "}
-            <strong>Base Currency:</strong> {report.currency} ·{" "}
-            <strong>Period:</strong> {report.period.startDate} to{" "}
-            {report.period.endDate}
-          </div>
-
-          <div className={cx(layout.block15)}>
-            <div className={cx(layout.block16)}>
-              <span className={cx(layout.block17)}>
-                Invoiced Value (Revenue)
-              </span>
-              <div className={cx(layout.block18)}>
-                {formatCurrency(report.invoicedAmountMinor)}
-              </div>
-            </div>
-
-            <div className={cx(layout.block19)}>
-              <span className={cx(layout.block20)}>Money Received (Cash)</span>
-              <div className={cx(layout.block21)}>
-                {formatCurrency(report.moneyReceivedMinor)}
-              </div>
-            </div>
-
-            <div className={cx(layout.block22)}>
-              <span className={cx(layout.block23)}>Direct Expenses</span>
-              <div className={cx(layout.block24)}>
-                {formatCurrency(report.directExpensesMinor)}
-              </div>
-            </div>
-
-            <div className={cx(layout.block25)}>
-              <span className={cx(layout.block26)}>Consultant Fees</span>
-              <div className={cx(layout.block27)}>
-                {formatCurrency(report.consultantFeesMinor)}
-              </div>
-            </div>
-
-            {/* Protected Salary & Profit Cards (ADMIN ONLY) */}
-            {report.salariesMinor !== undefined && (
-              <div className={cx(layout.block28)}>
-                <span className={cx(layout.block29)}>
-                  Salaries & Payroll (Admin)
-                </span>
-                <div className={cx(layout.block30)}>
-                  {formatCurrency(report.salariesMinor)}
-                </div>
-              </div>
-            )}
-
-            {report.operatingProfitMinor !== undefined && (
-              <div className={cx(layout.block31)}>
-                <span className={cx(layout.block32)}>
-                  Operating Profit (Admin)
-                </span>
-                <div className={cx(layout.block33)}>
-                  {formatCurrency(report.operatingProfitMinor)}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
+function FinanceWorkspace({ admin }: { admin: boolean }) {
+  const [tab, setTab] = useState<Tab>("reports");
+  const [statement, setStatement] = useState<{
+    report: FinancialReport;
+    commercialMode: CommercialMode;
+  }>();
+  const [revision, setRevision] = useState(0);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  function reload(message = "") {
+    setNotice(message);
+    setError("");
+    setStatement(undefined);
+    setRevision((n) => n + 1);
+  }
+  useEffect(() => {
+    const controller = new AbortController();
+    readWorkspaceJSON("/api/finance/reports", controller.signal)
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        if (
+          !data?.report ||
+          !["LEGACY_PORTAL", "EXTERNAL"].includes(data.commercialMode)
+        )
+          throw new Error(
+            "The practice summary is unavailable. Please try again.",
+          );
+        setStatement(data);
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) setError(e.message);
+      });
+    return () => controller.abort();
+  }, [revision]);
+  const external = statement?.commercialMode === "EXTERNAL";
+  return (
+    <div className={styles.page}>
+      <PageHeader
+        title="Commercial history"
+        description={
+          admin
+            ? "Practice finances and the records behind them."
+            : "Practice summary for owners."
+        }
+      />
+      {notice && (
+        <p role="status" className={styles.notice}>
+          {notice}
+        </p>
       )}
-
-      {/* Expenses Tab */}
-      {activeTab === "EXPENSES" && (
-        <div className={cx(layout.block34)}>
-          {expenses.map((exp) => (
-            <div key={exp.id} className={cx(layout.block35)}>
-              <div>
-                <span className={cx(layout.block36)}>
-                  {exp.category} · {exp.incurred_date}
-                </span>
-                <h4 className={cx(layout.block37)}>{exp.description}</h4>
-                <p className={cx(["text-muted", layout.block38].join(" "))}>
-                  Supplier: {exp.supplier_name || "Direct"} · Submitted by{" "}
-                  {exp.submitter_name}
-                </p>
-              </div>
-
-              <div className={cx(layout.block39)}>
-                <span className={cx(layout.block40)}>
-                  {formatCurrency(exp.amount_minor)}
-                </span>
-                <span
-                  style={{
-                    backgroundColor:
-                      exp.status === "POSTED"
-                        ? "var(--ui-success-bg)"
-                        : exp.status === "APPROVED"
-                          ? "var(--ui-info-bg)"
-                          : "var(--ui-warning-bg)",
-                    color:
-                      exp.status === "POSTED"
-                        ? "var(--ui-success)"
-                        : exp.status === "APPROVED"
-                          ? "var(--ui-link)"
-                          : "var(--ui-warning)",
+      {error ? (
+        <ErrorState message={error} retry={() => reload()} />
+      ) : !statement ? (
+        <LoadingState label="Loading practice summary…" variant="chart" />
+      ) : (
+        <>
+          {admin && (
+            <div
+              className={styles.tabs}
+              role="group"
+              aria-label="Financial records"
+            >
+              {(Object.keys(tabs) as Tab[]).map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={tab === key}
+                  onClick={() => {
+                    setNotice("");
+                    setTab(key);
                   }}
-                  className={cx(layout.block41)}
                 >
-                  {exp.status}
-                </span>
-
-                {exp.status === "SUBMITTED" && (
-                  <button
-                    onClick={() => handleApproveExpense(exp.id)}
-                    className={cx(layout.block42)}
-                  >
-                    Approve (Manager)
-                  </button>
-                )}
-                {exp.status === "APPROVED" && (
-                  <PermissionGate roles={["ADMIN"]}>
-                    <button
-                      onClick={() => handlePostExpense(exp.id)}
-                      className={cx(layout.block43)}
-                    >
-                      Post (Admin)
-                    </button>
-                  </PermissionGate>
-                )}
-              </div>
+                  {tabs[key]}
+                </button>
+              ))}
             </div>
-          ))}
-        </div>
-      )}
-
-      {/* Consultant Obligations Tab */}
-      {activeTab === "CONSULTANTS" && (
-        <div className={cx(layout.block44)}>
-          {consultantBills.map((cb) => (
-            <div key={cb.id} className={cx(layout.block45)}>
-              <div>
-                <span className={cx(layout.block46)}>
-                  {cb.discipline} · Ref: {cb.bill_reference}
-                </span>
-                <h4 className={cx(layout.block47)}>{cb.consultant_name}</h4>
-                <p className={cx(["text-muted", layout.block48].join(" "))}>
-                  Project: {cb.project_name} · Bill Date: {cb.bill_date}
-                </p>
-              </div>
-
-              <div className={cx(layout.block49)}>
-                <span className={cx(layout.block50)}>
-                  {formatCurrency(cb.amount_minor)}
-                </span>
-                <span
-                  style={{
-                    backgroundColor:
-                      cb.status === "POSTED"
-                        ? "var(--ui-success-bg)"
-                        : cb.status === "APPROVED"
-                          ? "var(--ui-info-bg)"
-                          : "var(--ui-warning-bg)",
-                    color:
-                      cb.status === "POSTED"
-                        ? "var(--ui-success)"
-                        : cb.status === "APPROVED"
-                          ? "var(--ui-link)"
-                          : "var(--ui-warning)",
-                  }}
-                  className={cx(layout.block51)}
-                >
-                  {cb.status}
-                </span>
-
-                {cb.status === "SUBMITTED" && (
-                  <button
-                    onClick={() => handleApproveConsultantBill(cb.id)}
-                    className={cx(layout.block52)}
-                  >
-                    Approve (Manager)
-                  </button>
-                )}
-                {cb.status === "APPROVED" && (
-                  <PermissionGate roles={["ADMIN"]}>
-                    <button
-                      onClick={() => handlePostConsultantBill(cb.id)}
-                      className={cx(layout.block53)}
-                    >
-                      Post (Admin)
-                    </button>
-                  </PermissionGate>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Payroll Tab (ADMIN ONLY) */}
-      {activeTab === "PAYROLL" && payrollRecords && (
-        <div className={cx(layout.block54)}>
-          <div className={cx(layout.block55)}>
-            <strong>Strictly Confidential (Admin Only):</strong> Payroll
-            allocations and individual salaries are protected by operational
-            permissions and isolated from staff, consultants, and non-admin
-            owners.
-          </div>
-
-          {payrollRecords.map((pr) => (
-            <div key={pr.id} className={cx(layout.block56)}>
-              <div>
-                <span className={cx(layout.block57)}>
-                  Period: {pr.period_month}
-                </span>
-                <h4 className={cx(layout.block58)}>{pr.employee_name}</h4>
-                <p className={cx(["text-muted", layout.block59].join(" "))}>
-                  Project Allocation: {pr.project_name || "Firm Overhead"}
-                </p>
-              </div>
-
-              <div>
-                <span className={cx(layout.block60)}>
-                  {formatCurrency(pr.gross_salary_minor)}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
+          )}
+          {tab === "reports" ? (
+            <>
+              <Summary
+                report={statement.report}
+                admin={admin}
+                external={external}
+              />
+              {admin && <AccountingForms section="reports" onSaved={reload} />}
+            </>
+          ) : (
+            admin && (
+              <RegisterView
+                key={tab}
+                tab={tab}
+                external={external}
+                onSaved={reload}
+              />
+            )
+          )}
+        </>
       )}
     </div>
+  );
+}
+
+function Summary({
+  report,
+  admin,
+  external,
+}: {
+  report: FinancialReport;
+  admin: boolean;
+  external: boolean;
+}) {
+  const cards: [string, number, string][] = [
+    [
+      "Issued invoices",
+      report.invoicedAmountMinor,
+      "Invoices due in this period",
+    ],
+    [
+      "Money received",
+      report.moneyReceivedMinor,
+      "Confirmed receipts by payment date",
+    ],
+    ["Expenses", report.directExpensesMinor, "Posted costs by expense date"],
+    [
+      "Consultant fees",
+      report.consultantFeesMinor,
+      "Posted bills by bill date",
+    ],
+  ];
+  if (admin && report.salariesMinor !== undefined)
+    cards.push([
+      "Salaries",
+      report.salariesMinor,
+      "Payroll for the months shown",
+    ]);
+  if (admin && report.operatingProfitMinor !== undefined)
+    cards.push([
+      "Operating profit",
+      report.operatingProfitMinor,
+      "Issued invoices less posted costs and salaries",
+    ]);
+  return (
+    <>
+      <section className={styles.guidance}>
+        <ReceiptText size={20} aria-hidden />
+        <div>
+          <h2>Where do I record income?</h2>
+          <p>
+            {external
+              ? "Record new income in the practice’s billing system. This history only includes records kept in Merveille."
+              : "Billing is handled outside Merveille. This summary uses the invoices and receipts in each project."}{" "}
+            Issuing an invoice records a charge. Only a confirmed receipt counts
+            as money received.
+          </p>
+          <p>
+            Open a project and choose <strong>More → Commercial history</strong>{" "}
+            to review its records.
+          </p>
+        </div>
+        <Link href="/projects">
+          Projects <ArrowUpRight size={15} aria-hidden />
+        </Link>
+      </section>
+      <section className={styles.summary} aria-label="Practice summary">
+        <div className={styles.heading}>
+          <h2>
+            {formatBusinessDate(report.period.startDate)} –{" "}
+            {formatBusinessDate(report.period.endDate)}
+          </h2>
+          <span>
+            {report.currency} · {report.reportingBasis}
+          </span>
+        </div>
+        <dl className={styles.metrics}>
+          {cards.map(([label, value, hint]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>
+                <strong data-receipts={label === "Money received"}>
+                  {formatRupees(value)}
+                </strong>
+                <span>{hint}</span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    </>
+  );
+}
+
+function formatAmount(row: Entry) {
+  const minor =
+    "gross_salary_minor" in row ? row.gross_salary_minor : row.amount_minor;
+  return row.currency && row.currency !== "INR"
+    ? row.currency + " " + (minor / 100).toFixed(2)
+    : formatRupees(minor);
+}
+
+function RegisterView({
+  tab,
+  external,
+  onSaved,
+}: {
+  tab: Register;
+  external: boolean;
+  onSaved: (message: string) => void;
+}) {
+  const [rows, setRows] = useState<Entry[]>();
+  const [error, setError] = useState("");
+  const [revision, setRevision] = useState(0);
+  const [heading, setHeading] = useState("");
+  const [busy, setBusy] = useState(false);
+  const feedback = useFeedback();
+  useEffect(() => {
+    const controller = new AbortController();
+    setError("");
+    readWorkspaceJSON("/api/finance/" + tab, controller.signal)
+      .then((data) => {
+        if (!Array.isArray(data?.[fields[tab]]))
+          throw new Error("These records could not be loaded.");
+        if (!controller.signal.aborted) setRows(data[fields[tab]]);
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) setError(e.message);
+      });
+    return () => controller.abort();
+  }, [tab, revision]);
+
+  async function review(row: Expense | ConsultantBill) {
+    if (busy) return;
+    const post = row.status === "APPROVED";
+    const what = "category" in row ? row.description : row.bill_reference;
+    if (
+      !(await feedback.confirm(
+        (post ? "Post " : "Approve ") +
+          what +
+          " for " +
+          formatAmount(row) +
+          "?" +
+          (post
+            ? " This adds the cost to the ledger."
+            : " Posting is a separate step."),
+      ))
+    )
+      return;
+    setBusy(true);
+    try {
+      await readResponse(
+        await fetch("/api/finance/" + tab, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: post ? "POST" : "APPROVE",
+            ["category" in row ? "expenseId" : "billId"]: row.id,
+          }),
+        }),
+      );
+      onSaved(post ? "Record posted." : "Record approved.");
+    } catch (e) {
+      feedback.notify(
+        e instanceof Error ? e.message : "Could not save this change.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (error)
+    return (
+      <ErrorState message={error} retry={() => setRevision((n) => n + 1)} />
+    );
+  if (!rows)
+    return <LoadingState label={"Loading " + tabs[tab].toLowerCase() + "…"} />;
+  const headings = Array.from(
+    new Set(
+      rows.flatMap((r) =>
+        "category" in r && r.category?.trim() ? [r.category.trim()] : [],
+      ),
+    ),
+  ).sort((a, b) => a.localeCompare(b));
+  const visible = rows.filter(
+    (r) => !heading || ("category" in r && r.category.trim() === heading),
+  );
+  return (
+    <section className={styles.register} aria-label={tabs[tab]}>
+      <div className={styles.heading}>
+        <div>
+          <h2>{tabs[tab]} · All dates</h2>
+          <p>{registerCopy[tab]}</p>
+          {external && (
+            <p>New entries are handled in the practice’s external system.</p>
+          )}
+        </div>
+        {!external && (
+          <AccountingForms
+            section={tab}
+            headings={headings}
+            onSaved={onSaved}
+          />
+        )}
+      </div>
+      {tab === "expenses" && !!headings.length && (
+        <div className={styles.filter}>
+          <label htmlFor="heading-filter">Filter by expense heading</label>
+          <select
+            id="heading-filter"
+            value={heading}
+            onChange={(e) => setHeading(e.target.value)}
+          >
+            <option value="">All headings</option>
+            {headings.map((name) => (
+              <option key={name}>{name}</option>
+            ))}
+          </select>
+          <span role="status">
+            {visible.length} {visible.length === 1 ? "expense" : "expenses"}
+          </span>
+        </div>
+      )}
+      {!visible.length && (
+        <EmptyState
+          title="No records yet"
+          description="There are no entries in this register."
+        />
+      )}
+      {visible.map((row) => (
+        <article key={row.id} className={styles.row}>
+          <div>
+            {"category" in row ? (
+              <>
+                <span>
+                  {row.category} · {formatBusinessDate(row.incurred_date)}
+                </span>
+                <h3>{row.description}</h3>
+                <p>
+                  {[
+                    row.project_name || "Firm overhead",
+                    row.supplier_name,
+                    "Submitted by " + row.submitter_name,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              </>
+            ) : "bill_reference" in row ? (
+              <>
+                <span>
+                  {row.discipline} · {row.bill_reference}
+                </span>
+                <h3>{row.consultant_name}</h3>
+                <p>
+                  {row.project_name} · {formatBusinessDate(row.bill_date)}
+                </p>
+              </>
+            ) : (
+              <>
+                <span>{row.period_month}</span>
+                <h3>{row.employee_name}</h3>
+                <p>{row.project_name || "Firm overhead"}</p>
+              </>
+            )}
+          </div>
+          <div className={styles.actions}>
+            <strong>{formatAmount(row)}</strong>
+            <span data-status={row.status}>
+              {row.status.toLowerCase().replaceAll("_", " ")}
+            </span>
+            {!("gross_salary_minor" in row) &&
+              ["SUBMITTED", "APPROVED"].includes(row.status) && (
+                <Button secondary disabled={busy} onClick={() => review(row)}>
+                  {row.status === "SUBMITTED" ? "Approve" : "Post to ledger"}
+                </Button>
+              )}
+          </div>
+        </article>
+      ))}
+    </section>
   );
 }

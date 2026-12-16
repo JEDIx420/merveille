@@ -5,6 +5,49 @@
 .block :is(h1, h2, h3, p, dl, dd) {
   margin: 0;
 }
+.heading,
+.heading button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.heading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.heading button,
+.scope,
+.tasks {
+  font-size: var(--type-small);
+}
+.heading button {
+  min-height: 36px;
+  padding-inline: 8px;
+  border-radius: 6px;
+  color: var(--ui-text-secondary);
+}
+.heading button:hover {
+  background: var(--ui-surface-subtle);
+}
+.scope {
+  color: var(--ui-text-muted);
+}
+.block .empty {
+  margin-block: 16px 8px;
+  max-width: 70ch;
+}
+.tasks {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  color: var(--studio-accent);
+}
+@media (max-width: 700px), (pointer: coarse) {
+  .tasks,
+  .heading button {
+    min-height: 44px;
+  }
+}
 .content {
   display: grid;
   grid-template-columns: minmax(220px, 1fr) 2fr;

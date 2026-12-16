@@ -308,6 +308,12 @@ export async function listProjectClearances(
   projectId: string
 ) {
   assertProjectAccess(actor, projectId);
+  // The administrative reference and audit notes can include sensitive evidence.
+  // The public project view uses quotations and recorded balances instead.
+  if (!hasCapability(actor, "ADMIN") && !hasCapability(actor, "OWNER") &&
+      !hasCapability(actor, "MANAGER", projectId)) {
+    throw new AuthorizationError("Commercial records are restricted", "FORBIDDEN");
+  }
   return query<any>(
     db,
     `SELECT c.*, u.display_name as recorded_by_name

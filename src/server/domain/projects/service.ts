@@ -10,6 +10,7 @@ import { recordAuditEvent } from "../identity/service";
 import { FinanceService } from "../finance/service";
 import { ArchiveService } from "../archive/service";
 import { atomicGuard } from "../../db/atomic";
+import { parseProjectCategory } from "@/shared/project-category";
 
 export interface UpdateStageInput {
   stageId: string;
@@ -31,13 +32,16 @@ export async function listProjects(
   options: { query?: string; stage?: string; includeArchived?: boolean; includeHandoff?: boolean } = {},
 ) {
   let sql = `
-    SELECT p.*, u.display_name as manager_name, mc.display_name as main_client_name
+    SELECT p.*, u.display_name as manager_name, mc.display_name as main_client_name,
+      category.settings_json AS category_json
     FROM projects p
     LEFT JOIN users u ON u.id = p.manager_user_id
     LEFT JOIN users mc ON mc.id = p.main_client_user_id
+    LEFT JOIN studio_views category ON category.org_id=p.org_id
+      AND category.user_id=? AND category.scope_key='project-category/' || p.id
     WHERE p.org_id = ?
   `;
-  const params: any[] = [principal.orgId];
+  const params: any[] = [principal.id, principal.orgId];
 
   // Archive filtering
   if (!options.includeArchived) {
@@ -108,10 +112,13 @@ export async function listProjects(
     `SELECT pm.project_id,u.display_name FROM project_memberships pm JOIN users u ON u.id=pm.user_id JOIN organization_memberships om ON om.user_id=u.id AND om.org_id=pm.org_id AND om.is_active=1 WHERE pm.org_id=? AND pm.is_active=1 AND u.status='ACTIVE' GROUP BY pm.project_id,u.id`,
     [principal.orgId],
   );
-  return result.map((p) => {
+  return result.map(({ category_json, ...p }) => {
     if (canReadInternalNotes(principal, p.id))
       return {
         ...p,
+        ...(category_json && category_json !== "null"
+          ? { category: parseProjectCategory(JSON.parse(category_json)) }
+          : {}),
         ...(progress.find((t) => t.project_id === p.id) || {
           task_count: 0,
           completed_count: 0,

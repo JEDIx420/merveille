@@ -1,5 +1,5 @@
 import { businessDateISO } from "@/shared/config";
-import { canReadFile } from "@/server/files/visibility";
+import { canAcceptContractualDecisions } from "@/server/auth/policy";
 import { assertProjectOrganisation } from "@/server/auth/policy";
 import { canViewFinancials } from "@/server/auth/policy";
 /**
@@ -116,10 +116,12 @@ export interface ClientOverviewData {
     summary: string | null;
     body: string;
     updateType: string;
+    attachments: {fileId:string; fileName:string; mimeType:string; sizeBytes:number; caption:string}[];
     publishedAt: number | null;
   }>;
   releasedDrawings: Array<{
     id: string;
+    versionId: string;
     drawingNumber: string;
     title: string;
     discipline: string;
@@ -140,13 +142,14 @@ export interface ClientOverviewData {
     outstandingBalanceMinor: number;
   } | null;
   pendingDecisions: {
-    quotations: Array<{ id: string; quoteNumber: string; status: string }>;
+    quotations: Array<{ id: string; title: string; versionNumber: number; status: string }>;
     changeRequests: Array<{
       id: string;
       referenceNumber: string;
       title: string;
       versionNumber: number;
       costMinor: number;
+      currency: string;
       timelineImpactDays: number;
     }>;
     materialSelections: Array<{
@@ -1053,9 +1056,9 @@ export class DashboardService {
     // Project details
     const project = await db
       .prepare(
-        `SELECT id, code, name, stage, status FROM projects WHERE id = ?`,
+        `SELECT id, code, name, stage, status, is_archived, main_client_user_id FROM projects WHERE id = ? AND org_id = ?`,
       )
-      .bind(projectId)
+      .bind(projectId, principal.orgId)
       .first<any>();
 
     if (!project) {
@@ -1065,7 +1068,7 @@ export class DashboardService {
     // Current active stage
     const activeStage = await db
       .prepare(
-        `SELECT name FROM project_stages WHERE project_id = ? AND status = 'IN_PROGRESS' LIMIT 1`,
+        `SELECT name FROM project_stages WHERE project_id = ? AND status = 'IN_PROGRESS' ORDER BY stage_order LIMIT 1`,
       )
       .bind(projectId)
       .first<any>();
@@ -1081,62 +1084,90 @@ export class DashboardService {
       .prepare(
         `SELECT pu.id, uv.id AS version_id, uv.title, uv.body_text, uv.observed_date, uv.published_at
          FROM project_updates pu
-         JOIN update_versions uv ON uv.id = pu.current_published_version_id
-         WHERE pu.project_id = ? AND pu.is_retracted = 0 AND uv.status = 'PUBLISHED'
+         JOIN update_versions uv ON uv.id = pu.current_published_version_id AND uv.update_id=pu.id
+         WHERE pu.project_id = ? AND pu.org_id = ? AND pu.is_retracted = 0 AND uv.status = 'PUBLISHED'
          ORDER BY uv.published_at DESC
          LIMIT 10`,
       )
-      .bind(projectId)
+      .bind(projectId, principal.orgId)
       .all<any>();
 
-    const publishedUpdates = await Promise.all(
-      (updatesRes.results || []).map(async (u: any) => {
-        const files = await db
-          .prepare(
-            "SELECT f.* FROM files f JOIN update_attachments a ON a.file_id=f.id WHERE a.version_id=?",
-          )
-          .bind(u.version_id)
-          .all<any>();
-        const attachments = [];
-        for (const file of files.results ?? [])
-          if (await canReadFile(db as any, principal, file))
-            attachments.push({
-              fileId: file.id,
-              fileName: file.file_name,
-              mimeType: file.mime_type,
-              sizeBytes: file.size_bytes,
-              caption: file.file_name,
-            });
-        return {
-          id: u.id,
-          title: u.title,
-          summary: u.observed_date ? `Observed: ${u.observed_date}` : null,
-          body: u.body_text,
-          updateType: "SITE_PROGRESS",
-          publishedAt: u.published_at,
-          attachments,
-        };
-      }),
-    );
+    // One bounded read for the journal. Only current, public update attachments
+    // qualify. Exclude protected file parents even if a file was linked twice.
+    // The download endpoint independently checks access to the bytes each time.
+    const versionIds = updatesRes.results.map((u) => u.version_id);
+    const files = versionIds.length
+      ? (
+          await db
+            .prepare(
+              `SELECT a.version_id, f.id AS fileId, f.file_name AS fileName,
+       f.mime_type AS mimeType, f.size_bytes AS sizeBytes
+       FROM update_attachments a
+       JOIN files f ON f.id=a.file_id
+       JOIN update_versions v ON v.id=a.version_id AND v.status='PUBLISHED'
+       JOIN project_updates u ON u.id=v.update_id AND u.current_published_version_id=v.id
+       WHERE u.project_id=? AND u.org_id=? AND u.is_retracted=0
+       AND f.project_id=u.project_id AND f.org_id=u.org_id
+       AND a.version_id IN (SELECT value FROM json_each(?))
+       AND f.is_internal_only=0 AND f.status='READY'
+       AND COALESCE(f.reference_type,'') NOT IN ('DRAWING','RECEIPT','BANK_EVIDENCE','PAYROLL','SALARY','INVOICE')
+       AND NOT EXISTS (SELECT 1 FROM receipts r WHERE r.evidence_file_id=f.id)
+       AND NOT EXISTS (SELECT 1 FROM expenses e WHERE e.evidence_file_id=f.id)
+       AND NOT EXISTS (SELECT 1 FROM consultant_bills b WHERE b.evidence_file_id=f.id)
+       AND NOT EXISTS (SELECT 1 FROM drawing_versions d WHERE d.file_id=f.id OR d.cad_file_id=f.id)
+       ORDER BY v.published_at DESC, a.created_at, a.id LIMIT 60`,
+            )
+            .bind(projectId, principal.orgId, JSON.stringify(versionIds))
+            .all<{
+              version_id: string;
+              fileId: string;
+              fileName: string;
+              mimeType: string;
+              sizeBytes: number;
+            }>()
+        ).results
+      : [];
+    const publishedUpdates = updatesRes.results.map((u) => ({
+      id: u.id,
+      title: u.title,
+      body: u.body_text,
+      summary: u.observed_date ? `Observed: ${u.observed_date}` : null,
+      updateType: "SITE_PROGRESS",
+      publishedAt: u.published_at,
+      attachments: files
+        .filter((f) => f.version_id === u.version_id)
+        .map(({ fileId, fileName, mimeType, sizeBytes }) => ({
+          fileId,
+          fileName,
+          mimeType,
+          sizeBytes,
+          caption: fileName,
+        })),
+    }));
 
     // 2. Current Released Drawings ONLY (AC-018, AC-053)
     const drawingsRes = await db
       .prepare(
         `SELECT d.id, d.drawing_number, d.title, d.discipline,
-                dv.version_label as version_number,
+                dv.id AS version_id, dv.version_label as version_number,
                 dv.released_at, dv.file_id,
                 f.file_name
          FROM drawings d
-         JOIN drawing_versions dv ON dv.id = d.current_released_version_id
-         LEFT JOIN files f ON f.id = dv.file_id
-         WHERE d.project_id = ? AND d.is_withdrawn = 0
-         ORDER BY d.drawing_number ASC`,
+         JOIN drawing_versions dv ON dv.id = d.current_released_version_id AND dv.drawing_id=d.id AND dv.status='RELEASED'
+         JOIN files f ON f.id=dv.file_id AND f.project_id=d.project_id AND f.org_id=d.org_id AND f.is_internal_only=0 AND f.status='READY'
+         WHERE d.project_id = ? AND d.org_id=? AND d.is_withdrawn = 0
+           AND COALESCE(f.reference_type,'') NOT IN ('RECEIPT','BANK_EVIDENCE','PAYROLL','SALARY','INVOICE')
+           AND NOT EXISTS (SELECT 1 FROM receipts r WHERE r.evidence_file_id=f.id)
+           AND NOT EXISTS (SELECT 1 FROM expenses e WHERE e.evidence_file_id=f.id)
+           AND NOT EXISTS (SELECT 1 FROM consultant_bills b WHERE b.evidence_file_id=f.id)
+         ORDER BY dv.released_at DESC, d.drawing_number ASC`,
       )
-      .bind(projectId)
+      .bind(projectId, principal.orgId)
       .all<any>();
 
     const releasedDrawings = (drawingsRes.results || []).map((d: any) => ({
       id: d.id,
+      versionId: d.version_id,
       drawingNumber: d.drawing_number,
       title: d.title,
       discipline: d.discipline,
@@ -1149,10 +1180,6 @@ export class DashboardService {
     // 3. Billing & Payment Summary
     // Client representative without financial read grant receives null billing
     let billingSummary = null;
-    const isClientRep = principal.projectMemberships.some((m) =>
-      hasCapability(principal, "CLIENT_REP", m.projectId),
-    );
-    // Check if client representative has explicit financial read grant (or is MAIN_CLIENT / internal)
     const canReadFinance = canViewFinancials(
       principal,
       projectId,
@@ -1168,10 +1195,10 @@ export class DashboardService {
                   COALESCE(outstanding_minor, 0) as outstanding_minor,
                   due_date, status
            FROM invoices
-           WHERE project_id = ? AND status = 'ISSUED'
-           ORDER BY due_date ASC`,
+           WHERE project_id = ? AND org_id=? AND currency='INR' AND status = 'ISSUED'
+           ORDER BY due_date IS NULL, due_date ASC`,
         )
-        .bind(projectId)
+        .bind(projectId, principal.orgId)
         .all<any>();
 
       const invoices = invoicesRes.results || [];
@@ -1197,7 +1224,7 @@ export class DashboardService {
 
       const received = await db
         .prepare(
-          "SELECT COALESCE(SUM(amount_minor),0) AS amount FROM receipts WHERE org_id=? AND project_id=? AND status='CONFIRMED'",
+          "SELECT COALESCE(SUM(amount_minor),0) AS amount FROM receipts WHERE org_id=? AND project_id=? AND currency='INR' AND status='CONFIRMED'",
         )
         .bind(principal.orgId, projectId)
         .first<any>();
@@ -1211,35 +1238,47 @@ export class DashboardService {
     }
 
     // 4. Pending Client Decisions
-    const quotesRes = await db
-      .prepare(
-        `SELECT id, version_number, title, status FROM quotations WHERE project_id = ? AND status IN ('SENT', 'ISSUED')`,
-      )
-      .bind(projectId)
-      .all<any>();
+    const canDecide =
+      !project.is_archived &&
+      project.status !== "ARCHIVED" &&
+      project.main_client_user_id === principal.id &&
+      canAcceptContractualDecisions(principal, projectId);
+    const quotesRes =
+      canDecide && canReadFinance
+        ? await db
+            .prepare(
+              `SELECT id, version_number AS versionNumber, title, status FROM quotations WHERE project_id = ? AND org_id=? AND status='SENT' ORDER BY version_number DESC`,
+            )
+            .bind(projectId, principal.orgId)
+            .all<any>()
+        : { results: [] };
 
-    const crRes = await db
-      .prepare(
-        `SELECT cr.id, COALESCE(cr.request_number, cr.id) as reference_number, cr.title,
-                crv.version_number,
+    const crRes = canDecide
+      ? await db
+          .prepare(
+            `SELECT cr.id, COALESCE(cr.request_number, cr.id) as reference_number, cr.title,
+                crv.version_number, crv.currency,
                 COALESCE(crv.total_minor, crv.price_minor, 0) as cost_minor,
                 COALESCE(crv.schedule_impact_days, 0) as timeline_impact_days
          FROM change_requests cr
          JOIN change_request_versions crv ON (crv.change_request_id = cr.id AND crv.version_number = cr.current_version_number)
-         WHERE cr.project_id = ? AND cr.status = 'AWAITING_CLIENT'`,
-      )
-      .bind(projectId)
-      .all<any>();
+         WHERE cr.project_id = ? AND cr.org_id=? AND cr.status='AWAITING_CLIENT' AND crv.status='ISSUED'`,
+          )
+          .bind(projectId, principal.orgId)
+          .all<any>()
+      : { results: [] };
 
-    const matRes = await db
-      .prepare(
-        `SELECT id, title, needed_by_date as due_date,
+    const matRes = canDecide
+      ? await db
+          .prepare(
+            `SELECT id, title, needed_by_date as due_date,
                 (SELECT COUNT(*) FROM material_selection_options WHERE selection_item_id = msi.id) as options_count
          FROM material_selection_items msi
-         WHERE msi.project_id = ? AND msi.status IN ('PENDING', 'AWAITING_MAIN_CLIENT')`,
-      )
-      .bind(projectId)
-      .all<any>();
+         WHERE msi.project_id = ? AND msi.org_id=? AND msi.status='AWAITING_MAIN_CLIENT' ORDER BY needed_by_date IS NULL, needed_by_date, title`,
+          )
+          .bind(projectId, principal.orgId)
+          .all<any>()
+      : { results: [] };
 
     return {
       project: {
@@ -1255,32 +1294,17 @@ export class DashboardService {
       releasedDrawings,
       billingSummary,
       pendingDecisions: {
-        quotations:
-          canReadFinance &&
-          principal.projectMemberships.some(
-            (m) => m.projectId === projectId && m.contractualAuthority,
-          )
-            ? quotesRes.results || []
-            : [],
-        changeRequests: (principal.projectMemberships.some(
-          (m) => m.projectId === projectId && m.contractualAuthority,
-        )
-          ? crRes.results || []
-          : []
-        ).map((cr: any) => ({
+        quotations: quotesRes.results,
+        changeRequests: crRes.results.map((cr: any) => ({
           id: cr.id,
           referenceNumber: cr.reference_number,
           title: cr.title,
           versionNumber: cr.version_number,
+          currency: cr.currency,
           costMinor: cr.cost_minor,
           timelineImpactDays: cr.timeline_impact_days,
         })),
-        materialSelections: (principal.projectMemberships.some(
-          (m) => m.projectId === projectId && m.contractualAuthority,
-        )
-          ? matRes.results || []
-          : []
-        ).map((m: any) => ({
+        materialSelections: matRes.results.map((m: any) => ({
           id: m.id,
           title: m.title,
           dueDate: m.due_date,

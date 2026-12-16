@@ -3,6 +3,7 @@ import { hasCapability } from "@/server/auth/principal";
 import {
   assertProjectAccess,
   AuthorizationError,
+  canReadInternalNotes,
   canViewFinancials,
 } from "@/server/auth/policy";
 import { query, queryFirst } from "@/server/db";
@@ -280,21 +281,41 @@ export class ArchiveService {
     );
     if (!project)
       throw new AuthorizationError("Archived project not found.", "NOT_FOUND");
+    // Keep the historical release even if its file is no longer shareable.
+    // Match the overview's protected-parent checks in one read for all revisions.
     const releasedDrawings = await query<any>(
       db,
-      `SELECT d.id AS drawing_id,d.drawing_number,d.title AS drawing_title,d.discipline,dv.id AS version_id,dv.version_label,dv.status AS version_status,dv.released_at,f.id AS file_id,f.file_name,f.size_bytes,(d.current_released_version_id=dv.id) AS is_current_release FROM drawings d JOIN drawing_versions dv ON dv.drawing_id=d.id LEFT JOIN files f ON f.id=dv.file_id WHERE d.project_id=? AND d.is_withdrawn=0 AND dv.status IN('RELEASED','SUPERSEDED') AND dv.released_at IS NOT NULL ORDER BY d.drawing_number,dv.created_at DESC`,
-      [projectId],
+      `SELECT d.id AS drawing_id, d.drawing_number, d.title AS drawing_title, d.discipline,
+              dv.id AS version_id, dv.version_label, dv.status AS version_status, dv.released_at,
+              f.id AS file_id, f.file_name, f.size_bytes,
+              (d.current_released_version_id=dv.id) AS is_current_release
+         FROM drawings d
+         JOIN drawing_versions dv ON dv.drawing_id=d.id
+         LEFT JOIN files f ON f.id=dv.file_id AND f.project_id=d.project_id AND f.org_id=d.org_id
+          AND f.status='READY' AND (f.is_internal_only=0 OR ?=1)
+          AND COALESCE(f.reference_type,'') NOT IN ('RECEIPT','BANK_EVIDENCE','PAYROLL','SALARY','INVOICE')
+          AND NOT EXISTS (SELECT 1 FROM receipts r WHERE r.evidence_file_id=f.id)
+          AND NOT EXISTS (SELECT 1 FROM expenses e WHERE e.evidence_file_id=f.id)
+          AND NOT EXISTS (SELECT 1 FROM consultant_bills b WHERE b.evidence_file_id=f.id)
+        WHERE d.project_id=? AND d.org_id=? AND d.is_withdrawn=0
+          AND dv.status IN ('RELEASED','SUPERSEDED') AND dv.released_at IS NOT NULL
+        ORDER BY d.drawing_number,dv.created_at DESC`,
+      [canReadInternalNotes(p, projectId) ? 1 : 0, projectId, p.orgId],
     );
     const publishedUpdates = await query<any>(
       db,
-      `SELECT pu.id AS update_id,uv.id AS version_id,uv.title,uv.body_text,uv.observed_date,uv.published_at FROM project_updates pu JOIN update_versions uv ON uv.id=pu.current_published_version_id WHERE pu.project_id=? AND pu.is_retracted=0 AND uv.status='PUBLISHED' ORDER BY uv.published_at DESC`,
-      [projectId],
+      `SELECT pu.id AS update_id, uv.id AS version_id, uv.title, uv.body_text, uv.observed_date, uv.published_at
+         FROM project_updates pu
+         JOIN update_versions uv ON uv.id=pu.current_published_version_id AND uv.update_id=pu.id
+        WHERE pu.project_id=? AND pu.org_id=? AND pu.is_retracted=0 AND uv.status='PUBLISHED'
+        ORDER BY uv.published_at DESC`,
+      [projectId, p.orgId],
     );
     const unpaidInvoices = canViewFinancials(p, projectId, "CLIENT_COMMERCIAL")
       ? await query<any>(
           db,
-          "SELECT id,invoice_number,total_minor,allocated_minor,outstanding_minor,due_date,status,settlement_status FROM invoices WHERE project_id=? AND status='ISSUED' AND outstanding_minor>0 ORDER BY due_date",
-          [projectId],
+          "SELECT id,invoice_number,total_minor,allocated_minor,outstanding_minor,due_date,status,settlement_status FROM invoices WHERE project_id=? AND org_id=? AND status='ISSUED' AND outstanding_minor>0 ORDER BY due_date",
+          [projectId, p.orgId],
         )
       : [];
     return {

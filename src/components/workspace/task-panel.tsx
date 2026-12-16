@@ -19,14 +19,16 @@ import {
   Circle,
   CircleCheck,
   LockKeyhole,
+  FolderOpen,
   ArrowLeft,
 } from "lucide-react";
 import { TaskComposer } from "./task-composer";
 import { TaskDraftProvider } from "./task-draft";
 import { StudioTaskControls } from "./studio-controls";
 import { TaskPlanningPanel } from "./task-planning";
+import { useAppearance } from "@/components/experience/provider";
 import { useSession } from "@/components/session";
-import { canReadInternalNotes } from "@/server/auth/policy";
+import { canReadInternalNotes, hasCapability } from "@/server/auth/policy";
 export type TaskRef = {
   id: string;
   scope: "PROJECT" | "PERSONAL";
@@ -92,8 +94,15 @@ export function TaskPanelProvider({ children }: { children: React.ReactNode }) {
   const { principal } = useSession();
   const [selected, setSelected] = useState<TaskRef | null>(null);
   const guard = useRef<(() => Promise<boolean>) | null>(null);
+  const [cancelled, setCancelled] = useState(false);
+  useEffect(() => {
+    if (!cancelled) return;
+    const timer = setTimeout(() => setCancelled(false), 3200);
+    return () => clearTimeout(timer);
+  }, [cancelled]);
   async function open(task: TaskRef) {
     if (guard.current && !(await guard.current())) return;
+    setCancelled(false);
     setSelected(task);
   }
   return (
@@ -106,8 +115,17 @@ export function TaskPanelProvider({ children }: { children: React.ReactNode }) {
           key={selected.scope + selected.id}
           selected={selected}
           guard={guard}
-          close={() => setSelected(null)}
+          close={(cancelled) => {
+            setSelected(null);
+            if (cancelled) setCancelled(true);
+          }}
+          onMoved={(id) => setSelected({ id, scope: "PROJECT" })}
         />
+      )}
+      {cancelled && (
+        <div role="status" className={flow.confirmation}>
+          Task cancelled. Its history is saved.
+        </div>
       )}
     </PanelContext.Provider>
   );
@@ -116,10 +134,12 @@ function TaskPanel({
   selected,
   guard,
   close,
+  onMoved,
 }: {
   selected: TaskRef;
   guard: React.RefObject<(() => Promise<boolean>) | null>;
-  close: () => void;
+  close: (cancelled?: boolean) => void;
+  onMoved: (id: string) => void;
 }) {
   const [data, setData] = useState<any>(null),
     [error, setError] = useState(""),
@@ -133,7 +153,9 @@ function TaskPanel({
     [attachment, setAttachment] = useState("");
   const [participants, setParticipants] = useState<any[] | null>(null),
     [files, setFiles] = useState<any[]>([]),
-    [projects, setProjects] = useState<any[]>([]),
+    [projects, setProjects] = useState<
+      { id: string; name: string; code: string }[] | null
+    >(null),
     [project, setProject] = useState("");
   const panel = useTaskPanel();
   const [childDirty, setChildDirty] = useState(false);
@@ -147,6 +169,7 @@ function TaskPanel({
   const [actionDirty, setActionDirty] = useState(false);
   const { principal, readWorkspace } = useSession();
   const feedback = useFeedback();
+  const { celebrateTask } = useAppearance();
   const dirty = !!(
     text.trim() ||
     comment.trim() ||
@@ -207,7 +230,7 @@ function TaskPanel({
         setDate(d.task.proposed_due_date || d.task.effective_due_date || "");
         assignmentLoaded.current = true;
       }
-      if (personal) {
+      if (personal && d.task.status !== "PROMOTED") {
         const result = await readWorkspace("/api/my-tasks?scope=MY_WORK");
         if (n === requestId.current) setProjects(result.internalProjects || []);
       } else if (d.allowedActions?.edit) {
@@ -251,15 +274,34 @@ function TaskPanel({
     setBusy(true);
     setError("");
     try {
-      await readResponse(
+      const result = await readResponse(
         await fetch(url, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         }),
       );
+      if (
+        payload.action === "COMPLETE" ||
+        payload.patch?.status === "COMPLETED"
+      ) {
+        const id = payload.personalTaskId || url.split("/").pop();
+        const completed =
+          id === data.task.id
+            ? data.task
+            : data.subtasks?.find((item: any) => item.id === id);
+        if (completed && completed.status !== "COMPLETED")
+          celebrateTask({
+            id: completed.id,
+            title: completed.title,
+            scope: selected.scope,
+          });
+      }
       window.dispatchEvent(panelChange.current);
-      if (url !== "/api/tasks/trash") await load();
+      if (result.projectTaskId && payload.action === "promote")
+        onMoved(result.projectTaskId);
+      else if (url !== "/api/tasks/trash" && payload.action !== "CANCEL")
+        await load();
       return true;
     } catch (e: any) {
       await load();
@@ -342,7 +384,7 @@ function TaskPanel({
       return;
     if (
       action === "CANCEL" &&
-      (comment || check || labelsDirty || planningDirty) &&
+      (comment || check || attachment || labelsDirty || planningDirty) &&
       !(await feedback.confirm(
         "Cancel the task and discard other unsaved changes?",
       ))
@@ -366,7 +408,7 @@ function TaskPanel({
     if (ok) {
       if (endsTask) setChildDirty(false);
       if (action === "CANCEL") {
-        close();
+        close(true);
         return;
       }
       setAction("");
@@ -422,10 +464,36 @@ function TaskPanel({
                 <ArrowLeft size={14} aria-hidden="true" /> Back to parent task
               </button>
             )}
-            {personal && (
+            {!personal && t.project_name && (
+              <span className={flow.location}>
+                <FolderOpen size={16} aria-hidden="true" />
+                <span>Project</span>
+                <strong>{t.project_name}</strong>
+                {t.project_code && <span>{t.project_code}</span>}
+              </span>
+            )}
+            {personal && writable && (
               <span className={flow.privacy}>
                 <LockKeyhole size={14} aria-hidden="true" />
                 Only you can see this task
+              </span>
+            )}
+            {personal && t.status === "PROMOTED" && (
+              <span className={flow.location}>
+                Moved to a project. Your original notes stay private.
+                {t.promoted_project_task_id && (
+                  <Button
+                    secondary
+                    onClick={() =>
+                      panel.open({
+                        id: t.promoted_project_task_id,
+                        scope: "PROJECT",
+                      })
+                    }
+                  >
+                    Open shared task
+                  </Button>
+                )}
               </span>
             )}
             {((personal && t.status !== "PROMOTED") || allowed.trash) && (
@@ -457,6 +525,81 @@ function TaskPanel({
               </details>
             )}
           </div>
+          {personal && writable && (
+            <form
+              className={flow.destination}
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (busy || !projects?.some((p) => p.id === project)) return;
+                if (
+                  (comment ||
+                    check ||
+                    details ||
+                    labelsDirty ||
+                    childDirty ||
+                    actionDirty ||
+                    text.trim()) &&
+                  !(await feedback.confirm(
+                    "Discard unsaved edits and move the saved task to this project?",
+                  ))
+                )
+                  return;
+                await mutate("/api/my-tasks", {
+                  action: "promote",
+                  personalTaskId: t.id,
+                  expectedRevision: t.revision,
+                  projectId: project,
+                });
+              }}
+            >
+              <label>
+                Project
+                <select
+                  aria-label="Target project"
+                  disabled={busy || !projects?.length}
+                  value={project}
+                  onChange={(e) => setProject(e.target.value)}
+                >
+                  <option value="">
+                    {!projects
+                      ? error
+                        ? "Projects unavailable"
+                        : "Loading projects…"
+                      : projects.length
+                        ? "Private · Choose a project to share"
+                        : "Private · No available projects"}
+                  </option>
+                  {projects?.map((p) => (
+                    <option value={p.id} key={p.id}>
+                      {p.name} · {p.code}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {!projects && error && (
+                <Button secondary type="button" disabled={busy} onClick={load}>
+                  Retry projects
+                </Button>
+              )}
+              {project && projects?.some((p) => p.id === project) && (
+                <>
+                  <Button type="submit" disabled={busy}>
+                    Move to project
+                  </Button>
+                  <p>
+                    {["COMPLETED", "CANCELLED"].includes(t.status) &&
+                      "Creates an open task for the team. "}
+                    Shares the saved title, description, priority and date with
+                    the project team. Comments, labels, checklist and subtasks
+                    stay private.{" "}
+                    {hasCapability(principal, "MANAGER", project)
+                      ? "You can assign the task after moving it."
+                      : "A manager confirms the person and date."}
+                  </p>
+                </>
+              )}
+            </form>
+          )}
           {pending ? (
             <div className={flow.reviewLine}>
               <Clock3 size={17} aria-hidden="true" />
@@ -570,6 +713,7 @@ function TaskPanel({
                           value={text}
                           onChange={(e) => setText(e.target.value)}
                           required={action !== "COMPLETE"}
+                          maxLength={action === "CANCEL" ? 1000 : undefined}
                           rows={2}
                         />
                       </Field>
@@ -627,11 +771,16 @@ function TaskPanel({
                     type="submit"
                     disabled={
                       busy ||
+                      (action === "CANCEL" && !text.trim()) ||
                       (action === "ASSIGN" &&
                         !participants?.some((p) => p.id === person))
                     }
                   >
-                    {busy ? "Saving…" : "Save change"}
+                    {busy
+                      ? "Saving…"
+                      : action === "CANCEL" || action === "CANCELLED"
+                        ? "Cancel task"
+                        : "Save change"}
                   </Button>
                 </>
               )}
@@ -906,57 +1055,6 @@ function TaskPanel({
                 </form>
               )}
             </section>
-          )}
-          {personal && projects.length > 0 && t.status !== "PROMOTED" && (
-            <details>
-              <summary>Move to a project</summary>
-              <p className={styles.muted}>
-                This shares the task with the project. A manager confirms its
-                assignment and deadline.
-              </p>
-              <form
-                className={styles.stack}
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  if (
-                    dirty &&
-                    (comment ||
-                      check ||
-                      details ||
-                      labelsDirty ||
-                      childDirty ||
-                      actionDirty) &&
-                    !(await canLeave())
-                  )
-                    return;
-                  if (
-                    await mutate("/api/my-tasks", {
-                      action: "promote",
-                      personalTaskId: t.id,
-                      projectId: project,
-                    })
-                  )
-                    close();
-                }}
-              >
-                <select
-                  required
-                  aria-label="Target project"
-                  value={project}
-                  onChange={(e) => setProject(e.target.value)}
-                >
-                  <option value="">Choose project</option>
-                  {projects.map((p) => (
-                    <option value={p.id} key={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-                <Button secondary disabled={busy || !project}>
-                  Move to project
-                </Button>
-              </form>
-            </details>
           )}
           {!personal && (
             <details>

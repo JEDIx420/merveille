@@ -1,3 +1,4 @@
+import { listProjectClearances } from "@/server/domain/finance/external-clearance";
 import { describe, it, expect, beforeEach } from "vitest";
 import { setupMigratedTestDb } from "../../test-db";
 import { D1Database } from "@cloudflare/workers-types";
@@ -398,8 +399,8 @@ describe("Phase 12: Role Dashboards, Waiting-on-you, and Owner Performance", () 
     // 2. Released drawing vs draft drawing
     await db
       .prepare(
-        `INSERT INTO files (id, org_id, project_id, uploaded_by_user_id, file_class, file_name, mime_type, size_bytes, storage_key, created_at)
-         VALUES ('fil_rel_01', ?, ?, ?, 'PDF', 'A-101_Ground_Floor.pdf', 'application/pdf', 2500000, 'drawings/a101.pdf', ?)`
+        `INSERT INTO files (id, org_id, project_id, uploaded_by_user_id, file_class, file_name, mime_type, size_bytes, storage_key, status, created_at)
+         VALUES ('fil_rel_01', ?, ?, ?, 'PDF', 'A-101_Ground_Floor.pdf', 'application/pdf', 2500000, 'drawings/a101.pdf', 'READY', ?)`
       )
       .bind(orgId, projectId, staffUser.id, Date.now())
       .run();
@@ -455,6 +456,19 @@ describe("Phase 12: Role Dashboards, Waiting-on-you, and Owner Performance", () 
       .bind(orgId, projectId, staffUser.id, Date.now())
       .run();
 
+    for (const [file, internal, status, version] of [
+      ["photo", 0, "READY", "ver_upd_pub"],
+      ["office", 1, "READY", "ver_upd_pub"],
+      ["pending", 0, "PENDING", "ver_upd_pub"],
+      ["draft", 0, "READY", "ver_upd_draft"],
+    ] as const) {
+      await db.prepare(`INSERT INTO files (id,org_id,project_id,uploaded_by_user_id,file_class,file_name,mime_type,size_bytes,storage_key,status,is_internal_only,created_at)
+        VALUES (?,?,?,?,'IMAGE',?,'image/jpeg',1234,?,?,?,1)`)
+        .bind(file, orgId, projectId, managerUser.id, file+".jpg", file, status, internal).run();
+      await db.prepare("INSERT INTO update_attachments(id,version_id,file_id,created_at) VALUES(?,?,?,1)").bind("a-"+file,version,file).run();
+    }
+    // A drawing never becomes an ordinary journal file by being attached twice.
+    await db.prepare("INSERT INTO update_attachments(id,version_id,file_id,created_at) VALUES('duplicate','ver_upd_pub','fil_rel_01',2)").run();
     // Execute Client Overview Query
     const overview = await DashboardService.getClientProjectOverview(db, clientUser, projectId);
 
@@ -465,6 +479,7 @@ describe("Phase 12: Role Dashboards, Waiting-on-you, and Owner Performance", () 
 
     // 2. Verify Published Updates (ONLY published, NO draft)
     expect(overview.publishedUpdates.length).toBe(1);
+    expect(overview.publishedUpdates[0].attachments.map(a=>a.fileId)).toEqual(["photo"]);
     expect(overview.publishedUpdates[0].id).toBe("upd_pub");
     expect(overview.publishedUpdates[0].title).toBe("Foundation Milestone Completed");
     expect(overview.publishedUpdates.some((u) => u.id === "upd_draft")).toBe(false);
@@ -497,5 +512,40 @@ describe("Phase 12: Role Dashboards, Waiting-on-you, and Owner Performance", () 
     // But still sees published progress and released drawings calmly
     expect(repOverview.publishedUpdates.length).toBe(1);
     expect(repOverview.releasedDrawings.length).toBe(1);
+    await db.prepare("UPDATE project_updates SET is_retracted=1 WHERE id='upd_pub'").run();
+    await db.prepare("UPDATE files SET reference_type='BANK_EVIDENCE' WHERE id='fil_rel_01'").run();
+    const restricted=await DashboardService.getClientProjectOverview(db,clientUser,projectId);
+    expect(restricted.publishedUpdates).toEqual([]);
+    expect(restricted.releasedDrawings).toEqual([]);
+  });
+
+  it("keeps the main client's review queue bound to the current project and versions", async () => {
+    const read = async (actor: UserPrincipal) =>
+      (await DashboardService.getClientProjectOverview(db, actor, projectId)).pendingDecisions;
+    const empty = { quotations: [], changeRequests: [], materialSelections: [] };
+    await db.prepare(`INSERT INTO quotations(id,org_id,project_id,version_number,title,total_amount_minor,required_advance_minor,status,created_by_user_id,created_at)
+      VALUES('sent',?,?,3,'Courtyard',50000,0,'SENT',?,1)`).bind(orgId,projectId,managerUser.id).run();
+    await db.prepare(`INSERT INTO material_selection_items(id,org_id,project_id,title,question,status,created_at,updated_at)
+      VALUES('stone',?,?,'Stone','Which finish?','AWAITING_MAIN_CLIENT',1,1)`).bind(orgId,projectId).run();
+    await db.prepare("INSERT INTO material_selection_options(id,selection_item_id,option_label,created_at) VALUES('matte','stone','Matte',1)").run();
+    await db.prepare(`INSERT INTO change_requests(id,org_id,project_id,request_number,title,description,source_type,current_version_number,status,requested_by_user_id,created_at,updated_at)
+      VALUES('walk',?,?,'C2','Walkway','Roof','CLIENT_REQUEST',2,'AWAITING_CLIENT',?,1,1)`).bind(orgId,projectId,clientUser.id).run();
+    await db.prepare(`INSERT INTO change_request_versions(id,change_request_id,version_number,scope_summary,price_minor,total_minor,status,created_at)
+      VALUES('v1','walk',1,'First',100,100,'SUPERSEDED',1), ('v2','walk',2,'Second',200,205,'ISSUED',2)`).run();
+    expect(await read(clientUser)).toEqual(empty);
+    await db.prepare("UPDATE projects SET main_client_user_id=? WHERE id=?").bind(clientUser.id,projectId).run();
+    const decisions=await read(clientUser);
+    expect(decisions.quotations).toMatchObject([{ id:"sent", versionNumber:3 }]);
+    expect(decisions.materialSelections).toMatchObject([{id:"stone",optionsCount:1}]);
+    expect(decisions.changeRequests).toMatchObject([{id:"walk", versionNumber:2, costMinor:205, currency:"INR"}]);
+    expect(await read(clientRepUser)).toEqual(empty);
+    expect(await read({ ...clientUser, projectMemberships: [{projectId,projectRole:"MAIN_CLIENT",contractualAuthority:false}] })).toEqual(empty);
+    await db.prepare("UPDATE projects SET status='ARCHIVED', is_archived=1 WHERE id=?").bind(projectId).run();
+    expect(await read(clientUser)).toEqual(empty);
+  });
+
+  it("keeps clearance references out of the client-facing history", async () => {
+    await expect(listProjectClearances(db,clientUser,projectId)).rejects.toMatchObject({code:"FORBIDDEN"});
+    await expect(listProjectClearances(db,managerUser,projectId)).resolves.toEqual([]);
   });
 });

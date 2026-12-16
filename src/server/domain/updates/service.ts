@@ -6,15 +6,17 @@ import { validateAttachment, canReadFile } from "@/server/files/visibility";
  */
 
 import { D1Database } from "@cloudflare/workers-types";
-import { UserPrincipal, hasCapability } from "../../auth/principal";
+import { UserPrincipal } from "../../auth/principal";
 import {
   assertProjectAccess,
   canReadInternalNotes,
   canPublishProjectUpdates,
-  canManageCompanyAnnouncements,
   AuthorizationError,
 } from "../../auth/policy";
 import { ArchiveService } from "../archive/service";
+
+import { createCompanyAnnouncement, publishCompanyAnnouncement, listCompanyAnnouncements } from "./announcements";
+export type { CreateAnnouncementParams } from "./announcements";
 
 export interface CreateProjectUpdateParams {
   projectId: string;
@@ -39,14 +41,6 @@ export interface CreateInternalNoteParams {
   bodyText: string;
   attachmentFileId?: string;
   isConfidential?: boolean;
-}
-
-export interface CreateAnnouncementParams {
-  title: string;
-  bodyText: string;
-  audienceType: "SELECTED_PROJECTS" | "SELECTED_CLIENTS" | "ALL_CLIENTS";
-  targetProjectIds?: string[];
-  targetClientUserIds?: string[];
 }
 
 function generateId(prefix: string): string {
@@ -658,149 +652,7 @@ export class UpdatesService {
     return rows.results || [];
   }
 
-  /**
-   * Create a company announcement (AC-024).
-   * Restrict to managers/admins.
-   */
-  static async createCompanyAnnouncement(
-    db: D1Database,
-    principal: UserPrincipal,
-    params: CreateAnnouncementParams,
-  ) {
-    if (!canManageCompanyAnnouncements(principal)) {
-      throw new AuthorizationError(
-        "Only managers can create company announcements",
-        "FORBIDDEN",
-      );
-    }
-
-    const now = Date.now();
-    const announcementId = generateId("ann");
-
-    await db
-      .prepare(
-        `INSERT INTO company_announcements (
-          id, org_id, title, body_text, author_id, audience_type,
-          status, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, 'DRAFT', ?)`,
-      )
-      .bind(
-        announcementId,
-        principal.orgId,
-        params.title,
-        params.bodyText,
-        principal.id,
-        params.audienceType,
-        now,
-      )
-      .run();
-
-    if (
-      params.audienceType === "SELECTED_PROJECTS" &&
-      params.targetProjectIds
-    ) {
-      for (const pId of params.targetProjectIds) {
-        await db
-          .prepare(
-            `INSERT INTO announcement_audiences (id, announcement_id, project_id, created_at)
-             VALUES (?, ?, ?, ?)`,
-          )
-          .bind(generateId("ana"), announcementId, pId, now)
-          .run();
-      }
-    } else if (
-      params.audienceType === "SELECTED_CLIENTS" &&
-      params.targetClientUserIds
-    ) {
-      for (const cId of params.targetClientUserIds) {
-        await db
-          .prepare(
-            `INSERT INTO announcement_audiences (id, announcement_id, client_user_id, created_at)
-             VALUES (?, ?, ?, ?)`,
-          )
-          .bind(generateId("ana"), announcementId, cId, now)
-          .run();
-      }
-    }
-
-    return { announcementId, status: "DRAFT" };
-  }
-
-  /**
-   * Publish a company announcement (AC-024).
-   */
-  static async publishCompanyAnnouncement(
-    db: D1Database,
-    principal: UserPrincipal,
-    announcementId: string,
-  ) {
-    if (!hasCapability(principal,"MANAGER")) {
-      throw new AuthorizationError(
-        "Only managers can publish company announcements",
-        "FORBIDDEN",
-      );
-    }
-
-    const announcement=await db.prepare('SELECT status FROM company_announcements WHERE id=? AND org_id=?').bind(announcementId,principal.orgId).first<any>();
-    if(!announcement)throw new AuthorizationError('Announcement not found.','NOT_FOUND');
-    if(announcement.status==='PUBLISHED')return {announcementId,status:'PUBLISHED'};
-    if(announcement.status!=='DRAFT')throw new AuthorizationError('This announcement cannot be published.','INVALID_STATE');
-    const now=Date.now();await db.batch([
-      db.prepare("UPDATE company_announcements SET status='PUBLISHED',published_at=?,published_by_user_id=? WHERE id=? AND org_id=?").bind(now,principal.id,announcementId,principal.orgId),
-      db.prepare(`INSERT INTO audit_events(id,org_id,actor_id,entity_type,entity_id,action,created_at) VALUES(?,?,?,'ANNOUNCEMENT',?,'ANNOUNCEMENT_PUBLISHED',?)`).bind(crypto.randomUUID(),principal.orgId,principal.id,announcementId,now)
-    ]);
-    return {announcementId,status:'PUBLISHED'};
-  }
-
-  /**
-   * List announcements visible to the current principal (AC-024).
-   * Respects explicit audience targeting:
-   * - Managers/Admins see all announcements.
-   * - Clients see ONLY published announcements targeting ALL_CLIENTS, their client ID, or their assigned projects.
-   */
-  static async listCompanyAnnouncements(
-    db: D1Database,
-    principal: UserPrincipal,
-  ) {
-    if (canManageCompanyAnnouncements(principal)) {
-      const rows = (await db
-        .prepare(
-          `SELECT ca.*, u.display_name as author_name
-           FROM company_announcements ca
-           JOIN users u ON ca.author_id = u.id
-           ORDER BY ca.created_at DESC`,
-        )
-        .all()) as any;
-      return rows.results || [];
-    }
-
-    // Client/Consultant audience filter
-    const userProjectIds = principal.projectMemberships.map(
-      (pm) => pm.projectId,
-    );
-
-    const rows = (await db
-      .prepare(
-        `SELECT DISTINCT ca.*, u.display_name as author_name
-         FROM company_announcements ca
-         JOIN users u ON ca.author_id = u.id
-         LEFT JOIN announcement_audiences aa ON ca.id = aa.announcement_id
-         WHERE ca.status = 'PUBLISHED'
-           AND ca.retracted_at IS NULL
-           AND (
-             ca.audience_type = 'ALL_CLIENTS'
-             OR aa.client_user_id = ?
-             OR (aa.project_id IS NOT NULL AND aa.project_id IN (${
-               userProjectIds.length > 0
-                 ? userProjectIds.map(() => "?").join(",")
-                 : "''"
-             }))
-           )
-         ORDER BY ca.published_at DESC`,
-      )
-      .bind(principal.id, ...userProjectIds)
-      .all()) as any;
-
-    return rows.results || [];
-  }
+  static createCompanyAnnouncement = createCompanyAnnouncement;
+  static publishCompanyAnnouncement = publishCompanyAnnouncement;
+  static listCompanyAnnouncements = listCompanyAnnouncements;
 }

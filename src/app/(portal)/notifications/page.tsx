@@ -9,6 +9,7 @@ import {
   CheckCheck,
   Clock3,
   FileCheck2,
+  RefreshCw,
   Search,
   X,
 } from "lucide-react";
@@ -131,6 +132,8 @@ export default function Inbox() {
   const [items, setItems] = useState<Notice[]>([]),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
+    [loadError, setLoadError] = useState(""),
+    [announcementCount, setAnnouncementCount] = useState<number | null>(null),
     [filter, setFilter] = useState("UNREAD"),
     [search, setSearch] = useState(""),
     [project, setProject] = useState(""),
@@ -138,25 +141,33 @@ export default function Inbox() {
     [feedback, setFeedback] = useState(""),
     [selected, setSelected] = useState(""),
     [refresh, setRefresh] = useState(0);
+  const announcements = filter === "ANNOUNCEMENTS";
   const rail = useRef<HTMLDivElement>(null);
   const markFocus = useRef(false);
   const tab = useRef<HTMLButtonElement>(null);
   const detail = useRef<HTMLDivElement>(null);
-  const retry = () => setRefresh((v) => v + 1);
+  function retry() {
+    setFeedback("");
+    setError("");
+    setRefresh((v) => v + 1);
+  }
   useEffect(() => {
     if (!principal) return;
+    setLoading(true);
+    setLoadError("");
     const controller = new AbortController();
-    readWorkspace("/api/notifications", controller.signal)
+    readWorkspace("/api/notifications?view=inbox", controller.signal)
       .then((d) => {
         if (!controller.signal.aborted) {
-          setItems(d.notifications || []);
+          if (!Array.isArray(d.notifications)) throw new Error("Inbox updates were unavailable. Try again.");
+          setItems(d.notifications);
           setError("");
         }
       })
       .catch((e) => {
         if (!controller.signal.aborted) {
           setItems([]);
-          setError(e.message);
+          setLoadError(e.message || "Could not load Inbox. Try again.");
         }
       })
       .finally(() => {
@@ -221,6 +232,7 @@ export default function Inbox() {
         await readResponse(
           await fetch("/api/notifications", {
             method: "POST",
+            signal: AbortSignal.timeout(15000),
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ action: "mark_read", notificationId: id }),
           }),
@@ -230,7 +242,9 @@ export default function Inbox() {
       }
       setFeedback(`${done} ${done === 1 ? "item marked" : "items marked"} read.`);
     } catch (e: any) {
-      setError(`${done ? done + " marked read. " : ""}${e.message}`);
+      const reason =
+        e.name === "TimeoutError" ? "The request took too long. Refresh to check read status." : e.message;
+      setError(`${done ? done + " marked read. " : ""}${reason}`);
     } finally {
       if (filter === "UNREAD" && current && ids.slice(0, done).includes(current.id)) {
         const index = visible.indexOf(current);
@@ -251,18 +265,31 @@ export default function Inbox() {
       <PageHeader
         title="Inbox"
         actions={
-          <Link className={styles.helpLink} href="/help?article=inbox">
-            How Inbox works
-            <ArrowUpRight size={15} aria-hidden="true" />
-          </Link>
+          <div className={styles.headerActions}>
+            <button
+              className={styles.refresh}
+              type="button"
+              aria-label="Refresh Inbox"
+              title="Refresh Inbox"
+              disabled={busy || (!announcements && loading)}
+              onClick={retry}
+            >
+              <RefreshCw size={15} aria-hidden="true" />
+            </button>
+            <Link className={styles.helpLink} href="/help?article=inbox">
+              How Inbox works
+              <ArrowUpRight size={15} aria-hidden="true" />
+            </Link>
+          </div>
         }
       />
       <div className={styles.toolbar}>
         <div role="group" className={styles.tabs} aria-label="Inbox views">
           {[
-            ["UNREAD", `Unread (${unread})`],
+            ["UNREAD", loading || loadError ? "Unread" : `Unread (${unread})`],
             ["ACTION", "Needs action"],
             ["ALL", "All activity"],
+            ["ANNOUNCEMENTS", announcementCount ? `Announcements (${announcementCount})` : "Announcements"],
           ].map(([key, label]) => (
             <button
               type="button"
@@ -275,40 +302,48 @@ export default function Inbox() {
             </button>
           ))}
         </div>
-        <div className={styles.filters}>
-          <label className={styles.search}>
-            <Search size={16} aria-hidden="true" />
-            <input
-              type="search"
-              name="inbox-search"
-              autoComplete="off"
-              aria-label="Search Inbox"
-              placeholder="Find a task or project…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </label>
-          <StudioSelect
-            aria-label="Inbox project"
-            value={project}
-            onChange={(e) => setProject(e.target.value)}
-          >
-            <option value="">All projects</option>
-            {projects.map((p) => (
-              <option key={p}>{p}</option>
-            ))}
-            {project && !projects.includes(project) && <option>{project}</option>}
-          </StudioSelect>
-        </div>
+        {!announcements && (
+          <div className={styles.filters}>
+            <label className={styles.search}>
+              <Search size={16} aria-hidden="true" />
+              <input
+                type="search"
+                name="inbox-search"
+                autoComplete="off"
+                aria-label="Search Inbox"
+                placeholder="Find a task or project…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </label>
+            <StudioSelect
+              aria-label="Inbox project"
+              value={project}
+              onChange={(e) => setProject(e.target.value)}
+            >
+              <option value="">All projects</option>
+              {projects.map((p) => (
+                <option key={p}>{p}</option>
+              ))}
+              {project && !projects.includes(project) && <option>{project}</option>}
+            </StudioSelect>
+          </div>
+        )}
       </div>
-      {feedback && (
+      <CompanyAnnouncements
+        key={principal?.id}
+        active={announcements}
+        onCount={setAnnouncementCount}
+        refresh={refresh}
+      />
+      {!announcements && feedback && (
         <p role="status" className={styles.feedback}>
           <Check size={16} aria-hidden="true" />
           {feedback}
         </p>
       )}
-      {error && <ErrorState message={error} retry={retry} />}
-      {loading ? (
+      {!announcements && (loadError || error) && <ErrorState message={loadError || error} retry={retry} />}
+      {announcements || loadError ? null : loading ? (
         <LoadingState label="Loading Inbox…" variant="inbox" />
       ) : current ? (
         <>
@@ -387,9 +422,7 @@ export default function Inbox() {
               />
             </div>
           </div>
-          {!!unreadShown.length && (
-            <p className={styles.tip}>Marking a reminder read keeps the task open.</p>
-          )}
+          {!!unreadShown.length && <p className={styles.tip}>Marking a reminder read keeps the task open.</p>}
         </>
       ) : (
         !error && (
@@ -404,11 +437,13 @@ export default function Inbox() {
             description={
               filtered
                 ? "Try another task name or clear the project filter."
-                : items.length
-                  ? "View earlier reminders in All activity."
-                  : internal
-                    ? "Check Work insights for pending tasks and assignment requests."
-                    : "Check Projects for released work and decisions."
+                : !!announcementCount && !items.length
+                  ? "No task reminders here. Open Announcements for company news."
+                  : items.length
+                    ? "View earlier reminders in All activity."
+                    : internal
+                      ? "Check Work insights for pending tasks and assignment requests."
+                      : "Check Projects for released work and decisions."
             }
             action={
               filtered ? (
@@ -421,6 +456,10 @@ export default function Inbox() {
                 >
                   <X size={15} aria-hidden="true" />
                   Clear filters
+                </button>
+              ) : announcementCount && !items.length ? (
+                <button className="btn-secondary" onClick={() => chooseView("ANNOUNCEMENTS")}>
+                  View announcements
                 </button>
               ) : items.length ? (
                 <button className="btn-secondary" onClick={() => chooseView("ALL")}>
@@ -435,10 +474,6 @@ export default function Inbox() {
           />
         )
       )}
-      <details className={styles.announcements}>
-        <summary>Company announcements</summary>
-        <CompanyAnnouncements />
-      </details>
     </div>
   );
 }

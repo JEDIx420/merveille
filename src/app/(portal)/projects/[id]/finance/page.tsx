@@ -1,4 +1,5 @@
 "use client";
+import { useReviewLink } from "@/features/review-link";
 import { LoadingState } from "@/components/ui";
 import { ProjectMutation } from "@/components/project-mutation";
 import { useProject } from "@/components/project-context";
@@ -67,6 +68,7 @@ interface InvoiceVersion {
 }
 
 interface Invoice {
+  currency?: string;
   id: string;
   invoice_number?: string;
   status: string;
@@ -82,6 +84,7 @@ interface Invoice {
 }
 
 interface Receipt {
+  currency?: string;
   id: string;
   receipt_number?: string;
   amount_minor: number;
@@ -114,6 +117,7 @@ export default function ProjectFinancePage() {
   const [error, setError] = useState<string | null>(null);
 
   const [quotations, setQuotations] = useState<Quotation[]>([]);
+  const review = useReviewLink("quote", quotations, loading);
   const [schedules, setSchedules] = useState<PaymentSchedule[]>([]);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [receipts, setReceipts] = useState<Receipt[]>([]);
@@ -157,7 +161,10 @@ export default function ProjectFinancePage() {
   const [allocInvoiceId, setAllocInvoiceId] = useState("");
   const [allocAmount, setAllocAmount] = useState("");
 
-  const formatCurrency = formatRupees;
+  const formatCurrency = (minor: number, currency = "INR") =>
+    currency === "INR"
+      ? formatRupees(minor)
+      : currency + " " + (minor / 100).toFixed(2);
 
   const fetchFinanceData = async () => {
     setLoading(true);
@@ -382,7 +389,10 @@ export default function ProjectFinancePage() {
   if (loading) {
     return (
       <div className={cx(["portal-container", layout.block1].join(" "))}>
-        <LoadingState label="Loading commercial finance records…" variant="list" />
+        <LoadingState
+          label="Loading commercial finance records…"
+          variant="list"
+        />
       </div>
     );
   }
@@ -415,11 +425,11 @@ export default function ProjectFinancePage() {
             ← Back to Project Overview
           </a>
           <h1 className={cx(["text-display", layout.block5].join(" "))}>
-            Commercial Finance & Invoicing
+            Commercial history
           </h1>
           <p className={cx(["text-muted", layout.block6].join(" "))}>
-            Authoritative quotations, upfront milestone schedules, approved
-            billing, and confirmed receipts.
+            Review quotations and recorded payments. Check current balances with
+            the studio.
           </p>
         </div>
 
@@ -448,48 +458,65 @@ export default function ProjectFinancePage() {
       />
 
       {/* Commercial Gate Status Summary */}
-      <div className={cx(layout.block9)}>
-        <div>
-          <span className={cx(layout.block10)}>Contractual Quotation</span>
-          <div className={cx(layout.block11)}>
-            {acceptedQuote ? (
-              <span className={cx(layout.block12)}>
-                ✓ Accepted ({formatCurrency(acceptedQuote.total_amount_minor)})
-              </span>
-            ) : (
-              <span className={cx(layout.block13)}>✗ Pending Acceptance</span>
-            )}
+      {(admin || hasCapability(principal, "MANAGER", projectId)) && (
+        <div className={cx(layout.block9)}>
+          <div>
+            <span className={cx(layout.block10)}>Contractual Quotation</span>
+            <div className={cx(layout.block11)}>
+              {acceptedQuote ? (
+                <span className={cx(layout.block12)}>
+                  ✓ Accepted (
+                  {formatCurrency(
+                    acceptedQuote.total_amount_minor,
+                    acceptedQuote.currency,
+                  )}
+                  )
+                </span>
+              ) : (
+                <span className={cx(layout.block13)}>✗ Pending Acceptance</span>
+              )}
+            </div>
           </div>
-        </div>
 
-        <div>
-          <span className={cx(layout.block14)}>Required Advance</span>
-          <div className={cx(layout.block15)}>
-            {acceptedQuote
-              ? formatCurrency(acceptedQuote.required_advance_minor)
-              : "Not Set"}
+          <div>
+            <span className={cx(layout.block14)}>Required Advance</span>
+            <div className={cx(layout.block15)}>
+              {acceptedQuote
+                ? formatCurrency(
+                    acceptedQuote.required_advance_minor,
+                    acceptedQuote.currency,
+                  )
+                : "Not Set"}
+            </div>
           </div>
-        </div>
 
-        <div>
-          <span className={cx(layout.block16)}>Confirmed Receipts</span>
-          <div className={cx(layout.block17)}>
-            {isAdvanceSatisfied ? (
-              <span className={cx(layout.block18)}>
-                ✓ {formatCurrency(confirmedReceiptsSum)}
-              </span>
-            ) : (
-              <span className={cx(layout.block19)}>
-                ⚠ {formatCurrency(confirmedReceiptsSum)}
-              </span>
-            )}
+          <div>
+            <span className={cx(layout.block16)}>Confirmed Receipts</span>
+            <div className={cx(layout.block17)}>
+              {isAdvanceSatisfied ? (
+                <span className={cx(layout.block18)}>
+                  ✓ {formatCurrency(confirmedReceiptsSum)}
+                </span>
+              ) : (
+                <span className={cx(layout.block19)}>
+                  ⚠ {formatCurrency(confirmedReceiptsSum)}
+                </span>
+              )}
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {error && <div className={cx(layout.block20)}>{error}</div>}
 
-      <ExternalClearancePanel projectId={projectId} />
+      {(admin ||
+        hasCapability(principal, "MANAGER", projectId) ||
+        hasCapability(principal, "OWNER")) && (
+        <ExternalClearancePanel projectId={projectId} />
+      )}
+      {review.missing && !error && (
+        <p role="status">This quotation is no longer available.</p>
+      )}
 
       {/* Tabs */}
       <div className={cx(layout.block21)}>
@@ -566,8 +593,17 @@ export default function ProjectFinancePage() {
       {/* Quotations Tab */}
       {activeTab === "QUOTES" && (
         <div className={cx(layout.block26)}>
-          {quotations.map((quote) => (
-            <div key={quote.id} className={cx(layout.block27)}>
+          {review.expand && (
+            <button className="btn-secondary" onClick={review.expand}>
+              Show all quotations ({quotations.length})
+            </button>
+          )}
+          {review.rows.map((quote) => (
+            <div
+              key={quote.id}
+              {...review.props(quote.id)}
+              className={cx(layout.block27)}
+            >
               <div className={cx(layout.block28)}>
                 <div>
                   <h3 className={cx(layout.block29)}>
@@ -575,7 +611,10 @@ export default function ProjectFinancePage() {
                   </h3>
                   <p className={cx(["text-muted", layout.block30].join(" "))}>
                     Prepared by {quote.creator_name} · Required Advance:{" "}
-                    {formatCurrency(quote.required_advance_minor)}
+                    {formatCurrency(
+                      quote.required_advance_minor,
+                      quote.currency,
+                    )}
                   </p>
                 </div>
                 <div className={cx(layout.block31)}>
@@ -586,7 +625,9 @@ export default function ProjectFinancePage() {
                           ? "var(--ui-success-bg)"
                           : "var(--ui-warning-bg)",
                       color:
-                        quote.status === "ACCEPTED" ? "var(--ui-success)" : "var(--ui-warning)",
+                        quote.status === "ACCEPTED"
+                          ? "var(--ui-success)"
+                          : "var(--ui-warning)",
                     }}
                     className={cx(layout.block32)}
                   >
@@ -625,14 +666,17 @@ export default function ProjectFinancePage() {
                           {itm.description}
                         </td>
                         <td className={cx(layout.block40)}>
-                          {formatCurrency(itm.amount_minor)}
+                          {formatCurrency(itm.amount_minor, quote.currency)}
                         </td>
                       </tr>
                     ))}
                     <tr>
                       <td className={cx(layout.block41)}>Total Agreed Scope</td>
                       <td className={cx(layout.block42)}>
-                        {formatCurrency(quote.total_amount_minor)}
+                        {formatCurrency(
+                          quote.total_amount_minor,
+                          quote.currency,
+                        )}
                       </td>
                     </tr>
                   </tbody>
@@ -671,7 +715,10 @@ export default function ProjectFinancePage() {
                           sch.status === "AGREED"
                             ? "var(--ui-success-bg)"
                             : "var(--ui-surface-subtle)",
-                        color: sch.status === "AGREED" ? "var(--ui-success)" : "var(--ui-text-muted)",
+                        color:
+                          sch.status === "AGREED"
+                            ? "var(--ui-success)"
+                            : "var(--ui-text-muted)",
                       }}
                       className={cx(layout.block48)}
                     >
@@ -757,8 +804,13 @@ export default function ProjectFinancePage() {
                     <span
                       style={{
                         backgroundColor:
-                          inv.status === "ISSUED" ? "var(--ui-info-bg)" : "var(--ui-warning-bg)",
-                        color: inv.status === "ISSUED" ? "var(--ui-link)" : "var(--ui-warning)",
+                          inv.status === "ISSUED"
+                            ? "var(--ui-info-bg)"
+                            : "var(--ui-warning-bg)",
+                        color:
+                          inv.status === "ISSUED"
+                            ? "var(--ui-link)"
+                            : "var(--ui-warning)",
                       }}
                       className={cx(layout.block68)}
                     >
@@ -786,18 +838,21 @@ export default function ProjectFinancePage() {
 
                 <div className={cx(layout.block70)}>
                   <div>
-                    Total: <strong>{formatCurrency(inv.total_minor)}</strong>
+                    Total:{" "}
+                    <strong>
+                      {formatCurrency(inv.total_minor, inv.currency)}
+                    </strong>
                   </div>
                   <div>
                     Allocated:{" "}
                     <strong className={cx(layout.block71)}>
-                      {formatCurrency(inv.allocated_minor)}
+                      {formatCurrency(inv.allocated_minor, inv.currency)}
                     </strong>
                   </div>
                   <div>
                     Outstanding:{" "}
                     <strong className={cx(layout.block72)}>
-                      {formatCurrency(inv.outstanding_minor)}
+                      {formatCurrency(inv.outstanding_minor, inv.currency)}
                     </strong>
                   </div>
                 </div>
@@ -883,7 +938,10 @@ export default function ProjectFinancePage() {
                         rcp.status === "CONFIRMED"
                           ? "var(--ui-success-bg)"
                           : "var(--ui-warning-bg)",
-                      color: rcp.status === "CONFIRMED" ? "var(--ui-success)" : "var(--ui-warning)",
+                      color:
+                        rcp.status === "CONFIRMED"
+                          ? "var(--ui-success)"
+                          : "var(--ui-warning)",
                     }}
                     className={cx(layout.block83)}
                   >
@@ -893,18 +951,21 @@ export default function ProjectFinancePage() {
 
                 <div className={cx(layout.block84)}>
                   <div>
-                    Amount: <strong>{formatCurrency(rcp.amount_minor)}</strong>
+                    Amount:{" "}
+                    <strong>
+                      {formatCurrency(rcp.amount_minor, rcp.currency)}
+                    </strong>
                   </div>
                   <div>
                     Allocated to Invoices:{" "}
                     <strong className={cx(layout.block85)}>
-                      {formatCurrency(rcp.allocated_minor)}
+                      {formatCurrency(rcp.allocated_minor, rcp.currency)}
                     </strong>
                   </div>
                   <div>
                     Unallocated Advance:{" "}
                     <strong className={cx(layout.block86)}>
-                      {formatCurrency(rcp.unallocated_minor)}
+                      {formatCurrency(rcp.unallocated_minor, rcp.currency)}
                     </strong>
                   </div>
                 </div>
@@ -1180,7 +1241,7 @@ export default function ProjectFinancePage() {
                     .map((inv) => (
                       <option key={inv.id} value={inv.id}>
                         {inv.invoice_number} (Outstanding:{" "}
-                        {formatCurrency(inv.outstanding_minor)})
+                        {formatCurrency(inv.outstanding_minor, inv.currency)})
                       </option>
                     ))}
                 </select>

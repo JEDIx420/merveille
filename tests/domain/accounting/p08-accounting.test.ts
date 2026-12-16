@@ -271,6 +271,8 @@ describe("Phase 08: Firm Accounting, Protected Payroll, and Balanced Ledger", ()
     });
     await AccountingService.closeAccountingPeriod(db, adminUser, periodId);
 
+    await expect(AccountingService.assertPeriodNotClosed(db, "another-org", "2026-10-15")).resolves.toBeUndefined();
+
     // 2. Attempt to submit an expense in closed period -> strictly rejected (AC-037)
     await expect(
       AccountingService.submitExpense(db, staffUser, {

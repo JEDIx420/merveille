@@ -2,12 +2,14 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { ProjectMark } from "@/components/workspace/studio-controls";
+import { useProjectRefresh } from "@/components/workspace/progress";
 import {
   ArrowUpRight,
   Star,
   Columns3,
   List,
   LayoutGrid,
+  Tag,
   Search,
 } from "lucide-react";
 import { PROJECT_STAGES } from "@/shared/project-onboarding";
@@ -16,7 +18,7 @@ import {
   ToolPopover,
 } from "@/components/workspace/view-controls";
 import { useSession } from "@/components/session";
-import { hasCapability } from "@/server/auth/principal";
+import { canReadInternalNotes, hasCapability } from "@/server/auth/policy";
 import {
   PageHeader,
   LoadingState,
@@ -27,13 +29,31 @@ import {
 import { businessDateISO, formatBusinessDate } from "@/shared/config";
 import styles from "@/components/workspace/workspace.module.css";
 import portfolio from "./portfolio.module.css";
+import {
+  categoriesFor,
+  categoryKey,
+  CategoryEditor,
+  type CategorizedProject,
+} from "./category-editor";
+import { ClientProjects, usesClientLibrary } from "@/features/client-projects";
+
 export default function Projects() {
   const { principal } = useSession();
+  if (!principal) return <LoadingState variant="cards" />;
+  return usesClientLibrary(principal) ? <ClientProjects key={principal.id} /> : <ProjectPortfolio key={principal.id} />;
+}
+
+function ProjectPortfolio() {
+  const { principal, readWorkspace } = useSession();
+  const { revision, reload } = useProjectRefresh();
   const [projects, setProjects] = useState<any[]>([]),
     [favorites, setFavorites] = useState<string[]>([]),
     [view, setView] = useState("BOARD"),
     [search, setSearch] = useState(""),
     [status, setStatus] = useState("ALL"),
+    [categoryFilter, setCategoryFilter] = useState(""),
+    [sort, setSort] = useState("recent"),
+    [editing, setEditing] = useState<CategorizedProject | null>(null),
     [archive, setArchive] = useState(false),
     [error, setError] = useState(""),
     [loading, setLoading] = useState(true),
@@ -54,22 +74,24 @@ export default function Projects() {
       localStorage.setItem("merveille-project-view", next);
     } catch {}
   }
-  async function load(signal?: AbortSignal) {
-    setLoading(true);
+  async function load(signal: AbortSignal) {
     try {
       const [p, pref] = await Promise.all([
-        fetch(`/api/projects?includeArchived=${archive}&handoff=true`, {
-          signal,
-        }).then(readResponse),
-        fetch("/api/workspace", { signal }).then(readResponse),
+        readWorkspace(`/api/projects?includeArchived=${archive}&handoff=true`, signal),
+        readWorkspace("/api/workspace", signal),
       ]);
       if (signal?.aborted) return;
       setProjects(p.projects || []);
+      setEditing((current) => current && (p.projects || []).some(
+        (row: CategorizedProject & { is_archived?: number }) =>
+          row.id === current.id && !row.is_archived && internal(row),
+      ) ? current : null);
       setFavorites(pref.favorites || []);
       setError("");
     } catch (e: any) {
       if (signal?.aborted) return;
       setProjects([]);
+      setEditing(null);
       setError(e.message);
     } finally {
       if (!signal?.aborted) setLoading(false);
@@ -79,7 +101,7 @@ export default function Projects() {
     const controller = new AbortController();
     load(controller.signal);
     return () => controller.abort();
-  }, [archive]);
+  }, [archive, revision, readWorkspace]);
   async function favorite(id: string) {
     setError("");
     setSaving(true);
@@ -102,27 +124,32 @@ export default function Projects() {
       setSaving(false);
     }
   }
+  const categories = categoriesFor(projects);
+  const category = categories.find((c) => categoryKey(c.name) === categoryFilter);
+  const filterCount = Number(status !== "ALL") + Number(archive) + Number(!!category);
   const filtered = projects.filter(
     (p) =>
+      (!category || categoryKey(p.category?.name || "") === categoryFilter) &&
       (status === "ALL" ||
         (status === "FAVORITES" && favorites.includes(p.id)) ||
         status === p.status) &&
-      `${p.name} ${p.code} ${p.site_location || ""} ${stageName(p)} ${p.manager_name || ""}`
+      `${p.name} ${p.code} ${p.site_location || ""} ${stageName(p)} ${p.manager_name || ""} ${p.category?.name || ""}`
         .toLowerCase()
         .includes(search.trim().toLowerCase()),
   );
-  function internal(p: any) {
-    return (
-      hasCapability(principal, "ADMIN") ||
-      hasCapability(principal, "OWNER") ||
-      principal?.projectMemberships.some(
-        (m) =>
-          m.projectId === p.id &&
-          (m.roles || [m.projectRole]).some((r) =>
-            ["MANAGER", "TEAM_MEMBER", "STAFF"].includes(r || ""),
-          ),
-      )
-    );
+  const sortBy = !categories.length && sort === "category" ? "recent" : sort;
+  if (sortBy !== "recent") {
+    filtered.sort((a, b) => {
+      if (sortBy === "category") {
+        const order = Number(!a.category) - Number(!b.category)
+          || (a.category?.name || "").localeCompare(b.category?.name || "");
+        if (order) return order;
+      }
+      return a.name.localeCompare(b.name);
+    });
+  }
+  function internal(p: { id: string }) {
+    return canReadInternalNotes(principal, p.id);
   }
   function stageName(p: any): string {
     return (
@@ -146,7 +173,7 @@ export default function Projects() {
         className={`${portfolio.card} ${view === "LIST" ? styles.portfolioRow : styles.portfolioCard}`}
       >
         <div className={styles.projectIdentity}>
-          <ProjectMark name={p.id} />
+          <ProjectMark name={p.id} tone={p.category?.color} />
           <div className={styles.projectHeading}>
             <span className={styles.muted}>{p.code}</span>
             <Link
@@ -171,6 +198,20 @@ export default function Projects() {
           </button>
         </div>
         <div className={styles.projectBadges}>
+          {internal(p) && (!p.is_archived ? (
+            <button
+              className={portfolio.category}
+              aria-label={`${p.category ? "Edit category for" : "Add category to"} ${p.name}${p.category ? ", " + p.category.name : ""}`}
+              data-tone={p.category?.color}
+              onClick={() => setEditing(p)}
+              type="button"
+            >
+              <Tag aria-hidden size={13} />
+              {p.category?.name || "Add category"}
+            </button>
+          ) : p.category && (
+            <span className={portfolio.category} data-tone={p.category.color}>{p.category.name}</span>
+          ))}
           {view !== "BOARD" && (
             <span className={styles.stageBadge}>{stageName(p)}</span>
           )}
@@ -208,7 +249,9 @@ export default function Projects() {
             <span>{p.manager_name || "No manager yet"}</span>
           </div>
         )}
-        {p.task_count !== undefined && (
+        {p.task_count === 0 ? (
+          <small className={styles.muted}>No project tasks yet</small>
+        ) : p.task_count !== undefined && (
           <div className={styles.projectProgress}>
             <div className={styles.progressCaption}>
               <span>
@@ -289,6 +332,20 @@ export default function Projects() {
   }
   return (
     <div className={`${styles.workspace} ${portfolio.projects}`}>
+      {editing && (
+        <CategoryEditor
+          project={editing}
+          existing={categoriesFor(projects.filter((p) => p.id !== editing.id))}
+          onClose={() => setEditing(null)}
+          onSave={(next) => {
+            setProjects((current) =>
+              current.map((p) => p.id === editing.id ? { ...p, category: next } : p),
+            );
+            setCategoryFilter("");
+            setEditing(null);
+          }}
+        />
+      )}
       <PageHeader
         title="Projects"
         actions={
@@ -311,8 +368,31 @@ export default function Projects() {
           />
         </label>
         <ToolPopover
-          label={`Filters${status !== "ALL" || archive ? ` (${Number(status !== "ALL") + Number(archive)})` : ""}`}
+          label={`Filters${filterCount ? ` (${filterCount})` : ""}`}
         >
+          {categories.length > 0 && (
+            <label>
+              Category
+              <StudioSelect
+                aria-label="Project category"
+                value={category ? categoryFilter : ""}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+              >
+                <option value="">All categories</option>
+                {categories.map((c) => (
+                  <option key={c.name} value={categoryKey(c.name)}>{c.name}</option>
+                ))}
+              </StudioSelect>
+            </label>
+          )}
+          <label>
+            Sort projects
+            <StudioSelect value={sortBy} onChange={(e) => setSort(e.target.value)}>
+              <option value="recent">Newest first</option>
+              <option value="name">Project name</option>
+              {categories.length > 0 && <option value="category">Category</option>}
+            </StudioSelect>
+          </label>
           <StudioSelect
             aria-label="Project status"
             value={status}
@@ -334,7 +414,10 @@ export default function Projects() {
             <input
               type="checkbox"
               checked={archive}
-              onChange={(e) => setArchive(e.target.checked)}
+              onChange={(e) => {
+                setLoading(true);
+                setArchive(e.target.checked);
+              }}
             />
             Include archived
           </label>
@@ -356,7 +439,7 @@ export default function Projects() {
           ))}
         </div>
       </div>
-      {(status !== "ALL" || archive || search.trim()) && (
+      {(filterCount > 0 || search.trim()) && (
         <div className={styles.activeFilters}>
           <span>
             {status !== "ALL"
@@ -365,6 +448,7 @@ export default function Projects() {
                 : status.toLowerCase()
               : "All statuses"}
             {archive ? " · Including archived" : ""}
+            {category ? " · " + category.name : ""}
             {" · " +
               filtered.length +
               " " +
@@ -373,6 +457,8 @@ export default function Projects() {
           <button
             onClick={() => {
               setStatus("ALL");
+              setCategoryFilter("");
+              if (archive) setLoading(true);
               setArchive(false);
               setSearch("");
             }}
@@ -381,7 +467,7 @@ export default function Projects() {
           </button>
         </div>
       )}
-      {error && <ErrorState message={error} retry={() => load()} />}
+      {error && <ErrorState message={error} retry={reload} />}
       {loading ? (
         <LoadingState label="Loading projects…" variant="cards" />
       ) : error && !projects.length ? null : view === "BOARD" ? (

@@ -21,7 +21,6 @@ import {
 } from "@/server/auth/policy";
 import { query, queryFirst, execute } from "@/server/db";
 import { createTask, computeIsOverdue } from "./service";
-import { recordAuditEvent } from "@/server/domain/identity/service";
 
 export interface CreatePersonalTaskInput {
   requestKey?: string;
@@ -35,6 +34,32 @@ export interface CreatePersonalTaskInput {
   sectionLabel?: string;
   parentTaskId?: string;
   sourceExternalId?: string;
+}
+
+// Reuse the same live destination check when the owner shares a private task.
+// ?1 is the organization and ?2 the user. The project alias must be p.
+const destinationAccess = `
+  p.org_id=?1 AND p.is_archived=0
+  AND EXISTS (SELECT 1 FROM organization_memberships o JOIN users u ON u.id=o.user_id
+              WHERE o.org_id=?1 AND o.user_id=?2 AND o.is_active=1 AND u.status='ACTIVE')
+  AND (EXISTS (SELECT 1 FROM project_memberships m
+               WHERE m.project_id=p.id AND m.org_id=?1 AND m.user_id=?2 AND m.is_active=1
+                 AND m.project_role IN ('MANAGER','TEAM_MEMBER','STAFF'))
+       OR EXISTS (SELECT 1 FROM role_assignments r WHERE r.org_id=?1 AND r.user_id=?2
+                  AND r.scope='GLOBAL' AND r.role IN ('ADMIN','OWNER') AND r.revoked_at IS NULL))`;
+
+export async function listTaskDestinations(
+  actor: UserPrincipal,
+  db: D1Database,
+) {
+  // Filtering after a global limit used to hide older projects from their own team.
+  const projects = await query<{ id: string; code: string; name: string }>(
+    db,
+    `SELECT p.id,p.code,p.name FROM projects p WHERE ${destinationAccess}
+     ORDER BY p.name COLLATE NOCASE, p.code`,
+    [actor.orgId, actor.id],
+  );
+  return projects.filter((p) => canReadInternalNotes(actor, p.id));
 }
 
 export async function listPersonalTasks(actor: UserPrincipal, db: D1Database) {
@@ -70,7 +95,7 @@ export async function createPersonalTask(
   if (input.parentTaskId) {
     const parent = await queryFirst<any>(
       db,
-      `SELECT id, owner_user_id, parent_task_id FROM personal_tasks WHERE id = ? AND org_id = ? AND trashed_at IS NULL`,
+      `SELECT id, owner_user_id, parent_task_id FROM personal_tasks WHERE id = ? AND org_id = ? AND trashed_at IS NULL AND status!='PROMOTED'`,
       [input.parentTaskId, actor.orgId],
     );
     if (!parent || parent.owner_user_id !== actor.id) {
@@ -202,6 +227,11 @@ export async function updatePersonalTask(
   db: D1Database,
 ) {
   const existing = await getPersonalTask(actor, personalTaskId, db);
+  if (existing.status === "PROMOTED")
+    throw new AuthorizationError(
+      "This task has moved to a project.",
+      "INVALID_STATE",
+    );
   assertTaskPriority(patch.priority);
   if (
     patch.title !== undefined &&
@@ -227,7 +257,7 @@ export async function updatePersonalTask(
     const openChild = await queryFirst<{ cnt: number }>(
       db,
       `SELECT COUNT(*) as cnt FROM personal_tasks
-       WHERE parent_task_id = ? AND trashed_at IS NULL AND status NOT IN ('COMPLETED', 'CANCELLED')`,
+       WHERE parent_task_id = ? AND trashed_at IS NULL AND status NOT IN ('COMPLETED', 'CANCELLED', 'PROMOTED')`,
       [personalTaskId],
     );
     if ((openChild?.cnt ?? 0) > 0) {
@@ -292,17 +322,19 @@ export async function updatePersonalTask(
 export async function promotePersonalTaskToProject(
   actor: UserPrincipal,
   personalTaskId: string,
-  input: { projectId: string; priority?: "LOW" | "MEDIUM" | "HIGH" | "URGENT" },
+  input: {
+    projectId: string;
+    priority?: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+    expectedRevision?: number;
+  },
   db: D1Database,
 ) {
   const personal = await getPersonalTask(actor, personalTaskId, db);
-  if (personal.status === "PROMOTED") {
+  if (typeof input.projectId !== "string" || !input.projectId.trim())
     throw new AuthorizationError(
-      "Personal task has already been moved to a project.",
-      "CONFLICT",
+      "Choose a project to share the task.",
+      "INVALID_INPUT",
     );
-  }
-
   assertProjectAccess(actor, input.projectId);
   if (!canReadInternalNotes(actor, input.projectId)) {
     throw new AuthorizationError(
@@ -310,7 +342,46 @@ export async function promotePersonalTaskToProject(
       "FORBIDDEN",
     );
   }
+  if (personal.status === "PROMOTED") {
+    // A lost response may be retried from the original draft. Only return a
+    // still-accessible result for that same project and original revision.
+    if (input.expectedRevision === personal.revision - 1) {
+      const moved = await queryFirst<{ id: string; status: string }>(
+        db,
+        `SELECT t.id,t.status FROM tasks t JOIN projects p ON p.id=t.project_id AND p.org_id=t.org_id
+         WHERE ${destinationAccess} AND p.id=?3 AND t.id=?4 AND t.trashed_at IS NULL`,
+        [
+          actor.orgId,
+          actor.id,
+          input.projectId,
+          personal.promoted_project_task_id,
+        ],
+      );
+      if (moved)
+        return {
+          personalTaskId,
+          projectTaskId: moved.id,
+          status: moved.status,
+        };
+    }
+    throw new AuthorizationError(
+      "This task has already moved to a project.",
+      "CONFLICT",
+    );
+  }
+  if (
+    input.expectedRevision !== undefined &&
+    input.expectedRevision !== personal.revision
+  )
+    throw new AuthorizationError(
+      "Your task changed. Review the details before moving it.",
+      "CONCURRENCY_CONFLICT",
+    );
 
+  const guard = crypto.randomUUID();
+  const manager = hasCapability(actor, "MANAGER", input.projectId);
+  // Keep private comments, labels, checklists and subtasks out of the shared project.
+  // If the owner edits this task or loses access, roll back the entire creation.
   const created = await createTask(
     actor,
     {
@@ -321,24 +392,57 @@ export async function promotePersonalTaskToProject(
       proposedDueDate: personal.due_date || undefined,
     },
     db,
-  );
-
-  await execute(
-    db,
-    `UPDATE personal_tasks SET status = 'PROMOTED', promoted_project_task_id = ?, revision = revision + 1 WHERE id = ? AND owner_user_id = ?`,
-    [created.id, personalTaskId, actor.id],
-  );
-
-  await recordAuditEvent(db, {
-    orgId: actor.orgId,
-    actorId: actor.id,
-    entityType: "PERSONAL_TASK",
-    entityId: personalTaskId,
-    action: "PERSONAL_TASK_PROMOTED_TO_PROJECT",
-    scope: "PROJECT",
-    newState: { projectId: input.projectId, projectTaskId: created.id },
+    (taskId) => [
+      db
+        .prepare(
+          `INSERT INTO command_assertions(id,ok) SELECT ?3,CASE WHEN
+          EXISTS (SELECT 1 FROM personal_tasks WHERE org_id=?1 AND owner_user_id=?2 AND id=?4
+                  AND revision=?5 AND trashed_at IS NULL AND status!='PROMOTED')
+          AND EXISTS (SELECT 1 FROM projects p WHERE p.id=?6 AND ${destinationAccess})
+          AND (?7=0 OR EXISTS (SELECT 1 FROM project_memberships m WHERE m.org_id=?1 AND m.user_id=?2
+               AND m.project_id=?6 AND m.is_active=1 AND m.project_role='MANAGER'))
+          THEN 1 ELSE 0 END`,
+        )
+        .bind(
+          actor.orgId,
+          actor.id,
+          guard,
+          personalTaskId,
+          personal.revision,
+          input.projectId,
+          Number(manager),
+        ),
+      db
+        .prepare(
+          "UPDATE personal_tasks SET status='PROMOTED', promoted_project_task_id=?, revision=revision+1 WHERE id=? AND owner_user_id=?",
+        )
+        .bind(taskId, personalTaskId, actor.id),
+      db
+        .prepare(
+          `INSERT INTO audit_events(id,org_id,actor_id,entity_type,entity_id,action,scope,new_state,created_at)
+         VALUES(?,?,?,'PERSONAL_TASK',?,'PERSONAL_TASK_PROMOTED_TO_PROJECT','PROJECT',?,?)`,
+        )
+        .bind(
+          crypto.randomUUID(),
+          actor.orgId,
+          actor.id,
+          personalTaskId,
+          JSON.stringify({ projectId: input.projectId, projectTaskId: taskId }),
+          Date.now(),
+        ),
+      db.prepare("DELETE FROM command_assertions WHERE id=?").bind(guard),
+    ],
+  ).catch((error: unknown) => {
+    if (
+      error instanceof Error &&
+      /CHECK constraint failed: (?:command_assertions|ok)/.test(error.message)
+    )
+      throw new AuthorizationError(
+        "This task or your access changed. Check the project and try again.",
+        "CONCURRENCY_CONFLICT",
+      );
+    throw error;
   });
-
   return { personalTaskId, projectTaskId: created.id, status: created.status };
 }
 
@@ -508,7 +612,8 @@ export async function getMyTasksUnified(
       unblocksCount: t.unblocks_count || 0,
       plannedStartDate: t.planned_start_date || null,
       isMilestone: !!t.is_milestone,
-      blockerReason: t.status === "BLOCKED" ? t.blocker_reason?.slice(0, 360) || null : null,
+      blockerReason:
+        t.status === "BLOCKED" ? t.blocker_reason?.slice(0, 360) || null : null,
       status: t.status,
       priority: t.priority,
       dueDate: t.effective_due_date,

@@ -117,6 +117,7 @@ export async function POST(
           {
             selectionItemId: body.selectionItemId,
             optionId: body.optionId,
+            expectedVersion: body.expectedVersion,
             comment: body.comment,
           },
         );

@@ -2,6 +2,7 @@ import { beforeEach, it, expect } from "vitest";
 import { setupMigratedTestDb } from "../test-db";
 import {
   createTask,
+  cancelTask,
   assignTask,
   completeTask,
   getTask,
@@ -9,7 +10,15 @@ import {
 import {
   getMyTasksUnified,
   createPersonalTask,
+  updatePersonalTask,
+  promotePersonalTaskToProject,
+  listTaskDestinations,
+  getPersonalTask,
 } from "@/server/domain/tasks/personal-service";
+import {
+  claimTaskCompletion,
+  setAppearance,
+} from "@/server/experience/service";
 import type { UserPrincipal } from "@/server/auth/principal";
 const org = "org_merveille_main",
   project = "journey_project";
@@ -92,7 +101,9 @@ it("keeps ADMIN suggestions separate and visible to their creator, then manager 
     assignmentPending: true,
     allowedActions: { complete: false, start: false },
   });
-  expect((await getMyTasksUnified(staff, db, "ASSIGNED")).items).toHaveLength(0);
+  expect((await getMyTasksUnified(staff, db, "ASSIGNED")).items).toHaveLength(
+    0,
+  );
   await expect(
     assignTask(
       admin,
@@ -170,4 +181,204 @@ it("creator views respect membership revocation and never include another person
     .bind(staff.id)
     .run();
   expect((await getMyTasksUnified(staff, db)).items).toHaveLength(0);
+});
+
+it("only a current manager can cancel an open task, retaining one reason even after retries", async () => {
+  const task = await createTask(
+    staff,
+    { projectId: project, title: "Duplicate survey", priority: "URGENT" },
+    db,
+  );
+  expect(task.status).toBe("PENDING_ASSIGNMENT");
+  const managerView = await getTask(manager, task.id, db);
+  expect(managerView.allowedActions.cancel).toBe(true);
+  await expect(cancelTask(admin, task.id, "Duplicate", db, 1)).rejects.toThrow(
+    /Only project managers/,
+  );
+  await expect(cancelTask(manager, task.id, " ", db, 1)).rejects.toThrow(
+    /reason/,
+  );
+  await expect(
+    cancelTask(manager, task.id, "Duplicate", db, 2),
+  ).rejects.toThrow(/changed/);
+  await cancelTask(manager, task.id, "  Duplicate  ", db, 1);
+  await cancelTask(manager, task.id, "Repeated", db, 1);
+  const view = await getTask(manager, task.id, db);
+  expect(view.task).toMatchObject({ status: "CANCELLED", revision: 2 });
+  expect(view.events.filter((e) => e.event_type === "TASK_CANCELLED")).toEqual([
+    expect.objectContaining({ reason: "Duplicate" }),
+  ]);
+});
+it("lists only live destinations even when over 50 unrelated newer projects exist", async () => {
+  await db
+    .prepare(
+      `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<55)
+    INSERT INTO projects(id,org_id,code,name,stage,status,created_at)
+    SELECT 'other_'||i,?,'OTHER'||i,'Other house','Design Development','ACTIVE',i+10 FROM n`,
+    )
+    .bind(org)
+    .run();
+  expect(await listTaskDestinations(staff, db)).toEqual([
+    { id: project, name: "Journey house", code: "JRN" },
+  ]);
+  expect(await listTaskDestinations(client, db)).toEqual([]);
+  await db
+    .prepare("UPDATE projects SET is_archived=1 WHERE id=?")
+    .bind(project)
+    .run();
+  expect(await listTaskDestinations(staff, db)).toEqual([]);
+});
+it("moves the saved personal fields once and keeps checklist and assignment authority private", async () => {
+  const personal = await createPersonalTask(
+    staff,
+    {
+      title: "Review the plan",
+      description: "Shared brief",
+      checklist: ["Private note"],
+      priority: "HIGH",
+      dueDate: "2026-12-17",
+    },
+    db,
+  );
+  await expect(
+    promotePersonalTaskToProject(
+      staff,
+      personal.id,
+      { projectId: project, expectedRevision: 2 },
+      db,
+    ),
+  ).rejects.toThrow(/changed/);
+  const moved = await promotePersonalTaskToProject(
+    staff,
+    personal.id,
+    { projectId: project, expectedRevision: 1 },
+    db,
+  );
+  const detail = await getTask(manager, moved.projectTaskId, db);
+  expect(detail.task).toMatchObject({
+    project_name: "Journey house",
+    project_code: "JRN",
+    status: "PENDING_ASSIGNMENT",
+    description: "Shared brief",
+    priority: "HIGH",
+    proposed_due_date: "2026-12-17",
+    effective_due_date: null,
+    assignee_user_id: null,
+  });
+  expect(detail.checklists).toEqual([]);
+  expect(await getPersonalTask(staff, personal.id, db)).toMatchObject({
+    status: "PROMOTED",
+    promoted_project_task_id: moved.projectTaskId,
+  });
+  expect(
+    await promotePersonalTaskToProject(
+      staff,
+      personal.id,
+      { projectId: project, expectedRevision: 1 },
+      db,
+    ),
+  ).toEqual(moved);
+  await expect(
+    updatePersonalTask(staff, personal.id, { status: "TODO" }, db),
+  ).rejects.toThrow();
+  expect((await getMyTasksUnified(staff, db)).items.map((t) => t.id)).toEqual([
+    moved.projectTaskId,
+  ]);
+});
+it("moving a personal subtask does not leave an invisible blocker on its parent", async () => {
+  const parent = await createPersonalTask(
+    staff,
+    { title: "Private parent" },
+    db,
+  );
+  const child = await createPersonalTask(
+    staff,
+    { title: "Team review", parentTaskId: parent.id },
+    db,
+  );
+  await expect(
+    updatePersonalTask(staff, parent.id, { status: "COMPLETED" }, db),
+  ).rejects.toThrow(/unfinished subtasks/);
+  await promotePersonalTaskToProject(
+    staff,
+    child.id,
+    { projectId: project, expectedRevision: 1 },
+    db,
+  );
+  expect(
+    await updatePersonalTask(staff, parent.id, { status: "COMPLETED" }, db),
+  ).toMatchObject({ status: "COMPLETED" });
+});
+it("rolls back a move and cancellation if access changes before writing", async () => {
+  const personal = await createPersonalTask(
+    staff,
+    { title: "Private draft" },
+    db,
+  );
+  const task = await createTask(
+    staff,
+    { title: "Shared item", projectId: project },
+    db,
+  );
+  await db
+    .prepare("UPDATE project_memberships SET is_active=0 WHERE project_id=?")
+    .bind(project)
+    .run();
+  await expect(
+    promotePersonalTaskToProject(
+      staff,
+      personal.id,
+      { projectId: project },
+      db,
+    ),
+  ).rejects.toThrow();
+  await expect(
+    cancelTask(manager, task.id, "Duplicate", db, 1),
+  ).rejects.toThrow();
+  expect(await getPersonalTask(staff, personal.id, db)).toMatchObject({
+    status: "TODO",
+    revision: 1,
+  });
+  expect(
+    (await db.prepare("SELECT title,status FROM tasks").all()).results,
+  ).toEqual([{ title: "Shared item", status: "PENDING_ASSIGNMENT" }]);
+});
+it("claims only the actor's successful task completion and honors Off", async () => {
+  const { id } = await createTask(
+    manager,
+    {
+      projectId: project,
+      title: "Approval notes",
+      proposedAssigneeId: staff.id,
+    },
+    db,
+  );
+  expect(await claimTaskCompletion(db, staff, id, "PROJECT")).toBe(false);
+  await completeTask(staff, id, { expectedRevision: 1 }, db);
+  await expect(cancelTask(manager, id, "Duplicate", db, 2)).rejects.toThrow(
+    /Reopen/,
+  );
+  expect(await claimTaskCompletion(db, manager, id, "PROJECT")).toBe(false);
+  expect(await claimTaskCompletion(db, staff, id, "PROJECT")).toBe(true);
+  expect(await claimTaskCompletion(db, staff, id, "PROJECT")).toBe(false);
+  const personal = await createPersonalTask(
+    staff,
+    { title: "Private draft" },
+    db,
+  );
+  await updatePersonalTask(staff, personal.id, { status: "COMPLETED" }, db);
+  expect(await claimTaskCompletion(db, manager, personal.id, "PERSONAL")).toBe(
+    false,
+  );
+  await setAppearance(db, staff, { theme: "dark", celebrations: "off" });
+  expect(await claimTaskCompletion(db, staff, personal.id, "PERSONAL")).toBe(
+    false,
+  );
+  await setAppearance(db, staff, { theme: "dark", celebrations: "reduced" });
+  expect(await claimTaskCompletion(db, staff, personal.id, "PERSONAL")).toBe(
+    true,
+  );
+  expect(await claimTaskCompletion(db, staff, personal.id, "PERSONAL")).toBe(
+    false,
+  );
 });

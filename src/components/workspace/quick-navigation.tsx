@@ -5,7 +5,7 @@ import { useRouter, usePathname } from "next/navigation";
 import { Search, Folder, CircleCheck, CornerDownLeft } from "lucide-react";
 import { Dialog, LoadingState } from "@/components/ui";
 import { useSession } from "@/components/session";
-import { canReadInternalNotes } from "@/server/auth/policy";
+import { canReadInternalNotes, hasCapability } from "@/server/auth/policy";
 import { useTaskPanel } from "./task-panel";
 import { findWork, type WorkResult } from "./search-model";
 import styles from "./search.module.css";
@@ -23,7 +23,13 @@ export function QuickNavigation() {
     path = usePathname(),
     panel = useTaskPanel();
   const project = path.match(/^\/projects\/([^/]+)/)?.[1];
-  const includeTasks = !project || canReadInternalNotes(principal, project);
+  const includeTasks = project
+    ? canReadInternalNotes(principal, project)
+    : hasCapability(principal, "ADMIN") ||
+      hasCapability(principal, "OWNER") ||
+      principal?.projectMemberships.some((m) =>
+        canReadInternalNotes(principal, m.projectId),
+      );
   useEffect(() => {
     const show = () => {
       setOpen(true);

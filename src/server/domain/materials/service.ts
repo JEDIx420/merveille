@@ -61,10 +61,33 @@ export interface RecordSuggestionParams {
 }
 
 export interface SelectOptionParams {
+  expectedVersion?: number;
   selectionItemId: string;
   optionId: string;
   comment?: string;
 }
+
+type DisplayOption = {
+  version_number: number;
+  id: string;
+  option_label: string;
+  description: string | null;
+  is_recommended: number;
+  cost_implication_minor: number;
+  schedule_implication_days: number;
+};
+
+// Decision writes must still be authorized when D1 executes them. The active
+// MAIN_CLIENT grant and project designation match the session authority check.
+const currentMainClient = `EXISTS (
+  SELECT 1 FROM projects p
+  JOIN project_memberships pm ON pm.project_id=p.id AND pm.org_id=p.org_id
+  JOIN organization_memberships om ON om.org_id=p.org_id AND om.user_id=pm.user_id
+  JOIN users u ON u.id=pm.user_id
+  WHERE p.id=material_selection_items.project_id AND p.org_id=material_selection_items.org_id
+    AND p.is_archived=0 AND p.status!='ARCHIVED' AND p.main_client_user_id=?1 AND pm.user_id=?1
+    AND pm.project_role='MAIN_CLIENT' AND pm.is_active=1 AND om.is_active=1 AND u.status='ACTIVE'
+)`;
 
 function generateId(prefix: string): string {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
@@ -377,6 +400,23 @@ export class MaterialsService {
     await ArchiveService.assertProjectNotArchived(db, item.project_id);
     if (item.org_id !== principal.orgId)
       throw new AuthorizationError("Record not found", "NOT_FOUND");
+    if (
+      item.status === "DRAFT" &&
+      !canReadInternalNotes(principal, item.project_id)
+    )
+      throw new AuthorizationError("Selection item not found", "NOT_FOUND");
+    if (
+      params.optionId &&
+      !(await queryFirst(
+        db,
+        "SELECT id FROM material_selection_options WHERE id=? AND selection_item_id=?",
+        [params.optionId, item.id],
+      ))
+    )
+      throw new AuthorizationError(
+        "Option not found for this selection item",
+        "NOT_FOUND",
+      );
 
     if (!params.commentText || params.commentText.trim().length === 0) {
       throw new AuthorizationError(
@@ -444,15 +484,19 @@ export class MaterialsService {
       );
     }
 
-    const authority = await queryFirst<any>(
-      db,
-      "SELECT main_client_user_id FROM projects WHERE id=? AND org_id=?",
-      [item.project_id, principal.orgId],
-    );
-    if (authority?.main_client_user_id !== principal.id)
+    if (item.status === "DRAFT")
+      throw new AuthorizationError("Selection item not found", "NOT_FOUND");
+    const retry =
+      item.status === "SELECTED" &&
+      item.selected_option_id === params.optionId &&
+      item.selected_by_user_id === principal.id;
+    if (
+      !retry &&
+      (item.status !== "AWAITING_MAIN_CLIENT" || item.selected_option_id)
+    )
       throw new AuthorizationError(
-        "Main-client authority changed",
-        "FORBIDDEN",
+        "This decision is no longer open. Refresh to see the current choice.",
+        "CONFLICT",
       );
     const option = await queryFirst<any>(
       db,
@@ -465,16 +509,47 @@ export class MaterialsService {
         "NOT_FOUND",
       );
 
-    const now = Date.now();
+    if (params.expectedVersion !== undefined && params.expectedVersion !== option.version_number)
+      throw new AuthorizationError(
+        "The material option changed. Refresh and review it before choosing again.",
+        "CONFLICT",
+      );
 
-    await execute(
-      db,
-      `UPDATE material_selection_items
-       SET status = 'SELECTED', selected_option_id = ?, selected_by_user_id = ?,
-           selected_at = ?, updated_at = ?
-       WHERE id = ?`,
-      [params.optionId, principal.id, now, now, params.selectionItemId],
-    );
+    const guard = `id=?2 AND org_id=?3 AND project_id=?4 AND updated_at=?5
+       AND ${currentMainClient}
+       AND EXISTS (SELECT 1 FROM material_selection_options o
+         WHERE o.selection_item_id=?2 AND o.id=?6 AND o.version_number=?7)`;
+    const values = [
+      principal.id,
+      item.id,
+      principal.orgId,
+      item.project_id,
+      item.updated_at,
+      option.id,
+      option.version_number,
+    ];
+    // Repeat delivery of the same choice must not rewrite the decision timestamp.
+    const accepted = retry
+      ? await queryFirst(
+          db,
+          `SELECT id FROM material_selection_items WHERE ${guard}
+           AND status='SELECTED' AND selected_option_id=?6 AND selected_by_user_id=?1`,
+          values,
+        )
+      : (
+          await execute(
+            db,
+            `UPDATE material_selection_items
+           SET status='SELECTED', selected_option_id=?6, selected_by_user_id=?1, selected_at=?8, updated_at=?8
+           WHERE ${guard} AND status='AWAITING_MAIN_CLIENT' AND selected_option_id IS NULL`,
+            [...values, Date.now()],
+          )
+        ).meta.changes;
+    if (!accepted)
+      throw new AuthorizationError(
+        "This decision or your access changed. Refresh before choosing again.",
+        "CONFLICT",
+      );
 
     return {
       id: params.selectionItemId,
@@ -645,11 +720,25 @@ export class MaterialsService {
     }
 
     const now = Date.now();
-    await execute(
+    const result = await execute(
       db,
-      "UPDATE material_selection_items SET status = 'CHANGES_REQUESTED', updated_at = ? WHERE id = ?",
-      [now, params.selectionItemId],
+      `UPDATE material_selection_items SET status='CHANGES_REQUESTED', updated_at=?6
+       WHERE id=?2 AND org_id=?3 AND project_id=?4 AND updated_at=?5 AND ${currentMainClient}
+         AND status='AWAITING_MAIN_CLIENT' AND selected_option_id IS NULL`,
+      [
+        principal.id,
+        item.id,
+        principal.orgId,
+        item.project_id,
+        item.updated_at,
+        now,
+      ],
     );
+    if (!result.meta.changes)
+      throw new AuthorizationError(
+        "This decision is no longer open. Refresh to see the current choice.",
+        "CONFLICT",
+      );
 
     if (params.reason) {
       await this.recordSuggestion(db, principal, {
@@ -686,6 +775,9 @@ export class MaterialsService {
     await assertProjectOrganisation(db, principal, item.project_id);
     if (item.org_id !== principal.orgId)
       throw new AuthorizationError("Record not found", "NOT_FOUND");
+    const canSeeInternal = canReadInternalNotes(principal, item.project_id);
+    if (!canSeeInternal && item.status === "DRAFT")
+      throw new AuthorizationError("Selection item not found", "NOT_FOUND");
 
     const options = await query<any>(
       db,
@@ -708,8 +800,6 @@ export class MaterialsService {
     );
 
     // Enforce confidentiality: internal_notes are hidden from clients and consultants (AC-042, SCR-13)
-    const canSeeInternal = canReadInternalNotes(principal, item.project_id);
-
     return {
       ...item,
       internal_notes: canSeeInternal ? item.internal_notes : undefined,
@@ -730,20 +820,48 @@ export class MaterialsService {
     await assertProjectOrganisation(db, principal, projectId);
     const canSeeInternal = canReadInternalNotes(principal, projectId);
 
-    const items = await query<any>(
-      db,
-      `SELECT m.*, u.display_name as manager_name, s.display_name as selector_name
+    // Return one consistent snapshot, without a per-item query or unscoped IN list.
+    const visible = `m.project_id=? AND m.org_id=? AND (?=1 OR m.status!='DRAFT')`;
+    const params = [projectId, principal.orgId, Number(canSeeInternal)];
+    const [items, options] = await db.batch([
+      db
+        .prepare(
+          `SELECT m.*, u.display_name as manager_name, s.display_name as selector_name
        FROM material_selection_items m
        LEFT JOIN users u ON m.responsible_manager_id = u.id
        LEFT JOIN users s ON m.selected_by_user_id = s.id
-       WHERE m.project_id = ?
-       ORDER BY m.created_at DESC`,
-      [projectId],
-    );
-
-    return items.map((it) => ({
+       WHERE ${visible}
+       ORDER BY m.created_at DESC, m.id`,
+        )
+        .bind(...params),
+      db
+        .prepare(
+          `SELECT o.selection_item_id, o.id, o.version_number, o.option_label, o.description,
+        o.is_recommended, o.cost_implication_minor, o.schedule_implication_days
+        FROM material_selection_options o
+        JOIN material_selection_items m ON m.id=o.selection_item_id
+        WHERE ${visible}
+        ORDER BY o.selection_item_id, o.is_recommended DESC, o.created_at, o.rowid`,
+        )
+        .bind(...params),
+    ]);
+    const grouped = new Map<string, DisplayOption[]>();
+    for (const {
+      selection_item_id,
+      ...option
+    } of options.results as (DisplayOption & { selection_item_id: string })[]) {
+      const group = grouped.get(selection_item_id) ?? [];
+      group.push(option);
+      grouped.set(selection_item_id, group);
+    }
+    const rows = items.results as (Record<string, unknown> & {
+      id: string;
+      internal_notes: string | null;
+    })[];
+    return rows.map((it) => ({
       ...it,
       internal_notes: canSeeInternal ? it.internal_notes : undefined,
+      options: grouped.get(it.id) ?? [],
     }));
   }
 }

@@ -7,7 +7,9 @@ import {
 } from "../../auth/principal";
 import {
   assertProjectAccess,
+  assertProjectOrganisation,
   assertFinanceAuthor,
+  canReadInternalNotes,
   canAcceptContractualDecisions,
   canPublishProjectUpdates,
   canViewFinancials,
@@ -331,6 +333,48 @@ export class FinanceService {
     await commit(db, entry.statements);
     return { entryId: entry.id };
   }
+  static async listQuotations(
+    db: D1Database,
+    p: UserPrincipal,
+    projectId: string,
+  ) {
+    assertProjectAccess(p, projectId);
+    if (!canViewFinancials(p, projectId, "CLIENT_COMMERCIAL"))
+      throw new AuthorizationError("Financial access is not granted.");
+    await assertProjectOrganisation(db, p, projectId);
+
+    // Keep archived commercial history readable. Only internal readers with
+    // commercial access can see a draft or another unpublished state.
+    const scope = `q.project_id=? AND q.org_id=?${canReadInternalNotes(p, projectId)
+      ? ""
+      : " AND q.status IN ('SENT','ACCEPTED','REJECTED','SUPERSEDED')"}`;
+    const [quotes, lines] = await db.batch<Record<string, unknown>>([
+      db.prepare(`SELECT q.id, q.version_number, q.title, q.currency,
+        q.total_amount_minor, q.required_advance_minor, q.status, q.accepted_at,
+        q.created_at, q.revision, author.display_name AS creator_name,
+        client.display_name AS accepted_by_name
+        FROM quotations q
+        JOIN users author ON author.id=q.created_by_user_id
+        LEFT JOIN users client ON client.id=q.accepted_by_user_id
+        WHERE ${scope} ORDER BY q.version_number DESC`).bind(projectId, p.orgId),
+      db.prepare(`SELECT i.quotation_id, i.id, i.item_order, i.description,
+        i.quantity, i.unit_rate_minor, i.amount_minor
+        FROM quotation_items i JOIN quotations q ON q.id=i.quotation_id
+        WHERE ${scope} ORDER BY i.quotation_id, i.item_order, i.id`).bind(projectId, p.orgId),
+    ]);
+    const byVersion = new Map<string, Record<string, unknown>[]>();
+    for (const { quotation_id, ...line } of lines.results) {
+      const id = String(quotation_id);
+      const items = byVersion.get(id) ?? [];
+      items.push(line);
+      byVersion.set(id, items);
+    }
+    return quotes.results.map((quote) => ({
+      ...quote,
+      items: byVersion.get(String(quote.id)) ?? [],
+    }));
+  }
+
   static async createQuotation(
     db: D1Database,
     p: UserPrincipal,

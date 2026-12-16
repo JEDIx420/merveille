@@ -19,6 +19,10 @@ import {
   addTaskChecklistItem,
 } from "@/server/domain/tasks/personal-service";
 import {listProjects} from "@/server/domain/projects/service";
+import { saveProjectCategory } from "@/server/workspace/project-category";
+import { studioPreferences } from "@/server/workspace/studio";
+import { taskTrash } from "@/server/domain/tasks/trash";
+import { cancelTask, reopenTask } from "@/server/domain/tasks/service";
 import { POST as disabledVoice } from "@/app/api/voice/dictate/route";
 const org = "org_merveille_main",
   project = "simple_project";
@@ -62,6 +66,61 @@ beforeEach(async () => {
   for(const p of [manager,staff,client]) await db.prepare('INSERT INTO project_memberships(id,org_id,project_id,user_id,project_role,is_active,assigned_at) VALUES(?,?,?,?,?,1,1)').bind('pm_'+p.id,org,project,p.id,p.projectMemberships[0].projectRole).run();
 });
 describe("Simpler workspace boundaries", () => {
+  it("keeps category names and colors private across projects, users and saved views", async () => {
+    const category = { name: "Residential refit", color: "teal" };
+    await saveProjectCategory(db, staff, project, { ...category, name: " Residential  refit " });
+    await studioPreferences(db, staff, project, { views: [] });
+    await savePreferences(db, staff, { favorites: [project], view: "CALENDAR" });
+    expect((await listProjects(staff, db))[0]).toMatchObject({ category });
+    expect((await listProjects(staff, db, { includeHandoff: true }))[0]).toMatchObject({ category });
+    expect((await listProjects(manager, db))[0]).not.toHaveProperty("category");
+    expect((await listProjects(client, db))[0]).not.toHaveProperty("category");
+    const former = { ...client, id: staff.id };
+    expect((await listProjects(former, db))[0]).not.toHaveProperty("category");
+    expect((await listProjects(former, db))[0]).not.toHaveProperty("category_json");
+    await expect(saveProjectCategory(db, former, project, category)).rejects.toThrow(/internal/);
+    await saveProjectCategory(db, staff, project, null);
+    expect((await listProjects(staff, db))[0]).not.toHaveProperty("category");
+    expect(await preferences(db, staff)).toEqual({ favorites: [project], view: "CALENDAR" });
+  });
+  it("rejects invalid categories and rechecks current project access on save", async () => {
+    for (const value of [undefined, {}, { name: " ", color: "sky" }, { name: "x".repeat(41), color: "teal" }, { name: "Office", color: "unsafe" }])
+      await expect(saveProjectCategory(db, staff, project, value)).rejects.toThrow(/color/);
+    const category = { name: "Office", color: "sky" };
+    await expect(saveProjectCategory(db, { ...staff, orgId: "elsewhere" }, project, category)).rejects.toThrow(/unavailable/);
+    await db.prepare("UPDATE project_memberships SET is_active=0 WHERE user_id=?").bind(staff.id).run();
+    await expect(saveProjectCategory(db, staff, project, category)).rejects.toThrow(/unavailable/);
+    await db.prepare("UPDATE projects SET is_archived=1 WHERE id=?").bind(project).run();
+    await expect(saveProjectCategory(db, manager, project, category)).rejects.toThrow(/archived/);
+  });
+  it("keeps Home, progress and portfolio totals aligned after completion, reopening, cancellation and Trash", async () => {
+    const work = await createTask(manager, {
+      projectId: project, title: "Review sign-off", proposedAssigneeId: staff.id, proposedDueDate: "2023-01-01",
+    }, db);
+    const other = await createTask(manager, {
+      projectId: project, title: "Spare", proposedAssigneeId: manager.id,
+    }, db);
+    await cancelTask(manager, other.id, "Duplicate", db, 1);
+    const verify = async (total: number, completed: number, overdue: number, completions: number) => {
+      for (const includeHandoff of [false, true]) {
+        const [row] = await listProjects(staff, db, { includeHandoff });
+        expect(row).toMatchObject({ task_count: total, completed_count: completed });
+      }
+      const progress = await projectProgress(db, staff, project);
+      expect(progress).toMatchObject({ total, completed, overdue, open: total - completed });
+      expect(progress.weeks.at(-1)?.count).toEqual(completions);
+    };
+    await verify(1, 0, 1, 0);
+    await completeTask(staff, work.id, { expectedRevision: 1 }, db);
+    await verify(1, 1, 0, 1);
+    await reopenTask(manager, work.id, { expectedRevision: 2, category: "ADMINISTRATIVE", reason: "Review once more" }, db);
+    await verify(1, 0, 1, 1);
+    await completeTask(staff, work.id, { expectedRevision: 3 }, db);
+    await verify(1, 1, 0, 2);
+    await taskTrash(db, manager, { scope: "PROJECT", id: work.id, expectedRevision: 4 });
+    await verify(0, 0, 0, 0);
+    await expect(projectProgress(db, { ...staff, orgId: "elsewhere" }, project)).rejects.toThrow(/unavailable/);
+  });
   it("persists separate personal view/favorites and rejects unavailable project IDs", async () => {
     expect(await preferences(db, staff)).toEqual({
       view: "LIST",

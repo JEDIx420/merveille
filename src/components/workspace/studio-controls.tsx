@@ -5,6 +5,7 @@ import flow from "./task-flow.module.css";
 import { useState, useEffect } from "react";
 import { Button, readResponse } from "@/components/ui";
 import { labels } from "@/shared/studio/definitions";
+import { categoryColors, type CategoryColor } from "@/shared/project-category";
 import styles from "./workspace.module.css";
 export function Avatar({ name }: { name: string }) {
   const color = Array.from(name).reduce((n, c) => n + c.charCodeAt(0), 0) % 4;
@@ -157,8 +158,8 @@ export function StudioTaskControls({
     </div>
   );
 }
-export function ProjectMark({ name }: { name: string }) {
-  const color = Array.from(name).reduce((n, c) => n + c.charCodeAt(0), 0) % 4;
+export function ProjectMark({ name, tone }: { name: string; tone?: CategoryColor }) {
+  const color = tone ? categoryColors.indexOf(tone) : Array.from(name).reduce((n, c) => n + c.charCodeAt(0), 0) % 4;
   return (
     <span className={styles.projectMark} data-color={color} aria-hidden="true">
       <svg

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 650 278" fill="none">
+  <defs>
+    <pattern id="slats" width="5.5" height="8" patternUnits="userSpaceOnUse"><path d="M1 0v8" stroke="#ccb68c" stroke-width="2.2"/></pattern>
+    <pattern id="steps" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 1h6" stroke="#bdded6" stroke-width=".8"/></pattern>
+    <pattern id="glass" width="24" height="126" patternUnits="userSpaceOnUse"><rect width="24" height="126" fill="#51837c" fill-opacity=".41"/><path d="M1 0v126" stroke="#c7e0d7"/></pattern>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M0 32V0h32" stroke="#b9d6cd" stroke-opacity=".25"/></pattern>
+    <g id="tree" stroke="#accdc0" stroke-width="1.2"><path d="M-1 0V-72m0 44L-24-58m23 43 22-34m-22 5 12-37M-12-44l-2-18"/><path fill="#214444" d="M-25-33c-12-7-15-27-5-39-4-14 6-24 14-23 4-15 25-15 31 0 10-1 21 10 18 23 10 12 7 31-7 39-15 9-35 9-51 0Z" fill-opacity=".5"/></g>
+  </defs>
+  <path d="M28 0h622v278H28z" fill="url(#grid)"/>
+  <circle cx="459" cy="105" r="70" fill="#e5c38a" opacity=".94"/>
+  <g stroke="#a1c4b7" opacity=".58" stroke-width=".8"><path d="M72 258V112M240 264V27m252 237V25M109 258V128M35 143h604M176 73h402M55 232h582M179 59h350M231 65l18-13m236 13 17-13"/></g>
+  <use href="#tree" transform="translate(132 230) scale(1.45)"/><use href="#tree" transform="translate(98 230) scale(.92)"/>
+  <g stroke="#c2d7ce" stroke-width="1.35" stroke-linejoin="round">
+    <path fill="#193434" d="M207 86h304v62H207z"/><path fill="url(#glass)" d="M265 95h207v50H265z"/>
+    <path fill="url(#slats)" d="M360 95h60v50h-60zM210 88h37v56h-37z"/>
+    <path fill="#365954" d="M189 73h329v14H189zM133 144h407v13H133z"/>
+    <path fill="#162e2e" d="M155 157h368v74H155z"/><path fill="url(#glass)" d="M171 166h159v64H171zM407 160h95v70h-95z"/>
+    <path fill="url(#slats)" d="M341 157h48v73h-48z"/><path fill="#305552" d="M376 188h3v13h-3z"/>
+    <path d="M290 142v-22h140v22m-115-21v22m28-22v22m28-22v22m28-22v22M178 166v64m3-64v64M411 72V53h72v19"/>
+    <path fill="#264b49" d="M143 231h394v5H143zM126 236h425v5H126z"/><path fill="url(#steps)" d="M302 232h117l13 17H289z"/>
+    <path d="M23 241h269m132 0h218M73 248h160m271 0h88M250 254h210"/>
+  </g>
+  <use href="#tree" transform="translate(559 240) scale(1.72)"/><use href="#tree" transform="translate(606 240) scale(.9)"/>
+</svg>

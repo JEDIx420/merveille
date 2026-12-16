@@ -42,10 +42,10 @@
 .timestamp { border-top:1px solid var(--ui-divider); margin-top:18px; padding-top:12px; gap:4px 16px; }
 .tip { margin:14px 0; }
 .mobilePicker { display:none; }
-.announcements { border-top:1px solid var(--ui-divider); padding-top:10px; margin-top:20px; font-size:var(--type-small); }
-.announcements summary { color:var(--ui-text-secondary); cursor:pointer; padding:10px 0; }
+.headerActions { display:flex; align-items:center; gap:10px; }
+.refresh { display:inline-flex; align-items:center; justify-content:center; min-width:36px; min-height:36px; background:transparent; border:0; color:var(--ui-text-secondary); border-radius:8px; }
 @media(hover:hover) {
-  .helpLink:hover,.announcements summary:hover { color:var(--ui-link); }
+  .helpLink:hover,.refresh:hover { color:var(--ui-link); }
   .tabs button:hover,.read:hover,.listHeading button:hover { background:var(--ui-surface-subtle); color:var(--ui-text); }
   .rail button[aria-pressed=false]:hover { background:var(--ui-surface); }
   .open:hover { background:var(--ui-action-hover); }
@@ -65,6 +65,8 @@
 @media(max-width:700px) {
   .toolbar { gap:8px; }
   .tabs,.filters { width:100%; }
+  .tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .refresh { min-height:44px; min-width:44px; }
   .tabs button { flex:1 1 auto; min-height:44px; padding:6px; }
   .search,.filters > span { flex:1 1 170px; }
   .inbox :is(input,select) { min-height:44px; font-size:var(--type-input-mobile); width:100%; }

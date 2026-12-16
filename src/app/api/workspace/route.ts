@@ -8,6 +8,8 @@ import {
 } from "@/server/workspace/service";
 import { publicError, errorStatus } from "@/server/http/errors";
 import { getPersonalTask } from "@/server/domain/tasks/personal-service";
+import { boundedJSON } from "@/server/http/bounded-json";
+import { saveProjectCategory } from "@/server/workspace/project-category";
 export async function GET(req: NextRequest) {
   const { env } = await getCloudflareContext({ async: true });
   const { principal } = await getSessionPrincipal(req, env);
@@ -33,7 +35,12 @@ export async function POST(req: NextRequest) {
   if (!principal)
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   try {
-    const b: any = await req.json();
+    const b: any = await boundedJSON(req, 32000);
+    if (b?.action === "project-category")
+      return NextResponse.json(
+        await saveProjectCategory(env.DB, principal, b.projectId, b.category),
+        { headers: { "Cache-Control": "private, no-store" } },
+      );
     if (!b.personalTaskId)
       return NextResponse.json(await savePreferences(env.DB, principal, b));
     await getPersonalTask(principal, b.personalTaskId, env.DB);

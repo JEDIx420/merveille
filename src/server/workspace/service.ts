@@ -1,11 +1,7 @@
 import { UserPrincipal, hasCapability } from "@/server/auth/principal";
 import { AuthorizationError } from "@/server/auth/policy";
 import { query, queryFirst } from "@/server/db";
-import {
-  assertTaskAccess,
-  computeIsOverdue,
-  listProjectTasks,
-} from "@/server/domain/tasks/service";
+import { assertTaskAccess } from "@/server/domain/tasks/service";
 import { getPersonalTask } from "@/server/domain/tasks/personal-service";
 import { businessDateISO } from "@/shared/config";
 
@@ -69,38 +65,67 @@ export async function projectProgress(
   actor: UserPrincipal,
   projectId: string,
 ) {
-  const tasks = await listProjectTasks(actor, projectId, db);
-  const current = tasks.filter((t) => t.status !== "CANCELLED");
-  const completed = current.filter((t) => t.status === "COMPLETED").length;
+  assertTaskAccess(actor, projectId);
   const today = businessDateISO();
-  const end = new Date(today + "T00:00:00Z");
-  const start = new Date(end);
+  const start = new Date(today + "T00:00:00Z");
   start.setUTCDate(start.getUTCDate() - 55);
-  const events = await query<any>(
-    db,
-    `SELECT e.created_at FROM task_events e JOIN tasks t ON t.id=e.task_id WHERE t.trashed_at IS NULL AND t.project_id=? AND t.org_id=? AND e.event_type='TASK_COMPLETED' AND e.created_at>=? ORDER BY e.created_at`,
-    [projectId, actor.orgId, start.getTime() - 19800000],
+  // Rolling weeks begin at midnight in Asia/Kolkata. Read only eight buckets
+  // and one summary in a single D1 snapshot, even for a large project.
+  const firstMidnight = Date.parse(
+    start.toISOString().slice(0, 10) + "T00:00:00+05:30",
   );
+  const [summary, events] = await db.batch([
+    db
+      .prepare(
+        `
+      SELECT COUNT(t.id) AS total, COUNT(CASE WHEN t.status='COMPLETED' THEN 1 END) AS completed,
+        COUNT(CASE WHEN t.status!='COMPLETED' AND t.effective_due_date<? THEN 1 END) AS overdue
+      FROM projects p LEFT JOIN tasks t ON t.project_id=p.id AND t.org_id=p.org_id
+        AND t.trashed_at IS NULL AND t.status!='CANCELLED'
+      WHERE p.id=? AND p.org_id=? GROUP BY p.id
+    `,
+      )
+      .bind(today, projectId, actor.orgId),
+    db
+      .prepare(
+        `
+      SELECT CAST((e.created_at-?)/604800000 AS INTEGER) AS week, COUNT(*) AS completions
+      FROM task_events e JOIN tasks t ON t.id=e.task_id
+      WHERE t.trashed_at IS NULL AND t.status!='CANCELLED' AND t.project_id=? AND t.org_id=?
+        AND e.event_type='TASK_COMPLETED' AND e.created_at>=? AND e.created_at<?
+      GROUP BY week
+    `,
+      )
+      .bind(
+        firstMidnight,
+        projectId,
+        actor.orgId,
+        firstMidnight,
+        firstMidnight + 56 * 86400000,
+      ),
+  ]);
+  if (!summary.results.length)
+    throw new AuthorizationError("Project unavailable.", "NOT_FOUND");
+  const { total, completed, overdue } = summary.results[0] as {
+    total: number;
+    completed: number;
+    overdue: number;
+  };
   const weeks = Array.from({ length: 8 }, (_, i) => {
     const d = new Date(start);
     d.setUTCDate(d.getUTCDate() + i * 7);
     return { date: d.toISOString().slice(0, 10), count: 0 };
   });
-  for (const e of events) {
-    const day = businessDateISO(new Date(e.created_at));
-    const index = Math.floor((Date.parse(day) - start.getTime()) / 604800000);
-    if (index >= 0 && index < 8) weeks[index].count++;
-  }
+  for (const e of events.results as { week: number; completions: number }[])
+    weeks[e.week].count = e.completions;
   return {
-    total: current.length,
+    total,
     completed,
-    open: current.length - completed,
-    overdue: current.filter(computeIsOverdue).length,
-    percent: current.length
-      ? Math.round((completed / current.length) * 100)
-      : 0,
+    open: total - completed,
+    overdue,
+    percent: total ? Math.round((completed / total) * 100) : 0,
     weeks,
-    historyAvailable: events.length > 0,
+    historyAvailable: events.results.length > 0,
   };
 }
 export async function personalDetail(

@@ -97,6 +97,15 @@ describe("Phase 06: Updates, Internal Notes, Announcements, and Permits", () => 
         .run();
     }
 
+    for (const user of [adminUser, managerUser]) {
+      await db
+        .prepare(
+          "INSERT INTO role_assignments(id,org_id,user_id,role,scope,granted_at) VALUES(?,?,?,?,'GLOBAL',?)",
+        )
+        .bind("grant_" + user.id, testOrgId, user.id, user.role, Date.now())
+        .run();
+    }
+
     // 3. Seed project
     await db
       .prepare(
@@ -296,6 +305,166 @@ describe("Phase 06: Updates, Internal Notes, Announcements, and Permits", () => 
     expect(userBAnnouncements).toHaveLength(0);
   });
 
+  describe("Team-only company news", () => {
+    const draft = {
+      title: "Studio gathering",
+      bodyText: "Gather in the library after the design review.",
+      audienceType: "INTERNAL_TEAM" as const,
+      requestKey: "library-meet-1",
+    };
+    const create = (actor = adminUser) => UpdatesService.createCompanyAnnouncement(db, actor, draft);
+    const list = (actor: UserPrincipal) => UpdatesService.listCompanyAnnouncements(db, actor);
+    const publish = (id: string, actor = managerUser) =>
+      UpdatesService.publishCompanyAnnouncement(db, actor, id);
+
+    it("keeps a team draft out of the feed until company publication, without a project", async () => {
+      const { announcementId } = await create();
+      expect(await list(staffUser)).toEqual([]);
+      expect(await list(managerUser)).toMatchObject([{ status: "DRAFT", audience_type: "INTERNAL_TEAM" }]);
+      await expect(publish(announcementId, adminUser)).rejects.toMatchObject({ code: "FORBIDDEN" });
+      await expect(publish(announcementId, { ...managerUser, roles: [] })).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
+      await publish(announcementId);
+      expect(await list(staffUser)).toMatchObject([{ title: draft.title, status: "PUBLISHED" }]);
+      expect(await list(clientUser)).toEqual([]);
+      expect(await list(otherClientUser)).toEqual([]);
+      await db
+        .prepare("UPDATE project_memberships SET project_role='CONSULTANT' WHERE user_id=?")
+        .bind(staffUser.id)
+        .run();
+      expect(await list(staffUser)).toEqual([]);
+    });
+
+    it("recognizes explicit internal access with no project, and removes it when revoked", async () => {
+      const { announcementId } = await create();
+      await publish(announcementId);
+      await db.prepare("UPDATE project_memberships SET is_active=0 WHERE user_id=?").bind(staffUser.id).run();
+      expect(await list(staffUser)).toEqual([]);
+      await db
+        .prepare(
+          "INSERT INTO role_assignments(id,org_id,user_id,role,scope,granted_at) VALUES('studio',?,?,'TEAM_MEMBER','GLOBAL',1)",
+        )
+        .bind(testOrgId, staffUser.id)
+        .run();
+      expect(await list(staffUser)).toHaveLength(1);
+      await db.prepare("UPDATE role_assignments SET revoked_at=2 WHERE id='studio'").run();
+      expect(await list(staffUser)).toEqual([]);
+    });
+
+    it("never reveals another organization's content, including to managers and administrators", async () => {
+      await db
+        .prepare("INSERT INTO organizations(id,name,created_at) VALUES('other','Another practice',1)")
+        .run();
+      await db
+        .prepare(
+          `INSERT INTO company_announcements(id,org_id,title,body_text,author_id,audience_type,status,created_at)
+        VALUES('private','other','Hidden','Private meeting',?,'INTERNAL_TEAM','PUBLISHED',1)`,
+        )
+        .bind(managerUser.id)
+        .run();
+      await db
+        .prepare(
+          `INSERT INTO company_announcements(id,org_id,title,body_text,author_id,audience_type,status,created_at)
+        VALUES('clients','other','Hidden','Private meeting',?,'ALL_CLIENTS','PUBLISHED',1)`,
+        )
+        .bind(managerUser.id)
+        .run();
+      for (const actor of [managerUser, adminUser, staffUser, clientUser])
+        expect(await list(actor)).toEqual([]);
+      await expect(publish("private")).rejects.toMatchObject({ code: "NOT_FOUND" });
+    });
+
+    it("rejects empty, ambiguous, unknown and unauthorized audiences, with no partial draft", async () => {
+      await expect(create(staffUser)).rejects.toMatchObject({ code: "FORBIDDEN" });
+      for (const changes of [
+        { title: "  " },
+        { bodyText: "   " },
+        { audienceType: "UNKNOWN" as any },
+        { targetProjectIds: [testProjectId] },
+        { targetClientUserIds: [clientUser.id] },
+        { audienceType: "SELECTED_PROJECTS" as const },
+        { audienceType: "SELECTED_PROJECTS" as const, targetProjectIds: ["does-not-exist"] },
+        { audienceType: "SELECTED_CLIENTS" as const, targetClientUserIds: [staffUser.id] },
+      ]) {
+        await expect(
+          UpdatesService.createCompanyAnnouncement(db, adminUser, { ...draft, ...changes }),
+        ).rejects.toThrow();
+      }
+      expect(await list(adminUser)).toEqual([]);
+    });
+
+    it("checks active publisher grants at the write and transactionally protects the audience", async () => {
+      await db
+        .prepare("UPDATE project_memberships SET is_active=0 WHERE user_id=?")
+        .bind(managerUser.id)
+        .run();
+      await expect(
+        UpdatesService.createCompanyAnnouncement(db, managerUser, {
+          ...draft,
+          audienceType: "SELECTED_PROJECTS",
+          targetProjectIds: [testProjectId],
+        }),
+      ).rejects.toMatchObject({ code: "CONFLICT" });
+      expect(await list(adminUser)).toEqual([]);
+      const { announcementId } = await create();
+      await db.prepare("UPDATE role_assignments SET revoked_at=2 WHERE user_id=?").bind(managerUser.id).run();
+      await expect(publish(announcementId)).rejects.toMatchObject({ code: "CONFLICT" });
+      expect(await list(staffUser)).toEqual([]);
+      await db
+        .prepare("UPDATE role_assignments SET revoked_at=NULL WHERE user_id=?")
+        .bind(managerUser.id)
+        .run();
+      const project = await UpdatesService.createCompanyAnnouncement(db, adminUser, {
+        ...draft,
+        audienceType: "SELECTED_PROJECTS",
+        targetProjectIds: [testProjectId],
+      });
+      await db.prepare("UPDATE projects SET is_archived=1 WHERE id=?").bind(testProjectId).run();
+      await expect(publish(project.announcementId)).rejects.toMatchObject({ code: "CONFLICT" });
+      expect((await list(adminUser)).every((row) => row.status === "DRAFT")).toBe(true);
+    });
+
+    it("replays draft saves and repeated publishes without duplicate announcements or audits", async () => {
+      const { announcementId } = await create();
+      expect(await create()).toMatchObject({ announcementId, replayed: true });
+      await publish(announcementId);
+      await publish(announcementId);
+      expect(await list(staffUser)).toHaveLength(1);
+      expect(
+        await db
+          .prepare(
+            "SELECT COUNT(*) AS count FROM audit_events WHERE entity_id=? AND action='ANNOUNCEMENT_PUBLISHED'",
+          )
+          .bind(announcementId)
+          .first(),
+      ).toMatchObject({ count: 1 });
+      await db
+        .prepare("UPDATE organization_memberships SET is_active=0 WHERE user_id=?")
+        .bind(staffUser.id)
+        .run();
+      expect(await list(staffUser)).toEqual([]);
+    });
+
+    it("keeps explicit client targeting separate from staff access", async () => {
+      for (const audienceType of ["ALL_CLIENTS", "SELECTED_CLIENTS"] as const) {
+        const { announcementId } = await UpdatesService.createCompanyAnnouncement(db, adminUser, {
+          ...draft,
+          audienceType,
+          targetClientUserIds: audienceType === "SELECTED_CLIENTS" ? [clientUser.id] : [],
+        });
+        await publish(announcementId);
+      }
+      expect(await list(clientUser)).toHaveLength(2);
+      expect(await list(staffUser)).toEqual([]);
+      await db
+        .prepare("UPDATE project_memberships SET is_active=0 WHERE user_id=?")
+        .bind(clientUser.id)
+        .run();
+      expect(await list(clientUser)).toEqual([]);
+    });
+  });
+
   it("AC-025: K-SMART evidence is manual and dated; separate sanction and completion records", async () => {
     // 1. Ensure milestones exist
     await PermitsService.ensureMilestones(db, testOrgId, testProjectId);
@@ -360,6 +529,78 @@ describe("Phase 06: Updates, Internal Notes, Announcements, and Permits", () => 
     );
     // Private staff notes omitted
     expect((clientSanction as any).staffNotes).toBeUndefined();
+  });
+
+  it("shows only a milestone’s own shared observation and still-authorized evidence", async () => {
+    await PermitsService.ensureMilestones(db, testOrgId, testProjectId);
+    const permits = () => PermitsService.getProjectPermits(db, clientUser, testProjectId);
+    const sanction = async () => (await permits()).find((m: any) => m.milestoneType === "SANCTION");
+    const milestoneId = (await sanction()).milestoneId;
+    const { observationId } = await PermitsService.recordObservation(db, staffUser, {
+      milestoneId,
+      observedStatusText: "Inspection recorded",
+      lastCheckedDate: "2026-11-24",
+      sourceDescription: "Fictional site record",
+      files: [{ fileId: "fil_permit_summary", isClientShared: true }],
+    });
+    await db
+      .prepare("UPDATE ksmart_milestones SET current_published_observation_id=? WHERE project_id=?")
+      .bind(observationId, testProjectId)
+      .run();
+    expect((await permits()).some((m: any) => m.hasPublishedRecord)).toBe(false);
+    await PermitsService.submitObservationForSharing(db, staffUser, observationId);
+    await PermitsService.reviewObservationSharing(db, managerUser, { observationId, decision: "APPROVE" });
+    expect((await permits()).filter((m: any) => m.hasPublishedRecord)).toHaveLength(1);
+    expect((await sanction()).files).toEqual([
+      {
+        id: "fil_permit_summary",
+        file_name: "fil_permit_summary.jpg",
+        size_bytes: 2048,
+        mime_type: "image/jpeg",
+      },
+    ]);
+    for (const change of [
+      "is_internal_only=1",
+      "is_internal_only=0,status='PENDING'",
+      "status='READY',reference_type='PAYROLL'",
+    ]) {
+      await db.prepare(`UPDATE files SET ${change} WHERE id='fil_permit_summary'`).run();
+      expect((await sanction()).files).toEqual([]);
+    }
+    await db.prepare("UPDATE files SET reference_type=NULL WHERE id='fil_permit_summary'").run();
+    await db
+      .prepare(
+        "INSERT INTO project_updates(id,org_id,project_id,author_id,created_at) VALUES('linked',?,?,?,1)",
+      )
+      .bind(testOrgId, testProjectId, staffUser.id)
+      .run();
+    await db
+      .prepare(
+        `INSERT INTO update_versions(id,update_id,version_number,title,body_text,status,created_at)
+      VALUES('linked-version','linked',1,'Unpublished','Private','DRAFT',1)`,
+      )
+      .run();
+    await db
+      .prepare("INSERT INTO update_attachments VALUES('linked-file','linked-version','fil_permit_summary',1)")
+      .run();
+    expect((await sanction()).files).toEqual([]);
+    await db.prepare("DELETE FROM update_attachments WHERE id='linked-file'").run();
+    expect((await sanction()).files).toHaveLength(1);
+    await db
+      .prepare(
+        `INSERT INTO expenses
+      (id,org_id,project_id,category,description,amount_minor,status,incurred_date,submitted_by_user_id,created_at,evidence_file_id)
+      VALUES ('cost',?,?,'PRINTING_STATIONERY','Fictional print run',100,'POSTED','2026-11-20',?,1,'fil_permit_summary')`,
+      )
+      .bind(testOrgId, testProjectId, staffUser.id)
+      .run();
+    expect((await sanction()).files).toEqual([]);
+    await db
+      .prepare("UPDATE ksmart_observations SET sharing_status='RETRACTED' WHERE id=?")
+      .bind(observationId)
+      .run();
+    expect((await sanction()).hasPublishedRecord).toBe(false);
+    expect(JSON.stringify(await permits())).not.toContain("Inspection recorded");
   });
 
   it("AC-026: Permit evidence can remain restricted; sensitive screenshot remains private", async () => {

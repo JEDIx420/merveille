@@ -161,3 +161,106 @@
     transition: none;
   }
 }
+
+/* The search field already shows a focus ring around the entire control. */
+.projects label:focus-within > input[type="search"]:focus-visible {
+  outline: none;
+}
+.category {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: var(--ui-surface-subtle);
+  color: var(--ui-text-secondary);
+  font-size: var(--type-caption);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.category[data-tone="lavender"] {
+  background: var(--studio-lavender-bg);
+  color: var(--studio-lavender);
+}
+.category[data-tone="sky"] {
+  background: var(--studio-sky-bg);
+  color: var(--studio-sky);
+}
+.category[data-tone="teal"] {
+  background: var(--studio-teal-bg);
+  color: var(--studio-teal);
+}
+.category[data-tone="coral"] {
+  background: var(--studio-coral-bg);
+  color: var(--studio-coral);
+}
+.category svg {
+  flex: none;
+}
+button.category:hover,
+.category[aria-pressed="true"],
+.palette label:has(:checked) {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.categoryForm {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.categoryForm p {
+  margin: 4px 0 0;
+  font-size: var(--type-small);
+}
+.categoryForm p:not([data-tone]) {
+  color: var(--ui-text-secondary);
+}
+.categoryForm p[role="alert"] {
+  color: var(--ui-danger);
+}
+.choices,
+.palette {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.choices button[type="submit"] {
+  margin-left: auto;
+}
+.palette {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.palette legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-size: var(--type-small);
+  font-weight: 550;
+}
+.palette label,
+.choices .category {
+  font-size: var(--type-small);
+  min-height: 42px;
+  cursor: pointer;
+}
+.palette label {
+  text-transform: capitalize;
+}
+.palette input {
+  accent-color: currentColor;
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  min-height: 16px;
+}
+@media (max-width: 700px), (pointer: coarse) {
+  button.category, .palette label {
+    min-height: 44px;
+  }
+}

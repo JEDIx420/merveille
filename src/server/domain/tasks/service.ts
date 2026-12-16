@@ -129,6 +129,7 @@ export async function createTask(
   actor: UserPrincipal,
   input: CreateTaskInput,
   db: D1Database,
+  onCreate?: (taskId: string) => D1PreparedStatement[],
 ) {
   const plan: D1PreparedStatement[] = [];
   let extras: ReturnType<typeof taskExtras>;
@@ -319,6 +320,7 @@ export async function createTask(
         .bind(taskId, actor.orgId, JSON.stringify(extras.labels)),
     );
   if (request) plan.push(request.insert(taskId));
+  if (onCreate) plan.push(...onCreate(taskId));
   try {
     await db.batch(plan);
   } catch (error) {
@@ -967,6 +969,7 @@ export async function cancelTask(
   taskId: string,
   reason: string,
   db: D1Database,
+  expectedRevision?: number,
 ) {
   const plan: D1PreparedStatement[] = [];
 
@@ -990,36 +993,87 @@ export async function cancelTask(
     );
   }
 
-  const now = Date.now();
+  if (
+    typeof reason !== "string" ||
+    !reason.trim() ||
+    reason.trim().length > 1000
+  )
+    throw new AuthorizationError(
+      "Add a cancellation reason up to 1,000 characters.",
+      "INVALID_INPUT",
+    );
+  if (task.status === "CANCELLED") {
+    // A retried request must not append another cancellation or change its reason.
+    return { success: true, taskId, status: "CANCELLED" };
+  }
+  if (task.status === "COMPLETED")
+    throw new AuthorizationError(
+      "Reopen this completed task before cancelling it.",
+      "INVALID_STATE",
+    );
+  if (expectedRevision !== undefined && expectedRevision !== task.revision)
+    throw new AuthorizationError(
+      "This task changed. Review it before cancelling.",
+      "CONCURRENCY_CONFLICT",
+    );
+
   const guardId = crypto.randomUUID();
   plan.push(
     db
       .prepare(
-        `INSERT INTO command_assertions(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM tasks t JOIN projects p ON p.id=t.project_id WHERE t.id=? AND t.org_id=? AND t.revision=? AND p.is_archived=0) THEN 1 ELSE 0 END`,
+        `INSERT INTO command_assertions(id,ok)
+       SELECT ?,CASE WHEN EXISTS(
+         SELECT 1 FROM tasks t JOIN projects p ON p.id=t.project_id AND p.org_id=t.org_id
+         JOIN project_memberships pm ON pm.org_id=p.org_id AND pm.project_id=p.id
+         JOIN organization_memberships om ON om.user_id=pm.user_id AND om.org_id=pm.org_id
+         JOIN users u ON u.id=om.user_id
+         WHERE t.id=? AND t.org_id=? AND t.project_id=? AND t.revision=?
+           AND t.status NOT IN ('CANCELLED','COMPLETED') AND t.trashed_at IS NULL AND p.is_archived=0
+           AND pm.user_id=? AND pm.project_role='MANAGER' AND pm.is_active=1
+           AND om.is_active=1 AND u.status='ACTIVE'
+       ) THEN 1 ELSE 0 END`,
       )
-      .bind(guardId, task.id, actor.orgId, task.revision),
-  );
-  plan.push(
+      .bind(
+        guardId,
+        task.id,
+        actor.orgId,
+        task.project_id,
+        task.revision,
+        actor.id,
+      ),
     db
       .prepare(
         "UPDATE tasks SET status = 'CANCELLED', revision = revision + 1 WHERE id = ?",
       )
-      .bind(...[taskId]),
-  );
-
-  plan.push(
+      .bind(taskId),
     db
       .prepare(
         `INSERT INTO task_events (id, task_id, actor_id, event_type, old_state, new_state, reason, created_at)
-     VALUES (?, ?, ?, 'TASK_CANCELLED', ?, 'CANCELLED', ?, ?)`,
+       VALUES (?, ?, ?, 'TASK_CANCELLED', ?, 'CANCELLED', ?, ?)`,
       )
-      .bind(...[createEventId(), taskId, actor.id, task.status, reason, now]),
-  );
-
-  plan.push(
+      .bind(
+        createEventId(),
+        taskId,
+        actor.id,
+        task.status,
+        reason.trim(),
+        Date.now(),
+      ),
     db.prepare("DELETE FROM command_assertions WHERE id=?").bind(guardId),
   );
-  await db.batch(plan);
+  try {
+    await db.batch(plan);
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      /CHECK constraint failed: (?:command_assertions|ok)/.test(error.message)
+    )
+      throw new AuthorizationError(
+        "This task or your access changed. Refresh before cancelling.",
+        "CONCURRENCY_CONFLICT",
+      );
+    throw error;
+  }
   return { success: true, taskId, status: "CANCELLED" };
 }
 
@@ -1098,12 +1152,13 @@ export async function getTask(
     db,
     `SELECT t.*, ${unresolvedDependencySQL()} AS unresolved_dependencies, ${blocksTaskSQL()} AS unblocks_count, (SELECT manager.display_name FROM projects p JOIN users manager ON manager.id=p.manager_user_id WHERE p.id=t.project_id AND p.org_id=t.org_id) AS manager_name, (SELECT title FROM tasks parent WHERE parent.id=t.parent_task_id AND parent.org_id=t.org_id) AS parent_title,
             (SELECT labels_json FROM studio_task_labels l WHERE l.task_id=t.id AND l.org_id=t.org_id AND l.task_scope='PROJECT') AS studio_labels,
+            p.name as project_name, p.code as project_code,
             c.display_name as creator_name,
             a.display_name as assignee_name,
            suggested.display_name as proposed_assignee_name,
             cmp.display_name as completed_by_name,
             s.name as stage_name
-     FROM tasks t
+     FROM tasks t JOIN projects p ON p.id = t.project_id AND p.org_id = t.org_id
      LEFT JOIN users c ON c.id = t.creator_user_id
      LEFT JOIN users a ON a.id = t.assignee_user_id
      LEFT JOIN users suggested ON suggested.id = t.proposed_assignee_user_id

@@ -1,4 +1,5 @@
 export function contextualHelp(path: string): string {
+  if(path==="/finance")return "/help#commercial-history";
   if(path.startsWith("/enquiries"))return "/help#leads";
   if(path.includes("/onboarding"))return "/help#existing-handover";
   if(path.startsWith("/notifications"))return "/help#inbox";

@@ -131,6 +131,44 @@ describe("Phase 07: Commercial Finance, Invoices, Receipts, and Activation", () 
       .run();
   });
 
+  it("returns only shared quotation versions and their own ordered lines to authorized clients", async () => {
+    const visible = await FinanceService.createQuotation(db, staffUser, {
+      projectId: testProjectId,
+      title: "Shared scope",
+      requiredAdvanceMinor: 1000,
+      items: [
+        { description: "Survey", unitRateMinor: 1000 },
+        { description: "Layout", unitRateMinor: 1500, quantity: 2 },
+      ],
+    });
+    await db.prepare(`INSERT INTO quotations
+      (id,org_id,project_id,version_number,title,total_amount_minor,required_advance_minor,status,created_by_user_id,created_at)
+      VALUES ('draft',?,?,2,'Private scope',2000,100,'DRAFT',?,1)`)
+      .bind(testOrgId, testProjectId, staffUser.id).run();
+    await db.prepare("INSERT INTO quotation_items VALUES ('private-line','draft',1,'Private work',1,2000,2000)").run();
+    const list = (actor: UserPrincipal) =>
+      FinanceService.listQuotations(db, actor, testProjectId);
+    expect(await list(managerUser)).toMatchObject([{ id: "draft" }, { id: visible.quotationId }]);
+    const shared = await list(clientUser);
+    expect(shared).toMatchObject([{
+      id: visible.quotationId, status: "SENT", total_amount_minor: 4000,
+      items: [
+        { description: "Survey", amount_minor: 1000 },
+        { description: "Layout", quantity: 2, unit_rate_minor: 1500, amount_minor: 3000 },
+      ],
+    }]);
+    expect(shared[0]).not.toHaveProperty("created_by_user_id");
+    expect(shared[0]).not.toHaveProperty("org_id");
+    await expect(list(repUser)).rejects.toThrow(/Financial access/);
+    await expect(list({ ...clientUser, projectMemberships: [] })).rejects.toThrow(/assigned/);
+    await expect(list({ ...clientUser, orgId: "another" })).rejects.toThrow(/not found/);
+    await db.prepare("UPDATE projects SET is_archived=1 WHERE id=?").bind(testProjectId).run();
+    expect(await list({
+      ...repUser,
+      projectMemberships: [{ projectId: testProjectId, projectRole: "CLIENT_REP", financeAccess: true }],
+    })).toEqual(shared);
+  });
+
   it("AC-010: Commercial project activation requires accepted quotation and admin-confirmed advance", async () => {
     // 1. Try activation with no quotation -> fails
     await expect(

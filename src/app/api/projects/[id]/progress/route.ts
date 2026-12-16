@@ -14,6 +14,7 @@ export async function GET(
   try {
     return NextResponse.json(
       await projectProgress(env.DB, principal, (await params).id),
+      { headers: { "Cache-Control": "private, no-store" } },
     );
   } catch (e) {
     return NextResponse.json(

@@ -253,6 +253,7 @@ describe("Phase 13: Project Archive, Access Retention, Settlement and Recovery",
 
     // Verify released drawings: must contain BOTH current release (V2) and superseded release (V1)
     expect(clientRecords.releasedDrawings.length).toBe(2);
+    expect(clientRecords.releasedDrawings.map((d) => d.file_id)).toEqual(["fil_02", "fil_01"]);
     const versionLabels = clientRecords.releasedDrawings.map((d: any) => d.version_label);
     expect(versionLabels).toContain("V1");
     expect(versionLabels).toContain("V2");
@@ -287,6 +288,36 @@ describe("Phase 13: Project Archive, Access Retention, Settlement and Recovery",
       ArchiveService.getArchivedProjectRecords(db, outsiderUser, projectId)
     ).rejects.toThrow("You are not assigned to this project.");
   });
+
+  it.each(["is_internal_only=1", "status='PENDING'", "project_id=NULL"])(
+    "keeps release records but hides inaccessible files (%s) and mismatched publication pointers",
+    async (change) => {
+      const records = (viewer: UserPrincipal) =>
+        ArchiveService.getArchivedProjectRecords(db, viewer, projectId);
+      await db.prepare(`UPDATE files SET ${change} WHERE id='fil_01'`).run();
+      await db
+        .prepare("UPDATE project_updates SET current_published_version_id='upv_01' WHERE id='upd_02'")
+        .run();
+      await db
+        .prepare(
+          `INSERT INTO expenses
+      (id,org_id,project_id,category,description,amount_minor,status,incurred_date,submitted_by_user_id,created_at,evidence_file_id)
+      VALUES ('cost',?,?,'PRINTING_STATIONERY','Fictional print run',100,'POSTED','2026-11-20',?,1,'fil_02')`,
+        )
+        .bind(orgId, projectId, staffUser.id)
+        .run();
+      await ArchiveService.archiveProject(db, managerUser, { projectId, reason: "Project handover." });
+      if (change === "is_internal_only=1")
+        expect((await records(managerUser)).releasedDrawings[1].file_id).toBe("fil_01");
+      for (const viewer of [clientUser, consultantUser]) {
+        const report = await records(viewer);
+        expect(report.publishedUpdates).toHaveLength(1);
+        expect(report.releasedDrawings).toHaveLength(2);
+        for (const row of report.releasedDrawings)
+          expect(row).toMatchObject({ file_id: null, file_name: null, size_bytes: null });
+      }
+    },
+  );
 
   it("AC-055: Archived project rejects operational mutations, maintains unpaid balances, permits ADMIN-only settlements, and requires authorized audited reopening", async () => {
     // 1. Archive the project

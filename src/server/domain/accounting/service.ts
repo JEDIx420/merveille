@@ -59,13 +59,13 @@ export class AccountingService {
   /**
    * Check if a given transaction date falls in a closed accounting period.
    */
-  static async assertPeriodNotClosed(db: D1Database, dateStr: string) {
+  static async assertPeriodNotClosed(db: D1Database, orgId: string, dateStr: string) {
     const closedPeriod = (await db
       .prepare(
         `SELECT * FROM accounting_periods
-         WHERE is_closed = 1 AND start_date <= ? AND end_date >= ?`,
+         WHERE org_id = ? AND is_closed = 1 AND start_date <= ? AND end_date >= ?`,
       )
-      .bind(dateStr, dateStr)
+      .bind(orgId, dateStr, dateStr)
       .first()) as any;
 
     if (closedPeriod) {
@@ -104,7 +104,7 @@ export class AccountingService {
     if (params.projectId)
       await ArchiveService.assertProjectNotArchived(db, params.projectId);
     await assertLegacyBillingAllowed(db, principal.orgId, "submit new expenses");
-    await this.assertPeriodNotClosed(db, params.incurredDate);
+    await this.assertPeriodNotClosed(db, principal.orgId, params.incurredDate);
 
     const expenseId = generateId("exp");
     const now = Date.now();
@@ -198,7 +198,7 @@ export class AccountingService {
     if (!value) throw new AuthorizationError("Record not found", "NOT_FOUND");
     if (value.status === "POSTED") return { expenseId, status: "POSTED" };
     money(value.amount_minor);
-    await this.assertPeriodNotClosed(db, value.incurred_date);
+    await this.assertPeriodNotClosed(db, principal.orgId, value.incurred_date);
     const entry = FinanceService.journalStatements(db, {
       orgId: principal.orgId,
       projectId: value.project_id ?? undefined,
@@ -274,7 +274,7 @@ export class AccountingService {
       );
     await ArchiveService.assertProjectNotArchived(db, params.projectId);
     await assertLegacyBillingAllowed(db, principal.orgId, "submit consultant bills");
-    await this.assertPeriodNotClosed(db, params.billDate);
+    await this.assertPeriodNotClosed(db, principal.orgId, params.billDate);
 
     const billId = generateId("cbl");
     const now = Date.now();
@@ -360,7 +360,7 @@ export class AccountingService {
     if (!value) throw new AuthorizationError("Record not found", "NOT_FOUND");
     if (value.status === "POSTED") return { billId, status: "POSTED" };
     money(value.amount_minor);
-    await this.assertPeriodNotClosed(db, value.bill_date);
+    await this.assertPeriodNotClosed(db, principal.orgId, value.bill_date);
     const entry = FinanceService.journalStatements(db, {
       orgId: principal.orgId,
       projectId: value.project_id ?? undefined,

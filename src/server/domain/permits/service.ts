@@ -1,6 +1,6 @@
 import { assertProjectOrganisation } from "@/server/auth/policy";
 import { ArchiveService } from "../archive/service";
-import { validateAttachment } from "@/server/files/visibility";
+import { canReadFile, validateAttachment } from "@/server/files/visibility";
 /**
  * Domain service for manual K-SMART practice records and permit milestones.
  * Enforces manual practice tracking with explicit dates and selective client sharing (AC-025, AC-026).
@@ -331,9 +331,9 @@ export class PermitsService {
 
     const milestoneRows = (await db
       .prepare(
-        `SELECT * FROM ksmart_milestones WHERE project_id = ? ORDER BY milestone_type ASC`,
+        `SELECT * FROM ksmart_milestones WHERE project_id = ? AND org_id = ? ORDER BY milestone_type ASC`,
       )
-      .bind(projectId)
+      .bind(projectId, principal.orgId)
       .all()) as any;
 
     const milestones = milestoneRows.results || [];
@@ -361,9 +361,9 @@ export class PermitsService {
                     ko.shared_at, u.display_name as recorded_by_name
              FROM ksmart_observations ko
              JOIN users u ON ko.recorded_by_user_id = u.id
-             WHERE ko.id = ?`,
+             WHERE ko.id = ? AND ko.milestone_id = ? AND ko.sharing_status = 'SHARED'`,
           )
-          .bind(m.current_published_observation_id)
+          .bind(m.current_published_observation_id, m.id)
           .first()) as any;
 
         if (!pubObs) {
@@ -378,16 +378,32 @@ export class PermitsService {
           continue;
         }
 
-        // STRICT SECURITY (AC-026): Only files where is_client_shared = 1
+        // A shared observation does not make private evidence public. Avoid a
+        // per-file read for ordinary permit files, and let the download policy
+        // resolve files with higher-priority drawing or update links.
         const files = (await db
           .prepare(
-            `SELECT f.id, f.file_name, f.size_bytes, f.mime_type
+            `SELECT f.id, f.file_name, f.size_bytes, f.mime_type, f.org_id, f.project_id,
+                    f.is_internal_only, f.status, f.reference_type,
+                    EXISTS (SELECT 1 FROM drawing_versions d WHERE d.file_id=f.id OR d.cad_file_id=f.id)
+                    OR EXISTS (SELECT 1 FROM update_attachments a WHERE a.file_id=f.id) AS linked
              FROM ksmart_observation_files kof
              JOIN files f ON kof.file_id = f.id
-             WHERE kof.observation_id = ? AND kof.is_client_shared = 1`,
+             WHERE kof.observation_id = ? AND kof.is_client_shared = 1
+               AND f.project_id=? AND f.org_id=? AND f.status='READY' AND f.is_internal_only=0
+               AND COALESCE(f.reference_type,'') NOT IN ('DRAWING','RECEIPT','BANK_EVIDENCE','PAYROLL','SALARY','INVOICE')
+               AND NOT EXISTS (SELECT 1 FROM receipts r WHERE r.evidence_file_id=f.id)
+               AND NOT EXISTS (SELECT 1 FROM expenses e WHERE e.evidence_file_id=f.id)
+               AND NOT EXISTS (SELECT 1 FROM consultant_bills b WHERE b.evidence_file_id=f.id)`,
           )
-          .bind(pubObs.id)
+          .bind(pubObs.id, projectId, principal.orgId)
           .all()) as any;
+        const sharedFiles = [];
+        for (const file of files.results || []) {
+          if (file.linked && !(await canReadFile(db, principal, file))) continue;
+          const { id, file_name, size_bytes, mime_type } = file;
+          sharedFiles.push({ id, file_name, size_bytes, mime_type });
+        }
 
         result.push({
           milestoneId: m.id,
@@ -404,7 +420,7 @@ export class PermitsService {
           recordStatement: `Recorded by ${pubObs.recorded_by_name} · Last checked ${pubObs.last_checked_date}`,
           disclaimer:
             "Manual practice record entered by team · Not an automated government verification",
-          files: files.results || [],
+          files: sharedFiles,
         });
       }
       return result;
@@ -432,9 +448,9 @@ export class PermitsService {
             `SELECT f.id, f.file_name, f.size_bytes, f.mime_type, kof.is_client_shared
              FROM ksmart_observation_files kof
              JOIN files f ON kof.file_id = f.id
-             WHERE kof.observation_id = ?`,
+             WHERE kof.observation_id = ? AND f.project_id = ? AND f.org_id = ?`,
           )
-          .bind(obs.id)
+          .bind(obs.id, projectId, principal.orgId)
           .all()) as any;
         obs.files = fileRows.results || [];
       }

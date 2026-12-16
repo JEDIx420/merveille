@@ -96,6 +96,16 @@
 .project strong {
   font-weight: 550;
 }
+.count {
+  margin-inline-start: auto;
+  white-space: nowrap;
+  color: var(--ui-text-secondary);
+  font-size: var(--type-caption);
+  font-variant-numeric: tabular-nums;
+}
+.project > .count + svg {
+  margin-inline-start: 0;
+}
 .project small,
 .decisions small {
   display: block;

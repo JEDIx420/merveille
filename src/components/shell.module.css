@@ -575,3 +575,14 @@
     opacity: 0.72;
   }
 }
+.backToLibrary {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  min-height: var(--ui-control-height);
+  color: var(--ui-text-secondary);
+  font-size: var(--type-small);
+  text-decoration: none;
+}
+.backToLibrary svg { transform: rotate(90deg); }
+.backToLibrary:hover {color:var(--ui-link);}

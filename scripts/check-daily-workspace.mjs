@@ -4,7 +4,8 @@ import fs from "node:fs/promises";
 const base = process.env.BASE_URL || "http://localhost:3021",
   bridge = "http://localhost:3035",
   out = ".private/daily-browser";
-if (!/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(base)) throw new Error("Browser fixtures require localhost");
+if (!/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(base))
+  throw new Error("Browser fixtures require localhost");
 await fs.mkdir(out, { recursive: true });
 async function api(actor, path, body, method = body ? "POST" : "GET") {
   const r = await fetch(bridge, {
@@ -80,6 +81,8 @@ try {
     .getByRole("button", { name: "Daily project task", exact: true })
     .click();
   const dialog = m.getByRole("dialog");
+  await dialog.getByText("Courtyard House", { exact: true }).waitFor();
+  check("Task details identify the current project");
   await dialog.getByLabel("New subtask", { exact: true }).fill("Daily child");
   await dialog
     .getByLabel("New task due date", { exact: true })
@@ -118,6 +121,14 @@ try {
     .click();
   await dialog.getByText("1 of 1 complete", { exact: true }).waitFor();
   check("Child completes directly and parent progress refreshes");
+  await dialog.locator("[data-celebration]").waitFor();
+  check(
+    "The completed child is celebrated inside the active dialog",
+    (await dialog.locator("[data-celebration]").innerText()).includes(
+      "Daily child",
+    ),
+  );
+  await m.screenshot({ path: out + "/subtask-completion.png" });
   await dialog
     .getByRole("button", { name: "Close dialog", exact: true })
     .click();
@@ -145,11 +156,9 @@ try {
     }),
   );
   await m.getByRole("tab", { name: "Board", exact: true }).click();
-  const parentCard = m
-    .locator("article")
-    .filter({
-      has: m.getByRole("button", { name: "Daily project task", exact: true }),
-    });
+  const parentCard = m.locator("article").filter({
+    has: m.getByRole("button", { name: "Daily project task", exact: true }),
+  });
   await parentCard
     .getByRole("button", { name: "Daily child", exact: true })
     .waitFor();
@@ -165,6 +174,53 @@ try {
     .waitFor();
   check("Opening a child includes a direct return to its parent");
   await m.getByRole("button", { name: "Close dialog", exact: true }).click();
+  await api("manager", "/api/my-tasks", {
+    title: "Duplicate site survey",
+    priority: "URGENT",
+    checklist: ["Private note"],
+  });
+  await m.goto(base + "/waiting");
+  await m.getByRole("tab", { name: "List", exact: true }).click();
+  await m
+    .getByRole("button", { name: "Duplicate site survey", exact: true })
+    .click();
+  await dialog
+    .getByLabel("Target project", { exact: true })
+    .selectOption("journey_project");
+  await dialog.getByText(/checklist and subtasks stay private/).waitFor();
+  await dialog
+    .getByRole("button", { name: "Move to project", exact: true })
+    .click();
+  await dialog.getByText("Courtyard House", { exact: true }).waitFor();
+  const moved = (await api("manager", "/checks")).data.tasks.filter(
+    (t) => t.title === "Duplicate site survey",
+  );
+  check(
+    "Moving a private task opens one shared task with the project visible",
+    moved.length === 1 &&
+      moved[0].status === "PENDING_ASSIGNMENT" &&
+      !(await dialog.getByText("Private note", { exact: true }).count()),
+  );
+  await dialog
+    .getByLabel("Move to or update", { exact: true })
+    .selectOption("CANCEL");
+  await dialog.getByLabel("Reason", { exact: true }).fill("Duplicate request");
+  await dialog
+    .getByRole("button", { name: "Cancel task", exact: true })
+    .click();
+  await dialog.waitFor({ state: "hidden" });
+  await m
+    .getByText("Task cancelled. Its history is saved.", { exact: true })
+    .waitFor();
+  const cancelled = (await api("manager", "/api/tasks/" + moved[0].id)).data;
+  check(
+    "A manager cancels unassigned work and preserves the reason",
+    cancelled.task.status === "CANCELLED" &&
+      cancelled.events.some(
+        (e) =>
+          e.event_type === "TASK_CANCELLED" && e.reason === "Duplicate request",
+      ),
+  );
   const s = await pageFor("staff");
   await s.goto(base + "/waiting");
   await s.getByRole("button", { name: "Add task", exact: true }).click();
@@ -187,36 +243,15 @@ try {
     "Rendered private completion event is consumed",
     !privateEvents.some((e) => e.projectName === "Private task"),
   );
-  let particles = false;
-  for (let i = 0; i < 8 && !particles; i++) {
-    particles = (await s.locator("canvas").count()) > 0;
-    if (particles) break;
-    await s.locator("[data-celebration]").waitFor({ state: "hidden" });
-    await s
-      .getByLabel("Task name", { exact: true })
-      .fill(`Celebration sample ${i}`);
-    await s.getByRole("button", { name: "Create task", exact: true }).click();
-    await s
-      .getByRole("button", {
-        name: `Complete Celebration sample ${i}`,
-        exact: true,
-      })
-      .click();
-    await s.locator("[data-celebration]").waitFor();
-    try {
-      await s.locator("canvas").waitFor({ timeout: 600 });
-      particles = true;
-    } catch {}
-  }
+  await s.locator("canvas").waitFor({ timeout: 1600 });
   check(
-    "Actual completion renders animated particle pixels",
-    particles &&
-      (await s.locator("canvas").evaluate((c) => {
-        const data = c
-          .getContext("2d")
-          .getImageData(0, 0, c.width, c.height).data;
-        return data.some((v, i) => i % 4 === 3 && v > 0);
-      })),
+    "First full-motion completion renders animated particle pixels",
+    await s.locator("canvas").evaluate((c) => {
+      const data = c
+        .getContext("2d")
+        .getImageData(0, 0, c.width, c.height).data;
+      return data.some((v, i) => i % 4 === 3 && v > 0);
+    }),
   );
   await s.screenshot({ path: out + "/actual-particles.png" });
   await s

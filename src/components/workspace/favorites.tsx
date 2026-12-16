@@ -5,7 +5,6 @@ import { Star } from "lucide-react";
 import Link from "next/link";
 import { useSession } from "@/components/session";
 import { hasCapability } from "@/server/auth/principal";
-import { readResponse } from "@/components/ui";
 export function FavoriteProjects() {
   const { principal, readWorkspace } = useSession();
   const internal = (id: string) =>
@@ -22,7 +21,7 @@ export function FavoriteProjects() {
   useEffect(() => {
     const load = () =>
       Promise.all([
-        fetch("/api/workspace").then(readResponse),
+        readWorkspace("/api/workspace"),
         readWorkspace("/api/projects"),
       ])
         .then(([p, d]) =>

@@ -5,11 +5,11 @@ import {
   getMyTasksUnified,
   getTeamMemberProjectTasks,
   createPersonalTask,
+  listTaskDestinations,
   updatePersonalTask,
   promotePersonalTaskToProject,
 } from "@/server/domain/tasks/personal-service";
 import { query } from "@/server/db";
-import { canReadInternalNotes } from "@/server/auth/policy";
 import { hasCapability } from "@/server/auth/principal";
 import { publicError, errorStatus } from "@/server/http/errors";
 
@@ -73,14 +73,7 @@ export async function GET(request: NextRequest) {
         [auth.principal.orgId, auth.principal.id],
       );
 
-      const projects = await query<{ id: string; code: string; name: string }>(
-        env.DB,
-        `SELECT id, code, name FROM projects WHERE org_id = ? AND is_archived = 0 ORDER BY created_at DESC LIMIT 50`,
-        [auth.principal.orgId],
-      );
-      internalProjects = projects.filter((p) =>
-        canReadInternalNotes(auth.principal!, p.id),
-      );
+      internalProjects = await listTaskDestinations(auth.principal, env.DB);
     }
 
     return NextResponse.json({
@@ -110,7 +103,11 @@ export async function POST(request: NextRequest) {
       const result = await promotePersonalTaskToProject(
         auth.principal,
         body.personalTaskId,
-        { projectId: body.projectId, priority: body.priority },
+        {
+          projectId: body.projectId,
+          priority: body.priority,
+          expectedRevision: body.expectedRevision,
+        },
         env.DB,
       );
       return NextResponse.json({ ok: true, ...result });

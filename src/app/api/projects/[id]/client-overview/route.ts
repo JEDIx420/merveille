@@ -24,7 +24,10 @@ export async function GET(
       auth.principal,
       projectId,
     );
-    return NextResponse.json({ ok: true, ...data });
+    return NextResponse.json(
+      { ok: true, ...data },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
   } catch (err: any) {
     const status =
       err.code === "CROSS_PROJECT_DENIED" || err.code === "FORBIDDEN"

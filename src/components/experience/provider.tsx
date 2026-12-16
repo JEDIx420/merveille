@@ -1,5 +1,6 @@
 "use client";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import { useSession } from "@/components/session";
 import {
@@ -34,7 +35,13 @@ function apply(v: Appearance) {
     localStorage.setItem(CACHE, JSON.stringify(v));
   } catch {}
 }
+type CompletedTask = {
+  id: string;
+  scope: "PERSONAL" | "PROJECT";
+  title: string;
+};
 type ContextValue = {
+  celebrateTask: (task: CompletedTask) => void;
   appearance: Appearance;
   save: (v: Appearance) => Promise<void>;
   notice: string;
@@ -45,6 +52,7 @@ const Context = createContext<ContextValue>({
   save: async () => {},
   notice: "",
   preview: () => {},
+  celebrateTask: () => {},
 });
 export const useAppearance = () => useContext(Context);
 export function ExperienceProvider({
@@ -62,8 +70,11 @@ export function ExperienceProvider({
     project?: string;
     staticOnly: boolean;
     key: number;
+    dialog?: HTMLDialogElement;
   } | null>(null);
   const prefs = useRef(appearance),
+    session = useRef(0),
+    completedCount = useRef(0),
     busy = useRef(false),
     served = useRef(0),
     lastParticle = useRef(0),
@@ -117,6 +128,11 @@ export function ExperienceProvider({
   }, []);
   useEffect(() => {
     prefsReady.current = false;
+    completedCount.current = 0;
+    served.current = 0;
+    lastParticle.current = 0;
+    activeUntil.current = 0;
+    setEffect(null);
     if (!principal) return;
     const c = new AbortController(),
       version = saveVersion.current;
@@ -131,8 +147,12 @@ export function ExperienceProvider({
         window.dispatchEvent(new Event("merveille:refresh-celebrations"));
       })
       .catch(() => {});
-    return () => c.abort();
-  }, [principal?.id]);
+    return () => {
+      session.current++;
+      prefsReady.current = false;
+      c.abort();
+    };
+  }, [principal?.id, principal?.orgId]);
   async function save(v: Appearance) {
     const version = ++saveVersion.current;
     update(v);
@@ -166,6 +186,7 @@ export function ExperienceProvider({
     quiet = false,
     project?: string,
     preview = false,
+    dialog?: HTMLDialogElement,
   ) {
     if (!preview && prefs.current.celebrations === "off") return;
     const staticOnly =
@@ -180,7 +201,47 @@ export function ExperienceProvider({
       else lastParticle.current = Date.now();
     }
     activeUntil.current = Date.now() + 2300;
-    setEffect({ kind, label, project, staticOnly, key: Date.now() });
+    setEffect({ kind, label, project, staticOnly, dialog, key: Date.now() });
+  }
+  // Target a just-committed task directly. Normal discovery intentionally waits
+  // for dialogs to close and may have older events ahead of this one.
+  async function celebrateTask(task: CompletedTask) {
+    if (
+      !principal ||
+      !prefsReady.current ||
+      document.hidden ||
+      prefs.current.celebrations === "off"
+    )
+      return;
+    const current = session.current;
+    const dialog =
+      document.querySelector<HTMLDialogElement>("dialog[open]") ?? undefined;
+    activeUntil.current = Date.now() + 2300;
+    try {
+      const response = await fetch("/api/celebrations/claim", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ taskId: task.id, scope: task.scope }),
+      });
+      if (
+        !response.ok ||
+        !((await response.json()) as { claimed: boolean }).claimed ||
+        document.hidden ||
+        session.current !== current
+      )
+        return;
+      const effects: Effect[] = ["confetti", "check", "trail"];
+      show(
+        effects[completedCount.current++ % effects.length],
+        CELEBRATIONS.task_completed.label,
+        false,
+        task.title,
+        false,
+        dialog?.open ? dialog : undefined,
+      );
+    } catch {
+      // A missed effect must never fail a committed change.
+    }
   }
   useEffect(() => {
     if (!effect) return;
@@ -264,6 +325,7 @@ export function ExperienceProvider({
           if (
             disposed ||
             document.hidden ||
+            Date.now() < activeUntil.current ||
             (prefs.current.celebrations as string) === "off" ||
             document.querySelector("dialog[open]") ||
             document.activeElement?.matches("input,textarea,select")
@@ -326,7 +388,7 @@ export function ExperienceProvider({
       document.removeEventListener("close", schedule, true);
       document.removeEventListener("focusout", schedule);
     };
-  }, [path, principal?.id]);
+  }, [path, principal?.id, principal?.orgId]);
   useEffect(() => {
     if (
       !effect ||
@@ -336,9 +398,14 @@ export function ExperienceProvider({
       return;
     let stop: (() => void) | undefined,
       cancelled = false;
-    import("./particles").then((m) => {
-      if (!cancelled) stop = m.playParticles(effect.kind as Effect);
-    });
+    import("./particles")
+      .then((m) => {
+        if (!cancelled)
+          stop = m.playParticles(effect.kind as Effect, effect.dialog);
+      })
+      .catch(() => {
+        /* The inline confirmation is still visible. */
+      });
     return () => {
       cancelled = true;
       stop?.();
@@ -348,6 +415,7 @@ export function ExperienceProvider({
     <Context.Provider
       value={{
         appearance,
+        celebrateTask,
         save,
         notice,
         preview: (kind) =>
@@ -355,46 +423,48 @@ export function ExperienceProvider({
       }}
     >
       {children}
-      {effect && (
-        <div
-          data-celebration="true"
-          data-celebration-effect={effect.kind}
-          key={effect.key}
-          className={`${styles.celebration} ${effect.staticOnly ? "" : styles[effect.kind]}`}
-          role="status"
-          aria-live="polite"
-        >
-          <span className={styles.mark} aria-hidden="true">
-            <svg viewBox="0 0 40 40" focusable="false">
-              {effect.kind === "blueprint" ? (
-                <path d="M7 7h26v26H7z M7 19h12v14 M19 7v12h14 M25 19v14" />
-              ) : effect.kind === "sheet" ? (
-                <>
-                  <path d="M11 5h14l6 6v24H11z M25 5v7h6 M16 18h10 M16 24h10 M16 29h6" />
-                </>
-              ) : effect.kind === "seal" ? (
-                <>
-                  <circle cx="20" cy="20" r="14" />
-                  <path d="m12 20 5 5 11-12" />
-                </>
-              ) : (
-                <path d="m10 20 7 7 14-15" />
-              )}
-            </svg>
-          </span>
-          <div>
-            <strong>{effect.label}</strong>
-            {effect.project && <span>{effect.project}</span>}
-          </div>
-          <button
-            type="button"
-            aria-label="Dismiss celebration"
-            onClick={() => setEffect(null)}
+      {effect &&
+        createPortal(
+          <div
+            data-celebration="true"
+            data-celebration-effect={effect.kind}
+            key={effect.key}
+            className={`${styles.celebration} ${effect.staticOnly ? "" : styles[effect.kind]}`}
+            role="status"
+            aria-live="polite"
           >
-            ×
-          </button>
-        </div>
-      )}
+            <span className={styles.mark} aria-hidden="true">
+              <svg viewBox="0 0 40 40" focusable="false">
+                {effect.kind === "blueprint" ? (
+                  <path d="M7 7h26v26H7z M7 19h12v14 M19 7v12h14 M25 19v14" />
+                ) : effect.kind === "sheet" ? (
+                  <>
+                    <path d="M11 5h14l6 6v24H11z M25 5v7h6 M16 18h10 M16 24h10 M16 29h6" />
+                  </>
+                ) : effect.kind === "seal" ? (
+                  <>
+                    <circle cx="20" cy="20" r="14" />
+                    <path d="m12 20 5 5 11-12" />
+                  </>
+                ) : (
+                  <path d="m10 20 7 7 14-15" />
+                )}
+              </svg>
+            </span>
+            <div>
+              <strong>{effect.label}</strong>
+              {effect.project && <span>{effect.project}</span>}
+            </div>
+            <button
+              type="button"
+              aria-label="Dismiss celebration"
+              onClick={() => setEffect(null)}
+            >
+              ×
+            </button>
+          </div>,
+          effect.dialog ?? document.body,
+        )}
     </Context.Provider>
   );
 }

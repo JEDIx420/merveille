@@ -658,13 +658,13 @@ export default function ArchivePage() {
                             {d.released_at
                               ? formatBusinessDate(d.released_at)
                               : "N/A"}{" "}
-                            • {(d.size_bytes / 1024).toFixed(1)} KB
+                            {d.file_id && d.size_bytes != null && `• ${(d.size_bytes / 1024).toFixed(1)} KB`}
                           </div>
                         </div>
 
                         {d.file_id && (
                           <a
-                            href={`/api/files/${d.file_id}`}
+                            href={`/api/files/${encodeURIComponent(d.file_id)}/download`}
                             download
                             className={cx(
                               "text-xs px-2.5 py-1 bg-background border border-input hover:bg-muted text-foreground rounded font-medium shadow-xs",

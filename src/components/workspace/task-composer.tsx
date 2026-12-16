@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Button, readResponse } from "@/components/ui";
+import { useProject } from "@/components/project-context";
 import { useSession } from "@/components/session";
 import { formatBusinessDate } from "@/shared/config";
 import { hasCapability } from "@/server/auth/principal";
@@ -33,6 +34,12 @@ export function TaskComposer({
   const [priority, setPriority] = useState(initial?.priority || "MEDIUM");
   const contextProject = useRef(projectId || initial?.project || "");
   const { principal, readWorkspace } = useSession();
+  const currentProject = useProject();
+  const [loadingProjects, setLoadingProjects] = useState(
+    !projectId && !parentTaskId,
+  );
+  const [projectError, setProjectError] = useState("");
+  const [projectRetry, setProjectRetry] = useState(0);
   const [project, setProject] = useState(projectId || initial?.project || ""),
     [projects, setProjects] = useState<any[]>([]);
   const [people, setPeople] = useState<any[]>([]),
@@ -107,14 +114,20 @@ export function TaskComposer({
   const manager = !!project && hasCapability(principal, "MANAGER", project);
   useEffect(() => {
     const controller = new AbortController();
-    if (principal && !projectId && !parentTaskId)
+    if (principal && !projectId && !parentTaskId) {
+      setLoadingProjects(true);
+      setProjectError("");
       readWorkspace("/api/my-tasks?scope=MY_WORK", controller.signal)
         .then((d) => setProjects(d.internalProjects || []))
         .catch((e) => {
-          if (!controller.signal.aborted) setError(e.message);
+          if (!controller.signal.aborted) setProjectError(e.message);
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setLoadingProjects(false);
         });
+    }
     return () => controller.abort();
-  }, [projectId, parentTaskId, readWorkspace]);
+  }, [projectId, parentTaskId, principal, readWorkspace, projectRetry]);
   useEffect(() => {
     let cancelled = false;
     setPeople([]);
@@ -253,6 +266,8 @@ export function TaskComposer({
               Project
               <StudioSelect
                 aria-label="New task project"
+                aria-busy={loadingProjects}
+                disabled={loadingProjects}
                 value={project}
                 onChange={(e) => {
                   setPersonChanged(false);
@@ -260,15 +275,19 @@ export function TaskComposer({
                   setProject(e.target.value);
                 }}
               >
-                <option value="">Private · Only me</option>
+                <option value="">
+                  {loadingProjects ? "Loading projects…" : "Private · Only me"}
+                </option>
                 {unavailableProject && (
                   <option value={project} disabled>
-                    Checking project…
+                    {loadingProjects
+                      ? "Checking project…"
+                      : "Project unavailable"}
                   </option>
                 )}
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name}
+                    {p.name} · {p.code}
                   </option>
                 ))}
               </StudioSelect>
@@ -414,14 +433,37 @@ export function TaskComposer({
           </Button>
         </div>
         <small className={styles.hint}>
+          {projectId && currentProject?.name && !parentTaskId && (
+            <strong>{currentProject.name} · </strong>
+          )}
           {project
             ? manager
               ? assignee
                 ? "Shared with the project team. The selected person owns this task."
                 : "Choose a person to assign now, or leave the task for manager review."
               : "Shared with the project team. Your manager confirms assignment and deadline."
-            : "Only you can see this task."}
+            : parentTaskId
+              ? "This subtask stays private with its parent."
+              : loadingProjects || projectError
+                ? "Only you can see this task."
+                : projects.length
+                  ? "Only you can see this task. Choose a project to share it with the team."
+                  : "Only you can see this task. You need access to an active project to share work."}
         </small>
+        {projectError && (
+          <p role="alert">
+            Projects could not load.{" "}
+            <button type="button" onClick={() => setProjectRetry((v) => v + 1)}>
+              Retry projects
+            </button>
+          </p>
+        )}
+        {unavailableProject && !loadingProjects && !projectError && (
+          <p role="alert">
+            This project is no longer available. Choose another project or keep
+            this task private.
+          </p>
+        )}
         {project && !loadingPeople && !peopleError && !people.length && (
           <small className={styles.hint}>
             No eligible project members. Create an unassigned task for manager
