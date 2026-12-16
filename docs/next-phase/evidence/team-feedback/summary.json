@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-16",
+  "sourceCommit": "8fecede",
+  "local": {
+    "unitTests": 272,
+    "workerdGroups": 19,
+    "privateHttp": 20,
+    "serviceBackedBrowserChecks": 264,
+    "journeys": {
+      "task-journey": 32,
+      "daily-workspace": 34,
+      "ownership-workspace": 44,
+      "inbox-insights": 50,
+      "task-planning": 30,
+      "keyless-routines": 27,
+      "search-boundaries": 8,
+      "team-announcements": 21,
+      "project-portfolio": 18
+    },
+    "studioRefresh": 112,
+    "studioWorkspace": 282,
+    "delayedLoading": 58,
+    "commercialHistory": 16,
+    "clientScenarios": 4,
+    "broadRenderedRecords": {
+      "light": 145,
+      "dark": 145
+    },
+    "compressedKiB": 1765.51
+  },
+  "hosted": {
+    "previewDeployment": "ce863bb5-42f5-4ff9-bad8-11e88b9bf781",
+    "originalUatUnchanged": true,
+    "accessRedirects": 20,
+    "invitedAdministrator": "read-only Chrome checks passed",
+    "clientRole": "tested locally with fictional data",
+    "teamAcceptance": "not-run"
+  }
+}

@@ -1,3 +1,7 @@
+# Team feedback and client project space · 16 December 2026
+
+Open the [Studio workspace](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview) and try Projects → Add category, Inbox → Announcements and My Tasks → Add task. For the client view see the [desktop](docs/next-phase/evidence/team-feedback/client-desktop.png) and [phone](docs/next-phase/evidence/team-feedback/client-phone.png) examples with fictional data. The [review](docs/next-phase/evidence/team-feedback.md) separates local role checks from the signed-in hosted administrator pass.
+
 # Studio workspace redesign · 15 December 2026
 
 Open the protected [Studio review](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview) for source `74a7908`, preview `3a8f9577-88b8-4acc-85f0-47d3724f09dd`. Start with My Tasks, then try Add task, project selection, the Labels menu, Timeline date conflicts, and Work insights. The first live task title moved from 675px to 208px on a laptop and 928px to 229px at phone width. The [verification report and screenshots](docs/next-phase/evidence/studio-refresh.md) separate hosted read-only observations from isolated write and drawing tests. Existing team UAT is unchanged. The next check requires separate invited identities to confirm the assignment, notification and drawing release journey with fictional work. Scheduled effects and external providers stay off.

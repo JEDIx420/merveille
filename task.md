@@ -1,3 +1,7 @@
+# Team feedback and client project space · 16 December 2026
+
+Published source `8fecede` to the protected [Studio review](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview). The [ten-item review and verification](docs/next-phase/evidence/team-feedback.md) covers task handling, team announcements, progress, colour categories, commercial guidance and client decisions. The existing UAT deployment is unchanged. Separate invited-role acceptance, production capacity and populated recovery remain open.
+
 # Studio workspace redesign · 15 December 2026
 
 Implemented and pushed `74a7908` on `codex/studio-workspace`. The protected [Studio review](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview) now includes the neutral dark theme, compact navigation, task drafts, project assignment review, Inbox reading pane, planning and revision comparison. The local Workers build, automated suites and signed-in Chrome checks passed within the scope of the [verification report and screenshots](docs/next-phase/evidence/studio-refresh.md). The original UAT version stayed at 100%. Next, verify assignment and revision handoffs with distinct invited testers and fictional records. Production capacity and recovery remain open.
