@@ -143,9 +143,16 @@ async function check(width) {
   await button("Create invitation").click();
   await dialog.getByText("Sign-in pending").waitFor();
   assert.equal(await button("Copy invitation link").count(), 0);
+  assert.equal(await button("Show private link", dialog).count(), 0);
   await screen("pending");
   await button("Retry sign-in setup", dialog).click();
   await dialog.getByText("Ready to share").waitFor();
+  await button("Show private link", dialog).click();
+  const manual = dialog.getByLabel("Copy this private link manually");
+  assert.equal(await manual.inputValue(), base + url("a"));
+  await screen("manual");
+  await button("Hide private link", dialog).click();
+  assert.equal(await manual.count(), 0);
   await screen("ready");
   await button("Copy invitation link").click();
   assert.equal(

@@ -54,10 +54,11 @@ export function CopyLink({
   onCopied?: () => void;
 }) {
   const [state, setState] = useState<"copied" | "manual" | null>(null);
+  const [reveal, setReveal] = useState(false);
   const fallback = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (state === "manual") fallback.current?.select();
-  }, [state]);
+    if (reveal) fallback.current?.select();
+  }, [reveal]);
   async function copy() {
     try {
       await navigator.clipboard.writeText(url);
@@ -65,6 +66,7 @@ export function CopyLink({
       onCopied?.();
     } catch {
       setState("manual");
+      setReveal(true);
     }
   }
   return (
@@ -85,12 +87,24 @@ export function CopyLink({
           </>
         )}
       </Button>
-      {state === "manual" && (
+      {(invitation || state === "manual" || reveal) && (
+        <Button
+          type="button"
+          secondary
+          aria-expanded={reveal}
+          onClick={() => setReveal((show) => !show)}
+        >
+          {reveal ? "Hide private link" : "Show private link"}
+        </Button>
+      )}
+      {reveal && (
         <label className={styles.manual}>
           Copy this private link manually
           <input
             ref={fallback}
             readOnly
+            autoComplete="off"
+            spellCheck={false}
             onFocus={(e) => e.currentTarget.select()}
             onCopy={onCopied}
             value={url}

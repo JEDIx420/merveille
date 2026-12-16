@@ -325,7 +325,7 @@ export default function People() {
                         </Badge>
                         <p className={ui.meta}>
                           {inv.status === "ACCEPTED"
-                            ? "Invitation accepted. Manage account access above."
+                            ? "Invitation accepted · no scheduled access expiry. Manage access above."
                             : inv.status === "REVOKED" || expired
                               ? "This link no longer works. Reissue only if this person should have access."
                               : ready
