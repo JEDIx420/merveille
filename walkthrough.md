@@ -1,3 +1,7 @@
+# Guided Studio workspace · 16 December 2026
+
+Open [Help & guides](https://studio-merveille-web-staging.rhelo-bible.workers.dev/help) and launch My Tasks. Try Next, Back and Escape. In Ask help, ask “How do I post without a project?” and follow the article. In Automations choose Studio examples → Site Handover → Use template to see the editable list. Saving and running are separate actions. See the [walkthrough and screenshots](docs/next-phase/evidence/guide-workspace.md) for the other changes and verification limits.
+
 # Team feedback and client project space · 16 December 2026
 
 Open the [Studio workspace](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview) and try Projects → Add category, Inbox → Announcements and My Tasks → Add task. For the client view see the [desktop](docs/next-phase/evidence/team-feedback/client-desktop.png) and [phone](docs/next-phase/evidence/team-feedback/client-phone.png) examples with fictional data. The [review](docs/next-phase/evidence/team-feedback.md) separates local role checks from the signed-in hosted administrator pass.

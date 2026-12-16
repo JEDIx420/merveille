@@ -1,0 +1,88 @@
+{
+  "date": "2026-12-16",
+  "branch": "codex/studio-workspace",
+  "sourceCommit": "24e6441",
+  "previewDeployment": "ac35e8ca-cebe-4b57-9f7f-2122b8e581b9",
+  "preview": "https://studio-merveille-web-staging.rhelo-bible.workers.dev",
+  "originalUatUnchanged": true,
+  "implementation": "passed",
+  "localVerification": "Typecheck, 339 tests, 19 workerd groups and 18 compiled verification groups passed. Production build and Wrangler dry run completed.",
+  "hostedVerification": "20 anonymous Access redirects and signed-in Chrome administrator walkthrough passed. No live record changes used to verify Studio.",
+  "teamAcceptance": "not-run",
+  "scheduledSharedExecutionEnabled": false,
+  "geminiEnabled": false,
+  "migration": "No schema changes",
+  "evidence": [
+    "docs/next-phase/evidence/guide-workspace.md",
+    "docs/next-phase/evidence/guide-workspace/summary.json"
+  ],
+  "compiledScriptExitCodes": {
+    "private-http": 0,
+    "task-journey": 0,
+    "client-space": 0,
+    "commercial-history": 0,
+    "studio-refresh": 0,
+    "loading-startup": 0,
+    "daily-workspace": 0,
+    "ownership-workspace": 0,
+    "inbox-insights": 0,
+    "task-planning": 0,
+    "dark": 0,
+    "light": 0,
+    "studio-workspace": 0,
+    "keyless-routines": 0,
+    "search-boundaries": 0,
+    "team-announcements": 0,
+    "project-portfolio": 0,
+    "guides": 0
+  },
+  "anonymousAccessChecks": 20,
+  "teamDeployment": [
+    {
+      "version_id": "364b339c-36d3-4b6f-8362-1516e9cd2d19",
+      "percentage": 100
+    }
+  ],
+  "themes": {
+    "dark": {
+      "routes": 145,
+      "overflow": [],
+      "errors": [],
+      "contrastFailures": []
+    },
+    "light": {
+      "routes": 145,
+      "overflow": [],
+      "errors": [],
+      "contrastFailures": []
+    }
+  },
+  "guideChecks": [
+    "Announcement answer explains the audience",
+    "Help returns keyboard focus",
+    "Conversation stays local and clears on close",
+    "The chat opens its full article",
+    "Home tour · Decide what to do first / Return to a project / Reach the team / Capture a task / Check the trend / Help is always nearby",
+    "My Tasks tour · Find your work / Start with a short task name / Choose your working view / Find today’s priorities / Keep a useful setup / Help is always nearby",
+    "Projects tour · Spot gaps across projects / Find a project / Pick a layout / Go inside a project / Start a draft / Help is always nearby",
+    "Inbox tour · Triage updates / Narrow the list / Read announcements / Write without a project / Help is always nearby",
+    "Work insights tour · Plan the next handoff / Change the question / Help is always nearby",
+    "Automations tour · Choose the outcome / Create real tasks / Adapt a starting point / Check a project rule / Help is always nearby",
+    "Profile tour · Choose your display name / Recover a task / Choose a theme / Adjust feedback / Help is always nearby",
+    "My routines tour · Plan repeat work / Describe the outcome / Review the example / Run it once / Help is always nearby",
+    "Trash tour · Recover a removed task / Restore to its original location / Help is always nearby",
+    "Help tour · Find a written answer / Learn on the actual page / Choose a guide / Help is always nearby",
+    "Home opens a team draft without selecting a project",
+    "Reopening preserves unsaved work",
+    "Project More returns focus",
+    "project tour · Project tasks / Find specialist tools / Plan several tasks / Choose your working view / Find today’s priorities / Keep a useful setup / Help is always nearby",
+    "timeline tour · Timeline / Find specialist tools / Find a conflict / Follow one handoff / Help is always nearby",
+    "Client tour list omits team-only workflows",
+    "client-inbox tour · Triage updates / Narrow the list / Read announcements / Help is always nearby",
+    "Client Inbox cannot draft a company announcement",
+    "phone-tasks tour · Find your work / Start with a short task name / Choose your working view / Find today’s priorities / Keep a useful setup / Help is always nearby",
+    "Mobile announcement dialog fits",
+    "No workflow writes from tours, guide answers or unsaved drafts",
+    "No browser exceptions"
+  ]
+}

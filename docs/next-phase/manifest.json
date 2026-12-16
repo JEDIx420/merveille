@@ -12,7 +12,7 @@
     "docs/remediation/manifest.json",
     "docs/implementation/manifest.json"
   ],
-  "status": "Team feedback and client project space implemented and verified locally. Protected Studio administrator checks passed. Original UAT unchanged. Team acceptance, production Free capacity and recovery remain open.",
+  "status": "Studio tours, local Help answers, project planning and private routines verified locally and in the protected Studio preview. Original UAT unchanged. Team acceptance, production Free capacity and recovery remain open.",
   "constraints": {
     "cloudflarePlan": "free",
     "paidFallback": false,
@@ -377,5 +377,24 @@
     "sourceCommit": "8fecede",
     "previewDeployment": "ce863bb5-42f5-4ff9-bad8-11e88b9bf781",
     "originalUatUnchanged": true
+  },
+  "guidedWorkspace": {
+    "date": "2026-12-16",
+    "branch": "codex/studio-workspace",
+    "sourceCommit": "24e6441",
+    "previewDeployment": "ac35e8ca-cebe-4b57-9f7f-2122b8e581b9",
+    "preview": "https://studio-merveille-web-staging.rhelo-bible.workers.dev",
+    "originalUatUnchanged": true,
+    "implementation": "passed",
+    "localVerification": "Typecheck, 339 tests, 19 workerd groups and 18 compiled verification groups passed. Production build and Wrangler dry run completed.",
+    "hostedVerification": "20 anonymous Access redirects and signed-in Chrome administrator walkthrough passed. No live record changes used to verify Studio.",
+    "teamAcceptance": "not-run",
+    "scheduledSharedExecutionEnabled": false,
+    "geminiEnabled": false,
+    "migration": "No schema changes",
+    "evidence": [
+      "docs/next-phase/evidence/guide-workspace.md",
+      "docs/next-phase/evidence/guide-workspace/summary.json"
+    ]
   }
 }

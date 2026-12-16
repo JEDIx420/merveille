@@ -1,3 +1,7 @@
+# Guided Studio workspace · 16 December 2026
+
+Published source `24e6441` to the [protected Studio preview](https://studio-merveille-web-staging.rhelo-bible.workers.dev/help). The [comparison and verification](docs/next-phase/evidence/guide-workspace.md) covers guided tours, device-local Help, team-only drafts, task and project menus, deadline filters, Work insights, completion feedback and six private routines. The existing team deployment stayed at 100%. Separate invited-role acceptance, production capacity and populated recovery remain open.
+
 # Team feedback and client project space · 16 December 2026
 
 Published source `8fecede` to the protected [Studio review](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview). The [ten-item review and verification](docs/next-phase/evidence/team-feedback.md) covers task handling, team announcements, progress, colour categories, commercial guidance and client decisions. The existing UAT deployment is unchanged. Separate invited-role acceptance, production capacity and populated recovery remain open.
