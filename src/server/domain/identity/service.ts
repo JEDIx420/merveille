@@ -188,7 +188,7 @@ export async function inviteUser(
   admin(actor);
   await rateLimit(db, `invite:${actor.id}`);
   const email = normalize(input.email ?? "");
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !input.displayName?.trim())
+  if (!/^[^\s@*]+@[^\s@*]+\.[^\s@*]+$/.test(email) || !input.displayName?.trim())
     throw new AuthorizationError(
       "Enter a name and valid email.",
       "INVALID_INPUT",
@@ -385,8 +385,8 @@ export async function acceptInvitation(
   const statements = [
     assertion(
       db,
-      `EXISTS(SELECT 1 FROM invitations WHERE id=? AND status='PENDING' AND expires_at>? AND admission_status='READY')`,
-      [inv.id, now],
+      `EXISTS(SELECT 1 FROM invitations WHERE id=? AND token=? AND status='PENDING' AND expires_at>? AND admission_status='READY')`,
+      [inv.id, inv.token, now],
     ),
   ];
   if (boot)
@@ -720,66 +720,59 @@ export async function manageInvitation(
     [invitationId, actor.orgId],
   );
   if (!inv) throw new AuthorizationError("Invitation not found.", "NOT_FOUND");
-  if (action === "READY") {
-    await db.batch([
-      currentAdminGuard(db, actor),
-      db
-        .prepare(
-          "UPDATE invitations SET admission_status='READY' WHERE id=? AND status='PENDING'",
-        )
-        .bind(inv.id),
-      auditStatement(db, {
-        orgId: actor.orgId,
-        actorId: actor.id,
-        entityType: "INVITATION",
-        entityId: inv.id,
-        action: "EDGE_ADMISSION_CONFIRMED",
-        reason: "Operator confirmed exact-email Cloudflare Access admission",
-      }),
-    ]);
-    return { status: "READY" };
-  }
-  if (action === "REVOKE") {
-    await db.batch([
-      currentAdminGuard(db, actor),
-      db
-        .prepare(
-          "UPDATE invitations SET status='REVOKED' WHERE id=? AND status='PENDING'",
-        )
-        .bind(inv.id),
-      auditStatement(db, {
-        orgId: actor.orgId,
-        actorId: actor.id,
-        entityType: "INVITATION",
-        entityId: inv.id,
-        action: "INVITATION_REVOKED",
-      }),
-    ]);
-    return { status: "REVOKED" };
-  }
-  if (action === "REISSUE") {
-    if (inv.status === "ACCEPTED")
+  // Readiness is a provider result. An administrator can request a fresh
+  // sync without replacing the token, never assert admission manually.
+  if (action === "REFRESH_ACCESS") {
+    if (inv.status !== "PENDING" || inv.expires_at <= Date.now())
       throw new AuthorizationError(
-        "An accepted invitation cannot be reissued.",
+        "This link is no longer active. Check its status in People & access.",
         "INVALID_STATE",
       );
-    const raw = token();
-    await db.batch([
-      currentAdminGuard(db, actor),
-      db
-        .prepare(
-          "UPDATE invitations SET token=?,status='PENDING',expires_at=?,admission_status='PENDING_SETUP' WHERE id=? AND status!='ACCEPTED'",
-        )
-        .bind(await digestToken(raw), Date.now() + 72 * 3600000, inv.id),
-      auditStatement(db, {
-        orgId: actor.orgId,
-        actorId: actor.id,
-        entityType: "INVITATION",
-        entityId: inv.id,
-        action: "INVITATION_REISSUED",
-      }),
-    ]);
-    return { invitationUrl: `/invite/accept#token=${raw}` };
+    await rateLimit(db, `invitation-sync:${actor.id}`, 60);
+    return { status: "PENDING" as const, invitationId, expiresAt: Number(inv.expires_at) };
   }
-  throw new AuthorizationError("Unsupported action.", "INVALID_INPUT");
+  if (action !== "REVOKE" && action !== "REISSUE")
+    throw new AuthorizationError("Unsupported action.", "INVALID_INPUT");
+  const revoke = action === "REVOKE";
+  if (inv.status === "ACCEPTED" || (revoke && inv.status !== "PENDING"))
+    throw new AuthorizationError(
+      "This invitation has already changed. Refresh People & access.",
+      "INVALID_STATE",
+    );
+  const now = Date.now();
+  if (!revoke) {
+    await rateLimit(db, `invite:${actor.id}`);
+    if (await queryFirst(db, "SELECT 1 FROM users WHERE lower(email)=lower(?) AND status='DISABLED'", [inv.email]))
+      throw new AuthorizationError("A disabled account requires a deliberate recovery.", "ACCOUNT_DISABLED");
+    await QuotaService.assertAccessSeatAvailable(db, actor.orgId, inv.email);
+  }
+  const raw = revoke ? "" : token();
+  const expiresAt = Math.max(now + 72 * 3600000, inv.expires_at + 1);
+  await db.batch([
+    currentAdminGuard(db, actor),
+    assertion(db, "EXISTS(SELECT 1 FROM invitations WHERE id=? AND org_id=? AND token=? AND status=?)",
+      [inv.id, actor.orgId, inv.token, inv.status]),
+    revoke
+      ? db.prepare("UPDATE invitations SET status='REVOKED',admission_status='PENDING_SETUP' WHERE id=?").bind(inv.id)
+      : db.prepare("UPDATE invitations SET token=?,status='PENDING',expires_at=?,admission_status='PENDING_SETUP' WHERE id=?")
+          .bind(await digestToken(raw), expiresAt, inv.id),
+    db.prepare(
+      "INSERT INTO access_admission_jobs(id,org_id,email,desired_state,created_at) VALUES(?,?,?,?,?)",
+    ).bind(id("edge"), actor.orgId, inv.email, revoke ? "REVOKE" : "ALLOW", now),
+    auditStatement(db, {
+      orgId: actor.orgId,
+      actorId: actor.id,
+      entityType: "INVITATION",
+      entityId: inv.id,
+      action: revoke ? "INVITATION_REVOKED" : "INVITATION_REISSUED",
+    }),
+  ]);
+  if (revoke) return { status: "REVOKED" as const, invitationId };
+  return {
+    status: "PENDING" as const,
+    invitationId,
+    expiresAt,
+    invitationUrl: `/invite/accept#token=${raw}`,
+    deliveryStatus: "COPY_LINK",
+  };
 }

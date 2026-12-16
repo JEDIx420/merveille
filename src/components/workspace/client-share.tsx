@@ -1,17 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import {
-  ArrowUpRight,
-  Check,
-  Copy,
-  Link2,
-  LockKeyhole,
-  Share2,
-  UserPlus,
-} from "lucide-react";
+import { ArrowUpRight, LockKeyhole, Share2, UserPlus } from "lucide-react";
 import { useSession } from "@/components/session";
 import {
   Button,
@@ -30,6 +22,12 @@ import {
   projectOverviewUrl,
 } from "@/shared/client-sharing";
 import { Avatar } from "./studio-controls";
+import {
+  canShareInvitation,
+  CopyLink,
+  InvitationDelivery,
+  type InvitationReceipt,
+} from "./invitation-delivery";
 import styles from "./client-share.module.css";
 
 type Project = {
@@ -39,12 +37,6 @@ type Project = {
   status: string;
   is_archived?: number;
 };
-type Invitation = {
-  invitationUrl: string;
-  admissionStatus: string;
-  expiresAt: number;
-};
-
 export function ClientShare({
   project,
   compact = false,
@@ -63,12 +55,16 @@ export function ClientShare({
         className={styles.trigger}
         data-compact={compact}
         aria-haspopup="dialog"
-        aria-label={compact ? `Share with client · ${project.name}` : "Share with client"}
+        aria-label={
+          compact ? `Share with client · ${project.name}` : "Share with client"
+        }
         title="Share with client"
         onClick={() => setOpen(true)}
       >
         <Share2 size={15} aria-hidden />
-        <span>Share<span> with client</span></span>
+        <span>
+          Share<span> with client</span>
+        </span>
       </button>
       {open &&
         createPortal(
@@ -80,63 +76,6 @@ export function ClientShare({
           />,
           document.body,
         )}
-    </>
-  );
-}
-
-function CopyLink({
-  url,
-  invitation,
-  onCopied,
-}: {
-  url: string;
-  invitation?: boolean;
-  onCopied?: () => void;
-}) {
-  const [state, setState] = useState<"copied" | "manual" | null>(null);
-  const fallback = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (state === "manual") fallback.current?.select();
-  }, [state]);
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(url);
-      setState("copied");
-      onCopied?.();
-    } catch {
-      setState("manual");
-    }
-  }
-  return (
-    <>
-      <Button onClick={copy} type="button" aria-live="polite">
-        {state === "copied" ? (
-          <>
-            <Check size={16} aria-hidden /> Link copied
-          </>
-        ) : (
-          <>
-            {invitation ? (
-              <Copy size={16} aria-hidden />
-            ) : (
-              <Link2 size={16} aria-hidden />
-            )}
-            {invitation ? "Copy invitation link" : "Copy project link"}
-          </>
-        )}
-      </Button>
-      {state === "manual" && (
-        <label className={styles.manual}>
-          Copy this private link manually
-          <input
-            ref={fallback}
-            readOnly
-            onFocus={(e) => e.currentTarget.select()}
-            onCopy={onCopied}
-            value={url}
-          />
-        </label>
-      )}
     </>
   );
 }
@@ -162,7 +101,7 @@ function ClientAccess({
   const [email, setEmail] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [result, setResult] = useState<Invitation | null>(null);
+  const [result, setResult] = useState<InvitationReceipt | null>(null);
   const [saved, setSaved] = useState(false);
   const archive = !!project.is_archived || project.status === "ARCHIVED";
   const canInvite = admin && !archive;
@@ -185,7 +124,7 @@ function ClientAccess({
 
   async function dismiss() {
     if (saving) return;
-    if (result && !saved) {
+    if (result && canShareInvitation(result) && !saved) {
       if (
         !(await feedback.confirm(
           "Close without copying the invitation? You’ll need to reissue it in People & access to get a new link.",
@@ -212,11 +151,7 @@ function ClientAccess({
           body: JSON.stringify(clientInvitation(project.id, name, email)),
         }),
       );
-      if (!/^\/invite\/accept#token=[a-f0-9]{64}$/.test(data.invitationUrl))
-        throw new Error(
-          "Check People & access for this invitation before trying again.",
-        );
-      setResult(data);
+      setResult({ ...data, email: email.trim() });
     } catch (e) {
       setError(
         e instanceof Error
@@ -266,25 +201,16 @@ function ClientAccess({
             <h3 role="status" tabIndex={-1} autoFocus>
               Invitation created
             </h3>
-            <p>
-              {result.admissionStatus === "READY"
-                ? "Share the link privately with"
-                : "Sign-in is being prepared. Save this link and wait for access to be ready before sharing it with"}{" "}
-              <strong>{email}</strong>. Only this email can accept.
-            </p>
-            <p>
-              No email was sent. The link expires{" "}
-              {new Date(result.expiresAt).toLocaleString("en-GB", {
-                dateStyle: "medium",
-                timeStyle: "short",
-              })}
-              .
-            </p>
-            <CopyLink
-              invitation
-              url={new URL(result.invitationUrl, location.origin).href}
+            <InvitationDelivery
+              invitation={result}
+              busy={saving}
+              setBusy={setSaving}
+              onChange={setResult}
               onCopied={() => setSaved(true)}
             />
+            <Link href="/people">
+              People &amp; access <ArrowUpRight size={14} aria-hidden />
+            </Link>
           </div>
         ) : inviting && canInvite ? (
           <form
@@ -320,8 +246,8 @@ function ClientAccess({
               />
             </Field>
             <p>
-              Use the exact address they’ll sign in with. You’ll get a private
-              link to send yourself.
+              Use the exact address they’ll sign in with. Once sign-in is ready,
+              copy the private link and send it yourself.
             </p>
             {error && <p role="alert">{error}</p>}
             <div className={styles.actions}>

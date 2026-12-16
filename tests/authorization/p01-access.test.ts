@@ -154,7 +154,9 @@ describe("Real identities and independent capabilities", () => {
     await expect(
       acceptInvitation(token, identity("invited@example.test"), db),
     ).rejects.toThrow(/awaiting access setup/);
-    await manageInvitation(admin, inv.invitationId, "READY", db);
+    await expect(manageInvitation(admin, inv.invitationId, "READY", db)).rejects.toThrow("Unsupported action");
+    // Simulate provider confirmation only in this isolated database.
+    await db.prepare("UPDATE invitations SET admission_status='READY' WHERE id=?").bind(inv.invitationId).run();
     const user = await acceptInvitation(
       token,
       identity("invited@example.test"),
@@ -291,7 +293,9 @@ describe("Real identities and independent capabilities", () => {
       },
       db,
     );
-    await manageInvitation(admin, inv.invitationId, "READY", db);
+    await expect(manageInvitation(admin, inv.invitationId, "READY", db)).rejects.toThrow("Unsupported action");
+    // Simulate provider confirmation only in this isolated database.
+    await db.prepare("UPDATE invitations SET admission_status='READY' WHERE id=?").bind(inv.invitationId).run();
     const accepted = await acceptInvitation(
       raw(inv.invitationUrl),
       identity("authority@example.test"),

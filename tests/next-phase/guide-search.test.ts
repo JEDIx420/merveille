@@ -19,6 +19,8 @@ describe("In-page help", () => {
     ["What does Mark read do?", "inbox", /unread indicator/],
     ["Why can't I close an open request in Work insights?", "assignment", /Withdraw request/],
     ["How do I share the project with my client?", "people", /Share with client/],
+    ["Where is People and Access?", "people", /People & access in the main sidebar/],
+    ["How do I invite a team member?", "people", /navigation menu/],
     ["How do I customize project stages?", "projects", /Edit stages/],
     ["How do I move a task to a stage?", "projects", /Timeline → By stage/],
     ["Can I change a category color?", "projects", /Save category/],

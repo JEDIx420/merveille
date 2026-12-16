@@ -205,13 +205,13 @@ export function answerQuestion(question: string): Answer | null {
       "Only the project manager can confirm the owner and date through Review assignment. For your own pending request, choose Follow up → Send reminder or Withdraw request with a reason when available. After assignment, use Complete task when the work is finished.",
     );
   if (
-    /\b(invite|inviting|invitation\w*|people access|grant access|give .{0,40}access|add (?:a |new )?(?:user|member|teammate|client|consultant|team member))\b/.test(
+    /\b(invite|inviting|invitation\w*|people (?:and )?access|grant access|give .{0,40}access|add (?:a |new )?(?:user|member|teammate|client|consultant|team member))\b/.test(
       q,
     )
   )
     return reply(
       "people",
-      "An administrator opens Workspace tools → People & access and uses the person’s exact email. Check the project grants and delivery status. Copy invitation link prepares a link to share privately. It does not send an email.",
+      "Administrators can open People & access in the main sidebar. On a phone, open the navigation menu first. Use the person’s exact email and check their project access. Share the invitation link privately. Copying the link does not send an email.",
     );
   if (
     /\b(lead import|imports?|imported|importing|spreadsheet|xlsx?|csv|excel)\b/.test(

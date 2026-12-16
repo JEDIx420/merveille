@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 import { setupMigratedTestDb } from "../test-db";
 import { GET } from "@/app/api/projects/[id]/participants/route";
 import { POST } from "@/app/api/people/route";
+import { POST as manage } from "@/app/api/invitations/[id]/route";
 import {
   projectClients,
   projectOverviewUrl,
@@ -16,10 +17,16 @@ const state = vi.hoisted(() => ({
     roles: ["ADMIN"],
     projectMemberships: [] as { projectId: string; roles: string[] }[],
   },
+  binding: undefined as {fetch: ReturnType<typeof vi.fn>} | undefined,
   db: undefined as Awaited<ReturnType<typeof setupMigratedTestDb>> | undefined,
 }));
 vi.mock("@opennextjs/cloudflare", () => ({
-  getCloudflareContext: async () => ({ env: { DB: state.db } }),
+  getCloudflareContext: async () => ({ env: {
+    DB: state.db,
+    APP_ENV: "staging",
+    APP_ORIGIN: "https://studio-merveille-web-staging.rhelo-bible.workers.dev",
+    STUDIO_ADMISSION: state.binding,
+  } }),
 }));
 vi.mock("@/server/auth/session", () => ({
   getSessionPrincipal: async () => ({ principal: state.principal }),
@@ -45,6 +52,7 @@ const invite = () =>
   );
 
 beforeEach(async () => {
+  state.binding = undefined;
   const db = (state.db = await setupMigratedTestDb());
   state.principal = {
     id: "admin",
@@ -155,4 +163,66 @@ it("limits the administrator invitation on a draft project and preserves manual 
   };
   expect((await roster()).status).toBe(200);
   expect((await invite()).status).toBe(403);
+});
+
+const studioOrigin = "https://studio-merveille-web-staging.rhelo-bible.workers.dev";
+function change(id: string, action: string, origin = studioOrigin) {
+  return manage(new Request(studioOrigin + "/api/invitations/" + id, {
+    method: "POST",
+    headers: { origin, "cf-access-jwt-assertion": "fixture", cookie: "private=never-forward" },
+    body: JSON.stringify({ action }),
+  }), { params: Promise.resolve({ id }) });
+}
+
+it("only trusts a verified admission for this invitation and keeps its link on retry", async () => {
+  const { invitationId, expiresAt } = await (await invite()).json();
+  const db = state.db!;
+  const row = () => db.prepare("SELECT token,admission_status FROM invitations WHERE id=?")
+    .bind(invitationId).first<{token:string; admission_status:string}>();
+  const original = await row();
+  const service = vi.fn(async () => Response.json({status:"READY",processed:1}));
+  state.binding = {fetch: service};
+  const refresh = () => change(invitationId, "REFRESH_ACCESS");
+  expect((await change(invitationId, "READY")).ok).toBe(false);
+  await change(invitationId, "REFRESH_ACCESS", "https://other.invalid");
+  expect(service).not.toHaveBeenCalled();
+  expect((await (await refresh()).json()).admissionStatus).toBe("RETRY");
+  expect(service).toHaveBeenCalledWith(
+    "https://merveille-web-staging.rhelo-bible.workers.dev/api/people/admission",
+    {method:"POST", redirect:"manual", signal:expect.anything(),
+     headers:{origin:"https://merveille-web-staging.rhelo-bible.workers.dev","cf-access-jwt-assertion":"fixture"}},
+  );
+  expect(await row()).toEqual(original);
+  await db.prepare("UPDATE invitations SET admission_status='READY' WHERE id=?").bind(invitationId).run();
+  service.mockRejectedValueOnce(new Error("offline"));
+  expect((await (await refresh()).json()).admissionStatus).toBe("RETRY");
+  expect(await (await refresh()).json()).toEqual({
+    invitationId, expiresAt, status:"PENDING", admissionStatus:"READY",
+  });
+  expect((await row())?.token).toBe(original?.token);
+  await change(invitationId, "REVOKE");
+  service.mockClear();
+  expect((await refresh()).ok).toBe(false);
+  expect(service).not.toHaveBeenCalled();
+  const newReceipt = await (await change(invitationId, "REISSUE")).json();
+  expect(newReceipt.invitationId).toBe(invitationId);
+  expect(newReceipt.expiresAt).toBeGreaterThan(expiresAt);
+  expect(newReceipt.admissionStatus).toBe("RETRY");
+  expect((await row())?.token).not.toBe(original?.token);
+  const jobs = await db.prepare("SELECT desired_state FROM access_admission_jobs ORDER BY rowid").all();
+  expect(jobs.results.map(r=>r.desired_state)).toEqual(["ALLOW","REVOKE","ALLOW"]);
+});
+
+it("rejects stale or non-admin refresh attempts before contacting the policy service", async () => {
+  const { invitationId } = await (await invite()).json();
+  const service = vi.fn();
+  state.binding = {fetch:service};
+  state.principal.roles = ["OWNER"];
+  expect((await change(invitationId, "REFRESH_ACCESS")).status).toBe(403);
+  state.principal.roles = ["ADMIN"];
+  await state.db!.prepare("UPDATE invitations SET expires_at=1 WHERE id=?").bind(invitationId).run();
+  expect((await change(invitationId, "REFRESH_ACCESS")).ok).toBe(false);
+  await state.db!.prepare("UPDATE invitations SET status='ACCEPTED' WHERE id=?").bind(invitationId).run();
+  expect((await change(invitationId, "REISSUE")).ok).toBe(false);
+  expect(service).not.toHaveBeenCalled();
 });

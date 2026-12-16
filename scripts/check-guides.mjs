@@ -60,6 +60,33 @@ const snap = async (p, name) => {
     animations: "disabled",
   });
 };
+async function openPeople(p, mobile) {
+  const sidebar = p.locator("#studio-navigation");
+  const people = sidebar
+    .getByRole("navigation", { name: "Main", exact: true })
+    .getByRole("link", { name: "People & access", exact: true });
+  if (mobile) await button(p, "Open navigation").click();
+  await people.waitFor();
+  const device = mobile ? "Phone" : "Desktop";
+  check(
+    device + " shows one administrator link outside Workspace tools",
+    (await sidebar.locator('a[href="/people"]').count()) === 1 &&
+      (await sidebar.locator("details[open]").count()) === 0,
+  );
+  await people.click();
+  await heading(p, "People & access").waitFor();
+  if (mobile) {
+    await button(p, "Open navigation").click();
+    await people.waitFor();
+  }
+  check(
+    device + " highlights People & access without expanding Workspace tools",
+    (await people.getAttribute("aria-current")) === "page" &&
+      (await sidebar.locator("details[open]").count()) === 0,
+  );
+  await snap(p, "people-navigation-" + device);
+  if (mobile) await button(p, "Close menu").click();
+}
 async function fromHeader(p, name) {
   const trigger = button(p, "Tour");
   const before = p.url();
@@ -209,6 +236,8 @@ try {
   );
   await inbox.context().close();
   const p = await pageFor("admin", 1440);
+  await p.goto(base + "/overview");
+  await openPeople(p, false);
   await p.goto(base + "/help", { timeout: 60000 });
   await p.getByRole("region", { name: "Guided tours" }).waitFor();
   await snap(p, "help");
@@ -304,6 +333,10 @@ try {
   await small.goto(base + "/help");
   await small.getByRole("region", { name: "Guided tours" }).waitFor();
   check(
+    "Client navigation excludes People & access even when the drawer is closed",
+    !(await small.locator('#studio-navigation a[href="/people"]').count()),
+  );
+  check(
     "Client tour list omits team-only workflows",
     !(await small
       .getByRole("link", {
@@ -329,6 +362,7 @@ try {
   await p.setViewportSize({ width: 375, height: 710 });
   await p.goto(base + "/waiting");
   await fromHeader(p, "phone-tasks");
+  await openPeople(p, true);
   await p.goto(base + "/notifications");
   await button(p, "Create").click();
   await p.getByRole("link", { name: "Team announcement", exact: true }).click();

@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { getSessionPrincipal } from "@/server/auth/session";
 import { listPeople, inviteUser } from "@/server/domain/identity/service";
-import { reconcileAccessAdmission } from "@/server/auth/admission";
+import { invitationReadiness } from "@/server/auth/invitation-sync";
 
 export async function GET(request: NextRequest) {
   const { env } = await getCloudflareContext({ async: true });
@@ -52,8 +52,8 @@ export async function POST(request: NextRequest) {
     const result = await inviteUser(
       auth.principal,
       {
-        email: body.email,
-        displayName: body.displayName || body.email.split("@")[0],
+        email: typeof body.email === "string" ? body.email : "",
+        displayName: body.displayName || String(body.email ?? "").split("@")[0],
         roles: body.roles,
         projects: body.projects,
         confirmElevation: body.confirmElevation,
@@ -63,8 +63,8 @@ export async function POST(request: NextRequest) {
       env.DB,
     );
 
-    const admission = await reconcileAccessAdmission(env, auth.principal.orgId);
-    return NextResponse.json({ ok: true, ...result, admissionStatus: admission.status }, { status: 201 });
+    const admissionStatus = await invitationReadiness(request, env, auth.principal, result);
+    return NextResponse.json({ ok: true, ...result, admissionStatus }, { status: 201, headers: { "Cache-Control": "private, no-store" } });
   } catch (err: any) {
     return NextResponse.json(
       { error: publicError(err), code: err.code || "FORBIDDEN" },

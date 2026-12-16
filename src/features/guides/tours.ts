@@ -474,7 +474,7 @@ export const chapters: Record<string, Chapter> = {
       [
         heading,
         "Check the invitation",
-        "Invite one person at their exact email address. Check their existing grants before changing roles. A company role and a project assignment are separate.",
+        "Return here from People & access in the main sidebar. Check the person’s exact email and existing roles before inviting them. Company roles and project assignments are separate.",
       ],
       [
         "main h2",

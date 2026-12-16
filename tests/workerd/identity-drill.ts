@@ -4,7 +4,6 @@ import {
   inviteUser,
   disableUser,
   digestToken,
-  manageInvitation,
 } from "../../src/server/domain/identity/service";
 import type { AccessJwtPayload } from "../../src/server/auth/jwt";
 import type { UserPrincipal } from "../../src/server/auth/principal";
@@ -153,7 +152,8 @@ export async function identityDrill(db: D1Database, passed: string[]) {
     },
     db,
   );
-  await manageInvitation(initial, invitation.invitationId, "READY", db);
+  // Isolated provider fixture. Production readiness requires a policy sync.
+  await db.prepare("UPDATE invitations SET admission_status='READY' WHERE id=?").bind(invitation.invitationId).run();
   const link = new URL(
     invitation.invitationUrl,
     "https://isolated.example.invalid",

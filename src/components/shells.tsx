@@ -212,12 +212,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       (m.roles || [m.projectRole]).includes("CONSULTANT"),
     );
 
-  const links: [string, string, any][] = internal
+  type SidebarLink = [href: string, label: string, icon: typeof House];
+  const primary: SidebarLink[] = internal
     ? [
         ["/overview", "Home", House],
         ["/notifications", "Inbox", Inbox],
         ["/waiting", "My Tasks", ListTodo],
         ["/projects", "Projects", FolderOpen],
+        ["/insights", "Work insights", ChartNoAxesCombined],
+        ["/automations", "Automations", Zap],
       ]
     : isConsultant
       ? [
@@ -232,20 +235,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ["/archive", "Archive", Archive],
         ];
 
-  if (
-    internal &&
-    (principal.intakeAccess ||
-      hasCapability(principal, "ADMIN") ||
-      hasCapability(principal, "OWNER"))
-  )
-    links.push(["/enquiries", "Leads", Building2]);
-  if (internal) links.push(["/archive", "Archive", Archive]);
-  if (hasCapability(principal, "ADMIN"))
-    links.push(["/people", "People & access", Users]);
-  if (hasCapability(principal, "OWNER"))
-    links.push(["/performance", "Performance", ChartNoAxesCombined]);
-  if (hasCapability(principal, "ADMIN") || hasCapability(principal, "OWNER"))
-    links.push(["/finance", "Commercial History", Wallet]);
+  const admin = hasCapability(principal, "ADMIN");
+  const owner = hasCapability(principal, "OWNER");
+  if (admin) primary.push(["/people", "People & access", Users]);
+  const tools: SidebarLink[] = [];
+  if (internal) {
+    if (principal.intakeAccess || admin || owner)
+      tools.push(["/enquiries", "Leads", Building2]);
+    tools.push(["/archive", "Archive", Archive]);
+    if (owner) tools.push(["/performance", "Performance", ChartNoAxesCombined]);
+    if (admin || owner) tools.push(["/finance", "Commercial History", Wallet]);
+    tools.push(["/trash", "Trash", Trash2]);
+  }
+  function isCurrent([href]: SidebarLink) {
+    if (path === "/waiting/automations") return href === "/automations";
+    return path === href || path.startsWith(href + "/");
+  }
+  function sidebarLink(item: SidebarLink) {
+    const [href, label, Icon] = item;
+    return (
+      <Link key={href} href={href} aria-current={isCurrent(item) ? "page" : undefined}>
+        <Icon aria-hidden="true" />
+        {label}
+      </Link>
+    );
+  }
   const tour = (
     <button
       type="button"
@@ -306,83 +320,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Search size={18} aria-hidden="true" />
               Find anything
             </button>
-            <nav className={styles.nav}>
-              {links.slice(0, 4).map(([href, label, Icon]) => (
-                <Link
-                  key={href}
-                  href={href}
-                  aria-current={
-                    (path === href || path.startsWith(href + "/")) &&
-                    !(href === "/waiting" && path === "/waiting/automations")
-                      ? "page"
-                      : undefined
-                  }
-                >
-                  <Icon aria-hidden="true" />
-                  {label}
-                </Link>
-              ))}
-              {internal && (
-                <Link
-                  href="/insights"
-                  aria-current={path === "/insights" ? "page" : undefined}
-                >
-                  <ChartNoAxesCombined aria-hidden="true" />
-                  Work insights
-                </Link>
-              )}
-              {internal && (
-                <Link
-                  href="/automations"
-                  aria-current={
-                    path === "/automations" || path === "/waiting/automations"
-                      ? "page"
-                      : undefined
-                  }
-                >
-                  <Zap aria-hidden="true" />
-                  Automations
-                </Link>
-              )}
+            <nav className={styles.nav} aria-label="Main">
+              {primary.map(sidebarLink)}
             </nav>
-            {links.length > 4 && (
+            {tools.length > 0 && (
               <details
                 className={styles.workspaceTools}
-                open={
-                  links
-                    .slice(4)
-                    .some(
-                      ([route]) =>
-                        path === route || path.startsWith(route + "/"),
-                    ) || path === "/trash"
-                }
+                open={tools.some(isCurrent)}
               >
                 <summary>
                   <ChevronDown size={14} aria-hidden="true" />
                   Workspace tools
                 </summary>
-                <nav className={styles.nav}>
-                  {links.slice(4).map(([href, label, Icon]) => (
-                    <Link
-                      href={href}
-                      key={href}
-                      aria-current={
-                        path === href || path.startsWith(href + "/")
-                          ? "page"
-                          : undefined
-                      }
-                    >
-                      <Icon aria-hidden="true" />
-                      {label}
-                    </Link>
-                  ))}
-                  <Link
-                    href="/trash"
-                    aria-current={path === "/trash" ? "page" : undefined}
-                  >
-                    <Trash2 aria-hidden="true" />
-                    Trash
-                  </Link>
+                <nav className={styles.nav} aria-label="Workspace tools">
+                  {tools.map(sidebarLink)}
                 </nav>
               </details>
             )}

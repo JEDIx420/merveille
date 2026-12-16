@@ -54,6 +54,8 @@ async function check(width, role, view) {
   let fail = false;
   let reads = 0;
   const invitations = [];
+  const expiresAt = Date.now() + 72 * 3600 * 1000;
+  const accessChecks = [];
   await page.addInitScript((view) => {
     localStorage.setItem("merveille-project-view", view);
     Object.defineProperty(navigator, "clipboard", {
@@ -99,7 +101,16 @@ async function check(width, role, view) {
       data = {
         invitationUrl,
         admissionStatus: width === 390 ? "PENDING_SETUP" : "READY",
-        expiresAt: Date.now() + 72 * 3600 * 1000,
+        expiresAt,
+        invitationId: "client-invite",
+      };
+    }
+    if (path === "/api/invitations/client-invite" && req.method() === "POST") {
+      accessChecks.push(req.postDataJSON());
+      data = {
+        invitationId: "client-invite",
+        expiresAt,
+        admissionStatus: accessChecks.length === 1 ? "RETRY" : "READY",
       };
     }
     await route.fulfill({ json: data });
@@ -126,6 +137,7 @@ async function check(width, role, view) {
         "Dialog overflow " + key,
       );
     await page.screenshot({
+      animations: "disabled",
       path: out + "/" + role + "-" + width + "-" + key + ".png",
     });
   }
@@ -154,9 +166,20 @@ async function check(width, role, view) {
       await screen("invite");
       await btn("Create invitation").click();
       await dialog.getByText("Invitation created").waitFor();
-      await dialog.getByText(/No email was sent/).waitFor();
-      if (width === 390)
-        await dialog.getByText(/Sign-in is being prepared/).waitFor();
+      await dialog.getByText(/No invitation email was sent/).waitFor();
+      if (width === 390) {
+        await dialog.getByText("Sign-in pending").waitFor();
+        assert.equal(await btn("Copy invitation link").count(), 0);
+        await screen("pending");
+        await btn("Retry sign-in setup").click();
+        await dialog.getByText(/Sign-in is still unavailable/).waitFor();
+        assert.equal(await btn("Copy invitation link").count(), 0);
+        await btn("Retry sign-in setup").click();
+        await dialog.getByText("Ready to share").waitFor();
+        assert.deepEqual(accessChecks, [{ action: "REFRESH_ACCESS" }, { action: "REFRESH_ACCESS" }]);
+      }
+      await dialog.getByText(/Cloudflare sends a sign-in code/).waitFor();
+      await screen("ready");
       await btn("Copy invitation link").click();
       assert.equal(
         await page.evaluate(() => window.copiedValue),

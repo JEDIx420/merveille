@@ -5,6 +5,8 @@ interface CloudflareEnv extends WranglerBindings {
   ACCESS_APP_ID?: string;
   ACCESS_POLICY_ID?: string;
   ACCESS_API_TOKEN?: string;
+  /** Only the protected Studio preview delegates to the existing staging app. */
+  STUDIO_ADMISSION?: Fetcher;
   ACCESS_IDP_ID?: string;
   /** Optional additional Access provider. A lone ID remains supported for legacy deployments. */
   ACCESS_GOOGLE_IDP_ID?: string;
