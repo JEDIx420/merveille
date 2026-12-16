@@ -1,12 +1,24 @@
+# Add Studio to a phone · 16 December 2026
+
+Open [the protected preview](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview) with your invited email. The menu beside the logo and your profile both have an **Install Merveille** guide. Choose **Install app** if offered.
+
+- **iPhone or iPad** — In Safari open Share, sometimes under More. Choose Add to Home Screen, enable Open as Web App if shown and tap Add. [Apple guide](https://support.apple.com/en-in/guide/iphone/iph42ab2f3a7/ios)
+- **Android** — In Chrome open the menu, then Install and create shortcut or Add to Home screen. Select Install and follow the prompt. [Chrome guide](https://support.google.com/chrome/answer/9658361?hl=en&co=GENIE.Platform%3DAndroid)
+
+Open the Merveille icon and sign in again if prompted. The installed window hides the installation guide. Use the company's final domain for long-term installation when available. A shortcut to this preview continues to open this preview.
+
+Studio requires a connection. A failed launch can offer Try again and reload when the device reconnects. If you were saving when service dropped, check the current record after reconnecting. Edits are never queued for replay.
+
 # Review Studio on a phone · 16 December 2026
 
-1. Open [Studio](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview). Team members can use Home, Inbox, Create, My Tasks and Projects along the bottom. Open the menu beside the logo for the full workspace, including Work insights and profile settings. Administrators also see People & access there.
-2. In My Tasks, check the owner, date, priority and status on a row. Tap the task name to open details. Try Filters, Display and Saved, then switch to Calendar. Tap a day with scheduled tasks, open a task from the agenda and use All dates to return.
+1. Open [Studio](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview). Team members can use Home, My Tasks, Inbox, Projects and Search along the bottom. Create is in the top bar. Open the menu beside the logo for the full workspace, including Work insights and profile settings. Administrators also see People & access there.
+2. In My Tasks, check the owner, date, priority and status on a row. Tap the task name to open details. Use the filter button beside List. Tap List to open Manage view, try Compact mode, explore Group by, Sort by and Saved views, then switch to Calendar and tap Done. Tap a day with scheduled tasks, open a task from the agenda and use All dates to return.
 3. Open a project and use More to find sections that do not fit across the screen. When available, Share with client opens the invitation panel. Close it without inviting anyone during a review.
 4. Clients can start at [Projects](https://studio-merveille-web-staging.rhelo-bible.workers.dev/projects) and reach Inbox and Archive from the bottom bar. Consultants also have Reviews. Check only the projects and sections your account is authorized to see.
 5. Try Theme, then Tour. Tap Next and Back, open Read guide or end the tour. In Ask help, enter a question with the phone keyboard open and check that the send button and the start of the answer stay visible. Rotate the phone and repeat.
+6. Open Search and start typing. Internal users can narrow the results to tasks or projects and filter by assignment or date. On a client account, search is limited to authorized projects.
 
-See the [mobile verification record](docs/next-phase/evidence/studio-mobile.md) for the browser and device coverage.
+See [Studio PWA verification](docs/next-phase/evidence/studio-pwa.md) for browser and device coverage.
 
 # Check a Studio invitation · 16 December 2026
 

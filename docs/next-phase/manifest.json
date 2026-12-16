@@ -12,7 +12,7 @@
     "docs/remediation/manifest.json",
     "docs/implementation/manifest.json"
   ],
-  "status": "Mobile Studio is live on the protected preview. Chromium and WebKit touch emulation and a signed-in Chrome client review passed. Team UAT allocation unchanged. Physical device checks, other mailbox, live Google sign-in, company setup, migration, Free capacity measurements and team acceptance pending.",
+  "status": "Installable Studio is on the protected preview. Chrome offered installation behind Access. Compiled phone and reconnect checks passed. Team UAT allocation unchanged. Physical installations, other mailbox, live Google sign-in, company setup, migration, populated recovery, Free capacity measurements and team acceptance pending.",
   "constraints": {
     "cloudflarePlan": "free",
     "paidFallback": false,
@@ -486,6 +486,25 @@
     "geminiEnabled": false,
     "evidence": [
       "docs/next-phase/evidence/studio-mobile.md"
+    ]
+  },
+  "studioPwa": {
+    "date": "2026-12-16",
+    "branch": "codex/studio-workspace",
+    "sourceCommit": "44c7984",
+    "previewDeployment": "ef4c6ed9-02f6-4588-9ac9-18028b94cf34",
+    "preview": "https://studio-merveille-web-staging.rhelo-bible.workers.dev",
+    "originalUatUnchanged": true,
+    "implementation": "passed",
+    "onlineOnly": true,
+    "localVerification": "TypeScript, 423 tests, 19 workerd groups, 28 broad compiled groups and 154 legacy workspace checks. Final targeted runs covered the manifest, launch recovery, simulated standalone mode, shell, keyboard focus, loading and search boundaries.",
+    "hostedVerification": "32 Access redirects on final preview. Signed-in Chrome offered installation, opened the mobile search field with focus and displayed platform instructions. One startup retry recorded in evidence.",
+    "physicalDeviceVerification": "not-run",
+    "teamAcceptance": "not-run",
+    "scheduledSharedExecutionEnabled": false,
+    "geminiEnabled": false,
+    "evidence": [
+      "docs/next-phase/evidence/studio-pwa.md"
     ]
   }
 }

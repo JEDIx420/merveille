@@ -1,6 +1,10 @@
+# Installable Studio · 16 December 2026
+
+[Protected Studio](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview) runs `44c7984`. The workspace can open from a Home Screen icon and still requires a connection and an authorized identity. Open **Install Merveille** in the menu or profile. The [phone walkthrough](walkthrough.md) covers navigation, the task view sheet, search and reconnect. The [verification record](docs/next-phase/evidence/studio-pwa.md) separates compiled tests, protected preview checks and pending device tests. Team UAT and production remain separate.
+
 # Studio on mobile · 16 December 2026
 
-[Protected Studio](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview) runs `ddb6982`. Mobile navigation now follows the signed-in person's permissions. The task list, calendar, project views, Inbox, Work insights, help and celebrations have touch layouts. [Verification](docs/next-phase/evidence/studio-mobile.md) includes Chromium and WebKit emulation, a hosted Chrome client check and the remaining physical device checks. The separate team UAT deployment is unchanged.
+[Protected Studio](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview) previously ran `ddb6982`. Mobile navigation now follows the signed-in person's permissions. The task list, calendar, project views, Inbox, Work insights, help and celebrations have touch layouts. [Verification](docs/next-phase/evidence/studio-mobile.md) includes Chromium and WebKit emulation, a hosted Chrome client check and the remaining physical device checks. The separate team UAT deployment is unchanged.
 
 # Studio invitations and client access · 16 December 2026
 

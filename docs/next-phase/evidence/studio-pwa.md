@@ -1,0 +1,37 @@
+# Installable Studio and mobile workspace · 16 December 2026
+
+[Open Studio](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview) · [Installation and phone walkthrough](../../../walkthrough.md)
+
+## Scope and design
+
+The seven phone references showed grouped work, a stable thumb-height navigation bar, focused search, a distinct project header, a task detail screen, an illustrated empty Inbox and a separate sheet for display controls. Earlier Studio screens spent much of the first viewport on controls. The new layouts put the first task and its date near the top, with secondary tools in Manage view. Projects stays in the bottom navigation for internal staff. The full menu retains profile settings, People & access when authorized, help and the other workspace tools.
+
+- Home and Inbox use original illustrations of the same pavilion. Motion respects the user's settings. Project marks and covers use the category or a consistent fallback color. Dark, Light and System remain available.
+- My Tasks and project work expose grouped lists, compact rows, filters, ordering, saved views, multi-select, board and calendar. The detail screen keeps the permitted next action and comment control near the title. Secondary actions retain their existing business checks.
+- Search uses the authorized project and task responses, with filters, pagination and direct input focus. Client search remains project-only. The new filters distinguish requested assignments from confirmed ones.
+
+Implementation is on `codex/studio-workspace`, in `b28ef144c633b79256228047b655168558e6463d` and `44c79845dffa2efb59cee6c37b783f1210c67090`. The patch covers `src/app/layout.tsx`, `public/studio.webmanifest`, `public/app/`, `public/studio-worker.js`, StudioAppProvider, the shell, workspace components, phone styles, overview, notifications, projects, profile, tour targets and tests. No schema, role grants, publication, paid services, AI or automatic messaging changes.
+
+## Launch and privacy
+
+The manifest has a stable origin-relative ID, root scope, standalone display and an overview launch route. External identities follow the workspace's existing redirect. It includes Projects and Inbox shortcuts plus 192 and 512 pixel icons, a 512 pixel maskable version and a separate 180 pixel Apple touch icon in the page metadata. These use the original Merveille logo. The manifest link uses credentials because the entire preview is behind Access. See [MDN on authenticated manifests](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest) and [installation](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable).
+
+Studio remains online-only. The service worker handles same-origin GET document navigations, excluding API, authorization, Cloudflare and Next internals. It passes through actual server responses including denials. On network failure it returns generic no-store HTML with a manual retry and reloads on the next online event. No project prefetch for offline use, Cache Storage, background sync, or write replay was introduced. A fresh app window may require sign-in again. Installation is tied to the origin. When moving to a new domain, install from the new address after configuring that installation's own Access and resources.
+
+## Compiled local verification
+
+- `npm run typecheck`, `npm test` (423 tests in 62 files), `npm run test:workerd` (19 groups) and `npm run build:worker` passed. The local Worker was served on loopback port 8818. Canonical integration tests used a separate loopback workerd bridge on 3035 backed by an isolated, migrated D1. Fictional browser fixture screens prove presentation only.
+- All 28 broad compiled groups passed after correcting contrast, initializing the fixture database and refreshing UI expectations. Each theme covered 145 route and viewport combinations with zero reported overflow, JavaScript errors or contrast failures. Studio workspace passed 298 checks. An additional legacy simple workspace run passed 154 checks after updating its board controls, planning fixture and color parser.
+- `BASE_URL=http://127.0.0.1:8818 npm run test:mobile:browser` exercised Chromium and WebKit. Twelve configurations covered 180 screens at 320 × 568, 390 × 844 and 768 × 1024 in both themes with full and reduced motion represented. The shell tests covered administrator, staff, main client, representative and consultant, plus landscape, tour and simulated keyboard use.
+- `BASE_URL=http://127.0.0.1:8818 npm run test:pwa:browser` checked the actual compiled manifest, decoded icon sizes and root service worker control without request substitution. Chromium reported no installability errors. A forced network loss showed the offline status, a 503 recovery screen and an automatic reload of the intended URL on reconnection. Cache Storage stayed empty. The initial reconnect probe timed out with a second debugging session attached. Detaching it before changing network state and running the test again passed. A separate independent launch probe also succeeded.
+- Chromium and WebKit exercised the install sheet, simulated iOS standalone detection in a separate window, search filters, pagination, result visibility above a simulated keyboard and Manage view. Using a separate launch avoided interrupting an in-flight WebKit fixture request on reload. The last follow-up changed Android wording and search focus. The final compiled build passed the PWA, mobile shell, loading/startup and search boundary groups, plus the type and unit checks. The broader suite preceded that follow-up.
+
+## Protected preview verification
+
+The named preview on `merveille-web-staging` first ran `8c1851dd-218b-4954-9ab7-cb5f13686ea6`, then `ef4c6ed9-02f6-4588-9ac9-18028b94cf34` for the final follow-up. Wrangler preview used the existing Studio bindings and alias. The final dry run reported 1,866.76 KiB compressed. The upload reported 471 ms startup. These figures do not measure request CPU or prove total Cloudflare Free capacity. Team UAT stayed at 100% on `364b339c-36d3-4b6f-8362-1516e9cd2d19` in both before/after comparisons.
+
+For each upload, 16 signed-out paths on each of the alias and version URL returned 302 to Cloudflare Access. These included the manifest, worker, four icons, pages and API routes. In an existing signed-in Chrome session the 390 pixel layout offered the native Install app action, loaded the 180 pixel icon and supported the Assigned to me filter. Manage view fit at 320 × 568. A final visit confirmed the revised Android text, install offer and focused search input. One fresh visit stalled at the startup screen until reload. A separate browser probe also showed that a new tab inherited desktop width during an attempted phone-only button check. Reapplying the viewport to the correct tab and relaunching at 390 pixels showed the mobile workspace and controls. Temporary viewport changes were cleared. No real project edits, invitations, OS installation or new sign-in were performed.
+
+## Remaining acceptance
+
+Physical iPhone and Android installation, first launch, expired session, device keyboard, safe areas and network handoffs still need device checks. Verify the phone's shortcut after moving to the final domain. Multi-person team UAT, additional mailbox coverage, optional Google identity checks, company provisioning and migration, populated backup recovery and sustained Free-tier workload measurements remain separate. Scheduled shared automations, paid providers and Gemini remain disabled.
