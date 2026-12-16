@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Building2, LockKeyhole, Plus, Users } from "lucide-react";
 import { useSession } from "@/components/session";
 import { hasCapability } from "@/server/auth/principal";
@@ -58,10 +58,12 @@ function message(e: unknown) {
 
 export function CompanyAnnouncements({
   active,
+  teamRequest,
   onCount,
   refresh,
 }: {
   active: boolean;
+  teamRequest: number;
   onCount: (count: number | null) => void;
   refresh: number;
 }) {
@@ -84,6 +86,17 @@ export function CompanyAnnouncements({
   const [requestKey, setRequestKey] = useState("");
   const canPublish = hasCapability(principal, "MANAGER");
   const canPrepare = hasCapability(principal, "ADMIN") || canPublish;
+  const openedRequest = useRef(0);
+  useEffect(() => {
+    if (!canPrepare || !active || !teamRequest || teamRequest === openedRequest.current) return;
+    openedRequest.current = teamRequest;
+    // Resume unfinished work without silently changing a draft’s audience.
+    if (!scope) setScope("INTERNAL_TEAM");
+    if (!requestKey) setRequestKey(crypto.randomUUID());
+    setError("");
+    setNotice("");
+    setShow(true);
+  }, [active, canPrepare, teamRequest, scope, requestKey]);
   const teamOnly = scope === "INTERNAL_TEAM";
   const validSelection =
     teamOnly ||
@@ -209,6 +222,11 @@ export function CompanyAnnouncements({
           </Button>
         )}
       </div>
+      {canPrepare && (
+        <p className={styles.explain}>
+          {canPublish ? "Review the audience and message on each draft before publishing." : "You can prepare drafts. A company publisher reviews them here and publishes them to the selected audience."}
+        </p>
+      )}
       {loadError && <ErrorState message={loadError} retry={() => setReload((v) => v + 1)} />}
       {notice && (
         <p role="status" className={styles.notice}>
@@ -262,6 +280,9 @@ export function CompanyAnnouncements({
         >
           <form className={ui.form} onSubmit={save}>
             {error && <ErrorState message={error} />}
+            {scope === "SELECTED_PROJECTS" && (
+              <p className={styles.warning}>This project audience includes clients and consultants. Switch to Team only for an internal message.</p>
+            )}
             <fieldset className={styles.choices} disabled={busy}>
               <legend>Who should see it?</legend>
               <label>
@@ -278,7 +299,7 @@ export function CompanyAnnouncements({
                 />
                 <Users size={17} aria-hidden />
                 <span>
-                  Team only<small>All current internal teammates. No project needed.</small>
+                  Team only<small>Everyone on your internal team. No project needed.</small>
                 </span>
               </label>
               <label>
@@ -333,6 +354,7 @@ export function CompanyAnnouncements({
               <input
                 required
                 disabled={busy}
+                placeholder="What should the team know?"
                 maxLength={160}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
@@ -342,16 +364,18 @@ export function CompanyAnnouncements({
               <textarea
                 required
                 disabled={busy}
+                placeholder="Include the date and any action people should take."
                 maxLength={5000}
                 rows={4}
                 value={body}
                 onChange={(e) => setBody(e.target.value)}
               />
             </Field>
-            <p className={ui.meta}>
+            <p className={styles.review}>
+              <LockKeyhole size={16} aria-hidden />
               {canPublish
-                ? "You can review and publish after saving."
-                : "A designated company publisher must review and publish your draft."}
+                ? "Saving keeps this draft private for review. Choose Publish announcement when ready."
+                : "Saving sends nothing. A company publisher reviews and publishes your draft from Announcements."}
             </p>
             <Button disabled={busy || !validSelection || !title.trim() || !body.trim()} type="submit">
               {busy ? "Saving…" : "Save draft"}

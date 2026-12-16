@@ -10,40 +10,99 @@
 .swatch { display:flex; height:44px; background:#191919; border:2px solid transparent; border-radius:7px; overflow:hidden; gap:6px; padding:6px; }.swatch i { width:23%; background:#373737; border-radius:2px; }.swatch i+i { width:67%; background:#292929; }.swatch[data-preview=light] { background:#ffffff; }.swatch[data-preview=light] i { background:#d8dee7; }.swatch[data-preview=light] i+i { background:white; }.swatch[data-preview=system] { background:linear-gradient(90deg,#191919 50%,#ffffff 50%); }
 .themeOption input:checked + .swatch { border-color:var(--ui-focus); }
 .level { display:grid; gap:8px; }.previews summary { cursor:pointer; padding:8px 0; }.previews > div { display:flex; flex-wrap:wrap; gap:6px; }.previews button { background:var(--ui-surface-subtle); color:var(--ui-text); border:1px solid var(--ui-divider); padding:6px 10px; font-size: var(--type-caption); text-transform:capitalize; }
-.celebration { position:fixed; bottom:28px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:14px; padding:16px 18px; max-width:calc(100vw - 32px); border:1px solid var(--ui-divider); border-radius:14px; background:var(--ui-surface-raised); color:var(--ui-text); box-shadow:var(--ui-shadow-menu); z-index:95; pointer-events:none; }
-.celebration strong { display:block; font-size: var(--type-body); }.celebration span:not(.mark) { display:block; font-size: var(--type-caption); color:var(--ui-text-muted); }.celebration button { pointer-events:auto; background:transparent; color:var(--ui-text-secondary); border:0; font-size: var(--type-dialog-title); padding:0 6px; }
-.mark { display:grid; place-items:center; width:38px; height:38px; border:1px solid var(--ui-success); color:var(--ui-success); border-radius:50%; font-size: var(--type-page-title); flex-shrink:0; }
-.check .mark { animation:checkIn 600ms ease; }.blueprint .mark { border-radius:3px; color:var(--ui-link); border-color:var(--ui-link); animation:blueprintIn 850ms ease; }.sheet .mark { border-radius:3px; animation:sheetIn 800ms ease; }.seal .mark { animation:sealIn 750ms ease; }.sparkles .mark { animation:sealIn 750ms ease; }
-@keyframes menuIn { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:none; } }
-@keyframes checkIn { 0% { transform:scale(.5); opacity:0; } 60% { transform:scale(1.12); } 100% { transform:scale(1); opacity:1; } }
-@keyframes blueprintIn { from { clip-path:inset(0 100% 0 0); } to { clip-path:inset(0); } }
-@keyframes sheetIn { from { transform:translateY(10px) rotate(-10deg); opacity:0; } to { transform:none; opacity:1; } }
-@keyframes sealIn { from { transform:scale(1.4) rotate(25deg); opacity:0; } to { transform:none; opacity:1; } }
-@media(max-width:600px) { .menu > summary > span { display:none; }.popover { position:fixed; left:16px; right:16px; top:76px; width:auto; max-width:none; max-height:calc(100dvh - 92px); }.celebration { bottom:16px; width:max-content; } }
-
-.mark svg { width:32px; height:32px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
-.blueprint path { stroke-dasharray:170; animation:planDraw 850ms ease both; }
-@keyframes planDraw { from { stroke-dashoffset:170; } to { stroke-dashoffset:0; } }
-
+@keyframes menuIn {from {opacity:0; transform:translateY(-4px)} to {opacity:1;transform:none;}}
+@media(max-width:600px) { .menu > summary > span {display:none;} .popover {position:fixed; left:16px; right:16px; top:76px; width:auto; max-width:none; max-height:calc(100dvh - 92px);} }
 .celebration {
-  width: max-content;
-  overflow-wrap: anywhere;
+  position:fixed;
+  bottom: max(24px,env(safe-area-inset-bottom));
+  left:50%;
+  transform:translateX(-50%);
+  display:flex;
+  align-items:center;
+  gap:14px;
+  width:max-content;
+  max-width:min(440px,calc(100vw - 32px));
+  padding:13px 10px 13px 16px;
+  border:1px solid color-mix(in srgb,var(--studio-teal) 25%,var(--ui-divider));
+  border-radius:16px;
+  background:var(--ui-surface-raised);
+  color:var(--ui-text);
+  box-shadow:var(--ui-shadow-menu);
+  overflow-wrap:anywhere;
+  z-index:95;
+  pointer-events:none;
 }
-.celebration > div > span:not(.mark) {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+.celebration strong {
+  display:block;
+  font-size:var(--type-body);
+  font-weight:600;
+  line-height:1.5;
 }
+.celebration > div > span {
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
+  font-size: var(--type-small);
+  color:var(--ui-text-secondary);
+}
+.celebration button {
+  display:grid;
+  place-items:center;
+  flex:none;
+  width:var(--ui-control-height);
+  height:var(--ui-control-height);
+  padding:0;
+  border-radius:50%;
+  color:var(--ui-text-muted);
+  pointer-events:auto;
+}
+.celebration button:hover {color:var(--ui-text);background:var(--ui-surface-subtle);}
 :global(dialog[open]) .celebration {
-  left: auto;
-  right: min(3vw, 24px);
-  transform: none;
-  max-width: min(550px, calc(100vw - 32px));
+  left:auto;
+  right:min(3vw,24px);
+  transform:none;
+  max-width:min(440px,calc(100vw - 32px));
 }
-@media (prefers-reduced-motion: no-preference) {
-  .confetti .mark {
-    animation: checkIn 530ms cubic-bezier(.2,.8,.2,1);
-    background: var(--ui-success-bg);
+.mark {
+  position:relative;
+  display:grid;
+  place-items:center;
+  width:38px;
+  height:38px;
+  flex:none;
+  color:var(--ui-success);
+  border-radius:50%;
+  background:var(--ui-success-bg);
+}
+.mark svg {
+  width:38px;
+  height:38px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.65;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+.tick {stroke-width:2.6;}
+.blueprint .mark,.sheet .mark {color:var(--studio-sky); background:var(--studio-sky-bg); border-radius:8px;}
+.seal .mark {color:var(--ui-warning); background:var(--ui-warning-bg);}
+@media(max-width:600px){
+  .celebration {gap:10px; padding:10px 6px 10px 12px; bottom:max(16px,env(safe-area-inset-bottom));}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .celebration[data-animated="true"] {animation:arrive 280ms cubic-bezier(.2,.75,.25,1) both;}
+  .celebration[data-animated="true"] .ring,.celebration[data-animated="true"] .tick {
+    stroke-dasharray:100;
+    animation:draw 510ms cubic-bezier(.3,.75,.22,1) both;
   }
+  .celebration[data-animated="true"] .tick {animation:draw 320ms 145ms cubic-bezier(.32,.2,.12,1) both;}
+  .blueprint path {stroke-dasharray:170; animation:planDraw 850ms ease both;}
+  .sheet .mark {animation:sheetIn 640ms ease;}
+  .seal .mark {animation:sealIn 550ms ease;}
 }
+@keyframes arrive {from {opacity:0;translate:0 10px;}to{opacity:1;translate:0 0;}}
+@keyframes draw {from {stroke-dashoffset:100;} to {stroke-dashoffset:0;}}
+@keyframes planDraw {from {stroke-dashoffset:170;} to {stroke-dashoffset:0;}}
+@keyframes sheetIn {from {transform:translateY(10px) rotate(-10deg);opacity:0;}to{transform:none;opacity:1;}}
+@keyframes sealIn {from {transform:scale(1.2) rotate(15deg);opacity:0;}to{transform:none;opacity:1;}}

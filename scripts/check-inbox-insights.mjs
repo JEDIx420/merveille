@@ -54,7 +54,7 @@ try {
  check("Read action clears the grouped reminders without completing the task",(await api("admin","/api/notifications")).data.notifications.every(n=>n.is_read)&& (await api("manager","/api/tasks/"+seed.taskId)).data.task.status==="TODO");
  await a.reload();await a.getByRole("heading",{name:"You're up to date",exact:true}).waitFor();check("Grouped read state persists after reload");
  await a.getByRole("button",{name:"All activity",exact:true}).click();await a.getByRole("heading",{name:"Resolve courtyard dimensions",exact:true}).waitFor();check("Read reminders remain available in All activity");
- const req=(await api("admin","/api/projects/journey_project/tasks",{title:"Prepare courtyard review",description:"Confirm the drawing owner before the next design review.",proposedAssigneeId:"journey_staff",proposedDueDate:"2026-12-08",priority:"HIGH",requestKey:"inbox-insights-request"})).data;
+ const req=(await api("admin","/api/projects/journey_project/tasks",{title:"Prepare courtyard review",description:"Confirm the drawing owner before the next design review.",proposedAssigneeId:"journey_staff",proposedDueDate:seed.due,priority:"HIGH",requestKey:"inbox-insights-request"})).data;
  const m=await pageFor("manager");await m.goto(base+"/insights");await m.getByRole("heading",{name:"Work insights",exact:true}).waitFor();await m.getByRole("button",{name:"Prepare courtyard review",exact:true}).waitFor();
  check("Manager insight names the requested task with useful one-line context",await m.getByText("Confirm the drawing owner before the next design review.",{exact:true}).isVisible());
  check("Manager decisions replace a blank deadline chart for genuinely unscheduled work",
@@ -93,6 +93,43 @@ try {
   await work.getByLabel("Filter insights by project").inputValue()==="journey_project" &&
   await work.getByRole("button",{name:"Prepare courtyard review",exact:true}).isVisible());
  await s.screenshot({path:out+"/insights-calendar.png",fullPage:true,animations:"disabled"});
+ // Reproduce an inbox-independent queue with a single manager and no confirmed dates.
+ for (const title of ["Review kitchen elevations", "Confirm the paving layout"]) {
+   assert.equal((await api("admin", "/api/projects/journey_project/tasks", { title })).status, 200);
+ }
+ await a.goto(base+"/insights?view=ALL");
+ const schedule=a.getByRole("region",{name:"Schedule breakdown"});
+ const next=a.getByRole("region",{name:"Where to start"});
+ const list=a.getByRole("region",{name:"Actionable work"});
+ await schedule.getByRole("button",{name:/No owner proposed.*2/}).waitFor();
+ check("Three requests, two missing owners and no confirmed dates have distinct counts",
+   await schedule.getByRole("button",{name:/Confirmed dates.*0/}).isDisabled() &&
+   await schedule.getByRole("button",{name:/Owner requested.*1/}).isVisible() &&
+   await list.getByRole("article").count()===3);
+ check("A past proposal gets a concrete follow-up and never grants manager actions",
+   (await next.innerText()).includes("has passed. Ask Fictional manager") &&
+   await next.getByRole("button",{name:"Review request"}).count()===0);
+ await a.screenshot({path:out+"/insights-requests.png",fullPage:true,animations:"disabled"});
+ await next.getByRole("button",{name:"Next task suggestion"}).click();
+ check("The next suggestion advances to another decision", (await next.innerText()).includes("choose an owner"));
+ await next.getByRole("button",{name:"Previous task suggestion"}).click();
+ await next.getByRole("button",{name:"Open request"}).click();
+ await a.getByRole("dialog",{name:"Prepare courtyard review"}).waitFor();
+ check("Suggestions open the canonical task panel");
+ await a.getByRole("button",{name:"Close dialog",exact:true}).click();
+ await schedule.getByRole("button",{name:/No owner proposed/}).click();
+ check("The missing-owner segment isolates only those requests",
+   await list.getByRole("article").count()===2 &&
+   await list.getByRole("button",{name:"Prepare courtyard review"}).count()===0);
+ await a.reload();
+ await schedule.getByRole("button",{name:/No owner proposed/,pressed:true}).waitFor();
+ check("A schedule drilldown survives reload",await list.getByRole("article").count()===2);
+ await a.getByRole("button",{name:"Check past dates"}).click();
+ check("Checking past requests finds only unconfirmed dates that have passed",
+   await list.getByRole("article").count()===1 &&
+   await list.getByRole("button",{name:"Prepare courtyard review"}).isVisible());
+ await a.getByRole("button",{name:/^All open work/}).click();
+ check("Returning to all work clears the schedule drilldown",await list.getByRole("article").count()===3);
  const cl=await pageFor("client");await cl.goto(base+"/insights");await cl.getByRole("heading",{name:"Your project workspace",exact:true}).waitFor();check("Client direct navigation does not show internal work insights",await cl.getByRole("button",{name:"Resolve courtyard dimensions",exact:true}).count()===0);
  await a.goto(base+"/help?article=assignment");await a.getByRole("searchbox").waitFor();
  check("Help guide cards do not overlap",await a.getByRole("complementary",{name:"Help article index"}).locator("button").evaluateAll(nodes=>nodes.every((el,i)=>i===0||el.getBoundingClientRect().top>=nodes[i-1].getBoundingClientRect().bottom-1)));

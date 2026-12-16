@@ -167,9 +167,9 @@ function Card({
       {t.projectName && (
         <small className={styles.projectChip}>{t.projectName}</small>
       )}
-      {t.priority && t.priority !== "MEDIUM" && (
+      {t.priority && (
         <span className={flow.priority} data-priority={t.priority}>
-          {t.priority.toLowerCase()}
+          {t.priority[0] + t.priority.slice(1).toLowerCase()}
         </span>
       )}
       <div className={styles.cardMeta}>

@@ -2,11 +2,12 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, ChevronRight } from "lucide-react";
+import { ArrowUpRight, ChevronRight, Megaphone } from "lucide-react";
 import { useSession } from "@/components/session";
 import { canReadInternalNotes, hasCapability } from "@/server/auth/policy";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui";
 import { ProjectMark } from "@/components/workspace/studio-controls";
+import { StudioSelect } from "@/components/workspace/view-controls";
 import { TaskWorkspace } from "@/components/workspace/task-workspace";
 import { TaskLink } from "@/components/workspace/task-panel";
 import {
@@ -93,6 +94,7 @@ export default function Home() {
   }, [principal, internal, router, readWorkspace, revision]);
 
   if (!internal) return <LoadingState variant="dashboard" />;
+  const canPrepare = hasCapability(principal, "ADMIN") || hasCapability(principal, "MANAGER");
   const available = projects.filter((p) =>
     canReadInternalNotes(principal, p.id),
   );
@@ -110,10 +112,18 @@ export default function Home() {
           <p>{formatBusinessDate(new Date())}</p>
         </div>
         <StudioElevation />
+        <Link
+          data-tour="announce"
+          className={styles.announce}
+          href={canPrepare ? "/notifications?action=team-announcement" : "/notifications?action=announcements"}
+        >
+          <Megaphone size={16} aria-hidden />
+          {canPrepare ? "New team announcement" : "Announcements"}
+        </Link>
       </header>
       {error && <ErrorState message={error} retry={reload} />}
       <div className={styles.columns}>
-        <div className={styles.focus}>
+        <div data-tour="brief" className={styles.focus}>
           {decisions.length > 0 && (
             <section className={styles.decisions}>
               <h2>Needs your decision</h2>
@@ -130,7 +140,7 @@ export default function Home() {
           )}
           <WorkBriefing compact />
         </div>
-        <section className={styles.recent}>
+        <section data-tour="recent" className={styles.recent}>
           <div className={styles.heading}>
             <h2>Recent projects</h2>
             <Link href="/projects">
@@ -177,12 +187,14 @@ export default function Home() {
       </div>
       <TaskWorkspace compact />
       {selected && (
-        <section className={styles.progress}>
+        <section data-tour="progress" className={styles.progress}>
           <div className={styles.heading}>
             {available.length > 1 && (
               <label>
                 Track project
-                <select
+                <StudioSelect
+                  aria-label="Track project"
+                  title={selected.name}
                   value={selected.id}
                   onChange={(e) => setTracking(e.target.value)}
                 >
@@ -194,7 +206,7 @@ export default function Home() {
                         : ""}
                     </option>
                   ))}
-                </select>
+                </StudioSelect>
               </label>
             )}
             <Link href={`/projects/${selected.id}/progress`}>

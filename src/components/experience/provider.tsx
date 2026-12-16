@@ -1,5 +1,6 @@
 "use client";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import { useSession } from "@/components/session";
@@ -72,6 +73,7 @@ export function ExperienceProvider({
     key: number;
     dialog?: HTMLDialogElement;
   } | null>(null);
+  const mark = useRef<HTMLSpanElement>(null);
   const prefs = useRef(appearance),
     session = useRef(0),
     completedCount = useRef(0),
@@ -108,6 +110,7 @@ export function ExperienceProvider({
           if (valid(v)) {
             prefs.current = v;
             setAppearance(v);
+            if (v.celebrations !== "full") setEffect(null);
             document.documentElement.dataset.motion = v.celebrations;
             document.documentElement.dataset.theme =
               v.theme === "system"
@@ -400,8 +403,8 @@ export function ExperienceProvider({
       cancelled = false;
     import("./particles")
       .then((m) => {
-        if (!cancelled)
-          stop = m.playParticles(effect.kind as Effect, effect.dialog);
+        if (!cancelled && mark.current)
+          stop = m.playParticles(effect.kind, mark.current, effect.dialog);
       })
       .catch(() => {
         /* The inline confirmation is still visible. */
@@ -428,12 +431,13 @@ export function ExperienceProvider({
           <div
             data-celebration="true"
             data-celebration-effect={effect.kind}
+            data-animated={!effect.staticOnly}
             key={effect.key}
-            className={`${styles.celebration} ${effect.staticOnly ? "" : styles[effect.kind]}`}
+            className={`${styles.celebration} ${effect.staticOnly ? "" : (styles[effect.kind] ?? "")}`}
             role="status"
             aria-live="polite"
           >
-            <span className={styles.mark} aria-hidden="true">
+            <span ref={mark} className={styles.mark} aria-hidden="true">
               <svg viewBox="0 0 40 40" focusable="false">
                 {effect.kind === "blueprint" ? (
                   <path d="M7 7h26v26H7z M7 19h12v14 M19 7v12h14 M25 19v14" />
@@ -447,7 +451,21 @@ export function ExperienceProvider({
                     <path d="m12 20 5 5 11-12" />
                   </>
                 ) : (
-                  <path d="m10 20 7 7 14-15" />
+                  <>
+                    <circle
+                      className={styles.ring}
+                      cx="20"
+                      cy="20"
+                      r="17"
+                      pathLength={100}
+                      transform="rotate(-90 20 20)"
+                    />
+                    <path
+                      className={styles.tick}
+                      pathLength={100}
+                      d="m12 20 5.5 5.5L29 14"
+                    />
+                  </>
                 )}
               </svg>
             </span>
@@ -460,7 +478,7 @@ export function ExperienceProvider({
               aria-label="Dismiss celebration"
               onClick={() => setEffect(null)}
             >
-              ×
+              <X size={15} aria-hidden="true" />
             </button>
           </div>,
           effect.dialog ?? document.body,

@@ -110,8 +110,13 @@ async function visit(url) {
 }
 async function buttonContrast(selector='body') {
   return page.locator(selector).evaluate(root=>{
-    const rgb=value=>{const n=value.match(/[\d.]+/g)?.map(Number)||[0,0,0,0];return [n[0],n[1],n[2],n[3]??1];};
-    const blend=(top,bottom)=>top.slice(0,3).map((n,i)=>n*top[3]+bottom[i]*(1-top[3]));
+    const rgb = (value) => {
+          // Computed color-mix() can return color(srgb ...) with channels in [0,1].
+          const scale = value.startsWith("color(srgb ") ? 255 : 1;
+          const n = value.match(/-?[\d.]+(?:e[+-]?\d+)?/gi)?.map(Number) || [0, 0, 0, 0];
+          return [n[0] * scale, n[1] * scale, n[2] * scale, n[3] ?? 1];
+        };
+        const blend=(top,bottom)=>top.slice(0,3).map((n,i)=>n*top[3]+bottom[i]*(1-top[3]));
     const luminance=c=>c.map(n=>n/255).map(n=>n<=.04045?n/12.92:((n+.055)/1.055)**2.4).reduce((sum,n,i)=>sum+n*[.2126,.7152,.0722][i],0);
     const failures=[];
     for(const button of root.querySelectorAll('button')) {

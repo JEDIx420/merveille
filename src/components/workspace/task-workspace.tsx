@@ -367,7 +367,7 @@ function TaskSurface({
         aIndex - bIndex || Number(!!a.parentTaskId) - Number(!!b.parentTaskId)
       );
     });
-  const groups = new Map<string, Item[]>();
+  const grouped = new Map<string, Item[]>();
   for (const t of visible) {
     const key =
       group === "STATUS"
@@ -389,9 +389,19 @@ function TaskSurface({
                         : "Upcoming"
                   : "No due date"
               : "";
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key)!.push(t);
+    if (!grouped.has(key)) grouped.set(key, []);
+    grouped.get(key)!.push(t);
   }
+  // Keep section order and bulk selection aligned even with a different within-group sort.
+  const groups =
+    group === "PRIORITY"
+      ? new Map(
+          [...grouped].sort(
+            ([a], [b]) =>
+              priorityOrder[a.toUpperCase()] - priorityOrder[b.toUpperCase()],
+          ),
+        )
+      : grouped;
   async function directMove(t: Item, target: string) {
     const key = t.scope + t.id;
     if (pendingRef.current.has(key)) return;
@@ -703,11 +713,27 @@ function TaskSurface({
               <div className={flow.heading}>
                 <h1>{projectId ? "Tasks" : "My Tasks"}</h1>
                 <div className={flow.summary}>
-                  <progress
+                  <svg
+                    viewBox="0 0 24 24"
+                    role="progressbar"
                     aria-label="Task completion progress"
-                    value={completed}
-                    max={total || 1}
-                  />
+                    aria-valuenow={completed}
+                    aria-valuemax={total || 1}
+                    fill="none"
+                    strokeWidth={3}
+                  >
+                    <circle cx="12" cy="12" r="9" stroke="var(--ui-divider)" />
+                    <circle
+                      cx="12"
+                      cy="12"
+                      r="9"
+                      stroke="var(--ui-success)"
+                      pathLength="100"
+                      strokeDasharray="100"
+                      strokeDashoffset={100 - (completed * 100) / (total || 1)}
+                      transform="rotate(-90 12 12)"
+                    />
+                  </svg>
                   <span>
                     {completed} of {total} complete
                   </span>
@@ -715,7 +741,12 @@ function TaskSurface({
               </div>
             )}
             {!compact && (
-              <div className={flow.views} role="tablist" aria-label="Task view">
+              <div
+                data-tour="task-views"
+                className={flow.views}
+                role="tablist"
+                aria-label="Task view"
+              >
                 {["LIST", "BOARD", "CALENDAR"].map((v) => (
                   <button
                     type="button"
@@ -770,6 +801,7 @@ function TaskSurface({
             )}
             {(!team || composing) && !readOnly && (
               <button
+                data-tour="task-add"
                 ref={addButton}
                 type="button"
                 className={flow.add}
@@ -814,6 +846,7 @@ function TaskSurface({
               </div>
             )}
             <ScrollStrip
+              data-tour="task-filters"
               className={flow.filters}
               role="group"
               aria-label="Task filters"
@@ -861,7 +894,7 @@ function TaskSurface({
               ))}
             </ScrollStrip>
             {!compact && (
-              <div className={flow.tools}>
+              <div data-tour="task-tools" className={flow.tools}>
                 <label
                   className={flow.search}
                   data-active={!!search}
@@ -888,6 +921,7 @@ function TaskSurface({
                   {members.length > 0 && !projectId && (
                     <StudioSelect
                       aria-label="Tasks for"
+                      caption="Tasks for"
                       value={team}
                       onChange={(e) => setTeam(e.target.value)}
                     >
@@ -902,6 +936,7 @@ function TaskSurface({
                   {projectId && (
                     <StudioSelect
                       aria-label="Filter by assignee"
+                      caption="Assignee"
                       value={assigneeFilter}
                       onChange={(e) => setAssigneeFilter(e.target.value)}
                     >
@@ -918,6 +953,7 @@ function TaskSurface({
                   {!projectId && (
                     <StudioSelect
                       aria-label="Filter by project"
+                      caption="Project"
                       value={projectFilter}
                       onChange={(e) => setProjectFilter(e.target.value)}
                     >
@@ -937,6 +973,7 @@ function TaskSurface({
                   )}
                   <StudioSelect
                     aria-label="Filter task priority"
+                    caption="Priority"
                     value={priorityFilter}
                     onChange={(e) => setPriorityFilter(e.target.value)}
                   >
@@ -949,6 +986,7 @@ function TaskSurface({
                   </StudioSelect>
                   <StudioSelect
                     aria-label="Filter task labels"
+                    caption="Label"
                     value={labelFilter}
                     onChange={(e) => setLabelFilter(e.target.value)}
                   >
@@ -957,42 +995,62 @@ function TaskSurface({
                       <option key={l}>{l}</option>
                     ))}
                   </StudioSelect>
-                  <button className={styles.chip} onClick={clearFilters}>
-                    Clear filters
-                  </button>
+                  <div className={flow.filterFooter}>
+                    <span role="status">
+                      {loading
+                        ? "Updating…"
+                        : filtered.length +
+                          " matching " +
+                          (filtered.length === 1 ? "task" : "tasks")}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={!activeFilters.length}
+                      onClick={clearFilters}
+                    >
+                      Clear filters
+                    </button>
+                  </div>
                 </ToolPopover>
                 <ToolPopover
                   label="Display"
                   icon={<SlidersHorizontal size={16} aria-hidden="true" />}
                 >
-                  <div className={flow.display}>
+                  {view === "LIST" && (
                     <StudioSelect
                       aria-label="Group tasks"
+                      caption="Group by"
                       value={group}
-                      onChange={(e) => setGroup(e.target.value)}
+                      onChange={(e) => {
+                        setGroup(e.target.value);
+                        setCollapsed([]);
+                      }}
                     >
                       {[
-                        ["NONE", "Group: None"],
-                        ["STATUS", "Group: Status"],
-                        ["ASSIGNEE", "Group: Assignee"],
-                        ["DUE", "Group: Due date"],
-                        ["PRIORITY", "Group: Priority"],
+                        ["NONE", "None"],
+                        ["STATUS", "Status"],
+                        ["ASSIGNEE", "Assignee"],
+                        ["DUE", "Due date"],
+                        ["PRIORITY", "Priority"],
                       ].map(([v, l]) => (
                         <option key={v} value={v}>
                           {l}
                         </option>
                       ))}
                     </StudioSelect>
-                    <StudioSelect
-                      aria-label="Sort tasks"
-                      value={sort}
-                      onChange={(e) => setSort(e.target.value)}
-                    >
-                      <option value="DUE">Sort: Due date</option>
-                      <option value="TITLE">Sort: Task name</option>
-                      <option value="PRIORITY">Sort: Priority</option>
-                    </StudioSelect>
+                  )}
+                  <StudioSelect
+                    aria-label="Sort tasks"
+                    caption="Sort by"
+                    value={sort}
+                    onChange={(e) => setSort(e.target.value)}
+                  >
+                    <option value="DUE">Due date</option>
+                    <option value="TITLE">Task name</option>
+                    <option value="PRIORITY">Priority</option>
+                  </StudioSelect>
 
+                  {view === "LIST" ? (
                     <label>
                       Row density
                       <StudioSelect
@@ -1004,7 +1062,14 @@ function TaskSurface({
                         <option value="COMPACT">Compact</option>
                       </StudioSelect>
                     </label>
-                  </div>
+                  ) : (
+                    <p className={flow.viewHint}>
+                      {view === "BOARD"
+                        ? "The board groups tasks by status."
+                        : "The calendar groups tasks by date."}{" "}
+                      Switch to List to group work differently.
+                    </p>
+                  )}
                 </ToolPopover>
                 <ToolPopover
                   label="Saved views"
@@ -1015,6 +1080,12 @@ function TaskSurface({
                   <div className={styles.stack}>
                     {viewError && <p role="alert">{viewError}</p>}
                     {!savedReady && !viewError && <p>Loading views…</p>}
+                    {savedReady && !savedViews.length && !team && (
+                      <p className={flow.viewHint}>
+                        Save your filters and layout as a tab. Only you can see
+                        it.
+                      </p>
+                    )}
                     {savedViews.map((v) => (
                       <div key={v.name} className={flow.saved}>
                         <button
@@ -1390,6 +1461,9 @@ function TaskSurface({
                 {heading && (
                   <button
                     className={flow.group}
+                    data-priority={
+                      group === "PRIORITY" ? heading.toUpperCase() : undefined
+                    }
                     aria-expanded={!collapsed.includes(heading)}
                     disabled={bulkBusy}
                     onClick={() => {
@@ -1407,12 +1481,13 @@ function TaskSurface({
                   </button>
                 )}
                 {!collapsed.includes(heading) && (
-                  <div className={flow.list}>
+                  <div className={flow.list} data-tour="task-list">
                     <div className={flow.listHeader}>
                       <span />
                       <span>Task name</span>
                       <span>Assignee</span>
                       <span>Due date</span>
+                      <span className={flow.priorityColumn}>Priority</span>
                       <span>Status</span>
                     </div>
                     {tasks.map((t) => {
@@ -1533,7 +1608,8 @@ function TaskSurface({
                                     className={flow.priority}
                                     data-priority={t.priority}
                                   >
-                                    {t.priority.toLowerCase()}
+                                    {t.priority[0] +
+                                      t.priority.slice(1).toLowerCase()}
                                   </span>
                                 )}
                                 {t.isMilestone && (
@@ -1608,8 +1684,22 @@ function TaskSurface({
                               )}
                             </InlineTask>
                           </span>
+                          <span className={flow.priorityColumn}>
+                            <span
+                              className={flow.priority}
+                              data-priority={t.priority || "MEDIUM"}
+                            >
+                              {t.priority
+                                ? t.priority[0] +
+                                  t.priority.slice(1).toLowerCase()
+                                : "Medium"}
+                            </span>
+                          </span>
                           <span className={flow.status}>
-                            <span>{info.status}</span>
+                            <span>
+                              {info.status[0]?.toUpperCase() +
+                                info.status.slice(1)}
+                            </span>
                             {info.requested &&
                               (t.allowedActions?.assign && !readOnly ? (
                                 <button

@@ -19,10 +19,14 @@ import {
   Circle,
   CircleCheck,
   LockKeyhole,
+  Ellipsis,
+  Trash2,
+  Link2,
   FolderOpen,
   ArrowLeft,
 } from "lucide-react";
 import { TaskComposer } from "./task-composer";
+import { StudioSelect, ToolPopover } from "./view-controls";
 import { TaskDraftProvider } from "./task-draft";
 import { StudioTaskControls } from "./studio-controls";
 import { TaskPlanningPanel } from "./task-planning";
@@ -158,6 +162,7 @@ function TaskPanel({
     >(null),
     [project, setProject] = useState("");
   const panel = useTaskPanel();
+  const [copyStatus, setCopyStatus] = useState("");
   const [childDirty, setChildDirty] = useState(false);
   const [planningDirty, setPlanningDirty] = useState(false);
   const [labelsDirty, setLabelsDirty] = useState(false);
@@ -496,33 +501,79 @@ function TaskPanel({
                 )}
               </span>
             )}
-            {((personal && t.status !== "PROMOTED") || allowed.trash) && (
-              <details>
-                <summary>Task actions</summary>
-                <Button
-                  secondary
-                  disabled={busy}
-                  onClick={async () => {
-                    if (
-                      !(await canLeave()) ||
-                      !(await feedback.confirm(
-                        `Move this task${data.subtasks?.length ? ` and ${data.subtasks.length} subtasks` : ""} to Trash? You can restore it later.`,
-                      ))
-                    )
-                      return;
-                    if (
-                      await mutate("/api/tasks/trash", {
-                        id: t.id,
-                        scope: selected.scope,
-                        expectedRevision: t.revision,
-                      })
-                    )
-                      close();
-                  }}
-                >
-                  Move to Trash
-                </Button>
-              </details>
+            {(personal
+              ? t.status !== "PROMOTED"
+              : t.project_id || allowed.trash) && (
+              <ToolPopover
+                label="Task actions"
+                icon={<Ellipsis size={16} aria-hidden="true" />}
+                onOpenChange={() => setCopyStatus("")}
+              >
+                <div className={flow.actionMenu}>
+                  {(personal || t.project_id) && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const url = new URL(
+                          personal
+                            ? "/waiting"
+                            : "/projects/" +
+                              encodeURIComponent(t.project_id) +
+                              "/tasks",
+                          window.location.origin,
+                        );
+                        url.searchParams.set(
+                          personal ? "personalTaskId" : "taskId",
+                          selected.id,
+                        );
+                        try {
+                          await navigator.clipboard.writeText(url.href);
+                          setCopyStatus(
+                            personal
+                              ? "Link copied. This task stays private."
+                              : "Link copied. Project access is still required.",
+                          );
+                        } catch {
+                          setCopyStatus(
+                            "Your browser blocked clipboard access.",
+                          );
+                        }
+                      }}
+                    >
+                      <Link2 size={15} aria-hidden="true" />
+                      Copy task link
+                    </button>
+                  )}
+                  {(personal || allowed.trash) && (
+                    <button
+                      type="button"
+                      className={flow.trash}
+                      disabled={busy}
+                      onClick={async () => {
+                        if (
+                          !(await canLeave()) ||
+                          !(await feedback.confirm(
+                            `Move this task${data.subtasks?.length ? ` and ${data.subtasks.length} subtasks` : ""} to Trash? You can restore it later.`,
+                          ))
+                        )
+                          return;
+                        if (
+                          await mutate("/api/tasks/trash", {
+                            id: t.id,
+                            scope: selected.scope,
+                            expectedRevision: t.revision,
+                          })
+                        )
+                          close();
+                      }}
+                    >
+                      <Trash2 size={15} aria-hidden="true" />
+                      Move to Trash
+                    </button>
+                  )}
+                  {copyStatus && <p role="status">{copyStatus}</p>}
+                </div>
+              </ToolPopover>
             )}
           </div>
           {personal && writable && (
@@ -554,7 +605,7 @@ function TaskPanel({
             >
               <label>
                 Project
-                <select
+                <StudioSelect
                   aria-label="Target project"
                   disabled={busy || !projects?.length}
                   value={project}
@@ -574,7 +625,7 @@ function TaskPanel({
                       {p.name} · {p.code}
                     </option>
                   ))}
-                </select>
+                </StudioSelect>
               </label>
               {!projects && error && (
                 <Button secondary type="button" disabled={busy} onClick={load}>
@@ -677,7 +728,7 @@ function TaskPanel({
           {options.length > 0 && (
             <form onSubmit={saveAction} className={styles.stack}>
               <Field label="Move to or update">
-                <select
+                <StudioSelect
                   disabled={busy}
                   value={action}
                   onChange={(e) => selectAction(e.target.value)}
@@ -689,7 +740,7 @@ function TaskPanel({
                       {l}
                     </option>
                   ))}
-                </select>
+                </StudioSelect>
               </Field>
               {action && (
                 <>
@@ -730,7 +781,7 @@ function TaskPanel({
                     ))}
                   {!personal && action === "ASSIGN" && participants && (
                     <Field label="Assign to">
-                      <select
+                      <StudioSelect
                         required
                         disabled={busy}
                         value={person}
@@ -749,7 +800,7 @@ function TaskPanel({
                             {p.name}
                           </option>
                         ))}
-                      </select>
+                      </StudioSelect>
                     </Field>
                   )}
                   {!personal &&
@@ -1034,7 +1085,7 @@ function TaskPanel({
                   {!personal && files.length > 0 && (
                     <details>
                       <summary>Attach a project file</summary>
-                      <select
+                      <StudioSelect
                         aria-label="Comment attachment"
                         disabled={busy}
                         value={attachment}
@@ -1046,7 +1097,7 @@ function TaskPanel({
                             {f.file_name}
                           </option>
                         ))}
-                      </select>
+                      </StudioSelect>
                     </details>
                   )}
                   <Button secondary disabled={busy || !comment.trim()}>

@@ -12,6 +12,8 @@ import {
   Tag,
   Search,
 } from "lucide-react";
+import { portfolioOverview, portfolioLabels, type PortfolioFilter } from "@/shared/portfolio-overview";
+import { PortfolioSummary } from "./portfolio-summary";
 import { PROJECT_STAGES } from "@/shared/project-onboarding";
 import {
   StudioSelect,
@@ -51,6 +53,8 @@ function ProjectPortfolio() {
     [view, setView] = useState("BOARD"),
     [search, setSearch] = useState(""),
     [status, setStatus] = useState("ALL"),
+    [quickFilter,setQuickFilter] = useState<PortfolioFilter>("ALL"),
+    [stageFilter,setStageFilter] = useState(""),
     [categoryFilter, setCategoryFilter] = useState(""),
     [sort, setSort] = useState("recent"),
     [editing, setEditing] = useState<CategorizedProject | null>(null),
@@ -126,9 +130,19 @@ function ProjectPortfolio() {
   }
   const categories = categoriesFor(projects);
   const category = categories.find((c) => categoryKey(c.name) === categoryFilter);
-  const filterCount = Number(status !== "ALL") + Number(archive) + Number(!!category);
-  const filtered = projects.filter(
+  const showTeam = projects.some(internal);
+  const knownStages: readonly string[] = PROJECT_STAGES;
+  const stageNames = new Set(projects.map(stageName));
+  const stageOptions = [
+    ...knownStages.filter(name => stageNames.has(name)),
+    ...Array.from(stageNames).filter(name => !knownStages.includes(name)),
+  ];
+  const selectedStage = showTeam && stageOptions.includes(stageFilter) ? stageFilter : "";
+  const quick = showTeam ? quickFilter : "ALL";
+  const filterCount = Number(status !== "ALL") + Number(archive) + Number(!!category) + Number(!!selectedStage);
+  const matches = projects.filter(
     (p) =>
+      (!selectedStage || stageName(p) === selectedStage) &&
       (!category || categoryKey(p.category?.name || "") === categoryFilter) &&
       (status === "ALL" ||
         (status === "FAVORITES" && favorites.includes(p.id)) ||
@@ -137,6 +151,9 @@ function ProjectPortfolio() {
         .toLowerCase()
         .includes(search.trim().toLowerCase()),
   );
+  const today = businessDateISO();
+  const summary = portfolioOverview(matches, internal, today);
+  const filtered = quick === "ALL" ? matches : matches.filter((p)=>summary.buckets[quick].has(p.id));
   const sortBy = !categories.length && sort === "category" ? "recent" : sort;
   if (sortBy !== "recent") {
     filtered.sort((a, b) => {
@@ -162,7 +179,6 @@ function ProjectPortfolio() {
       "Stage not set"
     );
   }
-  const today = businessDateISO();
   function projectCard(p: any) {
     const stageIndex = PROJECT_STAGES.indexOf(
       stageName(p) as (typeof PROJECT_STAGES)[number],
@@ -170,7 +186,7 @@ function ProjectPortfolio() {
     return (
       <article
         key={p.id}
-        className={`${portfolio.card} ${view === "LIST" ? styles.portfolioRow : styles.portfolioCard}`}
+        data-tour="project-card" className={`${portfolio.card} ${view === "LIST" ? styles.portfolioRow : styles.portfolioCard}`}
       >
         <div className={styles.projectIdentity}>
           <ProjectMark name={p.id} tone={p.category?.color} />
@@ -299,7 +315,6 @@ function ProjectPortfolio() {
       </article>
     );
   }
-  const knownStages: readonly string[] = PROJECT_STAGES;
   const stages = [
     ...knownStages,
     ...Array.from(new Set(filtered.map(stageName))).filter(
@@ -356,7 +371,10 @@ function ProjectPortfolio() {
           )
         }
       />
-      <div className={styles.portfolioToolbar}>
+      {!loading && showTeam && (
+        <PortfolioSummary summary={summary} totals={quick==="ALL" ? summary : portfolioOverview(filtered,internal,today)} active={quick} select={setQuickFilter} />
+      )}
+      <div className={styles.portfolioToolbar} data-tour="project-tools">
         <label className={styles.searchControl}>
           <Search size={16} aria-hidden="true" />
           <input
@@ -393,6 +411,16 @@ function ProjectPortfolio() {
               {categories.length > 0 && <option value="category">Category</option>}
             </StudioSelect>
           </label>
+          {showTeam && (
+            <label>
+              Architectural stage
+              <StudioSelect value={selectedStage} onChange={(e)=>setStageFilter(e.target.value)}>
+                <option value="">All stages</option>
+                {stageOptions.map((stage)=><option key={stage} value={stage}>{stage}</option>)}
+              </StudioSelect>
+            </label>
+          )}
+          <label>Project status
           <StudioSelect
             aria-label="Project status"
             value={status}
@@ -410,6 +438,7 @@ function ProjectPortfolio() {
               ),
             )}
           </StudioSelect>
+          </label>
           <label className={styles.check}>
             <input
               type="checkbox"
@@ -439,15 +468,17 @@ function ProjectPortfolio() {
           ))}
         </div>
       </div>
-      {(filterCount > 0 || search.trim()) && (
+      {(filterCount > 0 || search.trim() || quick !== "ALL") && (
         <div className={styles.activeFilters}>
-          <span>
+          <span aria-live="polite">
             {status !== "ALL"
               ? status === "DRAFT"
                 ? "Setup pending"
                 : status.toLowerCase()
               : "All statuses"}
-            {archive ? " · Including archived" : ""}
+            {quick !== "ALL" && ` · ${portfolioLabels[quick]}`}
+            {selectedStage && ` · ${selectedStage}`}
+            {archive && quick === "ALL" ? " · Including archived" : ""}
             {category ? " · " + category.name : ""}
             {" · " +
               filtered.length +
@@ -457,6 +488,8 @@ function ProjectPortfolio() {
           <button
             onClick={() => {
               setStatus("ALL");
+              setStageFilter("");
+              setQuickFilter("ALL");
               setCategoryFilter("");
               if (archive) setLoading(true);
               setArchive(false);
@@ -481,7 +514,7 @@ function ProjectPortfolio() {
           ) : (
             <p role="status">
               {projects.length
-                ? "No matches. Try a different name, stage or manager."
+                ? "No matches. Try a different view or clear your filters."
                 : "No projects available."}
             </p>
           )}

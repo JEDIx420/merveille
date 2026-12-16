@@ -9,6 +9,7 @@ import {
   CheckCheck,
   Clock3,
   FileCheck2,
+  Megaphone,
   RefreshCw,
   Search,
   X,
@@ -141,6 +142,22 @@ export default function Inbox() {
     [feedback, setFeedback] = useState(""),
     [selected, setSelected] = useState(""),
     [refresh, setRefresh] = useState(0);
+  const canPrepare = hasCapability(principal, "ADMIN") || hasCapability(principal, "MANAGER");
+  const [teamRequest, setTeamRequest] = useState(0);
+  function newTeamAnnouncement() {
+    chooseView("ANNOUNCEMENTS");
+    setTeamRequest(v => v + 1);
+  }
+  useEffect(() => {
+    if (!principal) return;
+    const url = new URL(window.location.href);
+    const action = url.searchParams.get("action");
+    if (action !== "team-announcement" && action !== "announcements") return;
+    if (action === "team-announcement" && canPrepare) newTeamAnnouncement();
+    else chooseView("ANNOUNCEMENTS");
+    url.searchParams.delete("action");
+    window.history.replaceState(window.history.state, "", url);
+  }, [principal, canPrepare]);
   const announcements = filter === "ANNOUNCEMENTS";
   const rail = useRef<HTMLDivElement>(null);
   const markFocus = useRef(false);
@@ -266,6 +283,12 @@ export default function Inbox() {
         title="Inbox"
         actions={
           <div className={styles.headerActions}>
+            {canPrepare && (
+              <button className="btn-primary" type="button" data-tour="announce" onClick={newTeamAnnouncement}>
+                <Megaphone size={16} aria-hidden />
+                New team announcement
+              </button>
+            )}
             <button
               className={styles.refresh}
               type="button"
@@ -294,6 +317,7 @@ export default function Inbox() {
             <button
               type="button"
               key={key}
+              data-tour={key === "ANNOUNCEMENTS" ? "news" : undefined}
               ref={filter === key ? tab : undefined}
               aria-pressed={filter === key}
               onClick={() => chooseView(key)}
@@ -333,6 +357,7 @@ export default function Inbox() {
       <CompanyAnnouncements
         key={principal?.id}
         active={announcements}
+        teamRequest={teamRequest}
         onCount={setAnnouncementCount}
         refresh={refresh}
       />

@@ -495,7 +495,7 @@ export function ProjectTimeline({ projectId }: { projectId: string }) {
       </div>
       {error && <ErrorState message={error} retry={load} />}
       <div className={styles.toolbar}>
-        <div className={styles.tabs}>
+        <div className={styles.tabs} data-tour="schedule-options">
           {options.map(([id, label]) => (
             <button key={id} aria-pressed={view === id} onClick={() => setView(id)}>
               {label}

@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useSession } from "@/components/session";
 import { Button, Field, readResponse } from "@/components/ui";
 import styles from "./workspace.module.css";
+import flow from "./task-flow.module.css";
+import { StudioSelect } from "./view-controls";
 export function InlineTask({
   task,
   field,
@@ -23,6 +25,7 @@ export function InlineTask({
     [reason, setReason] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
+  const [priority, setPriority] = useState("MEDIUM");
   const [assignmentDate, setAssignmentDate] = useState(""),
     [projectPeople, setProjectPeople] = useState<any[]>([]),
     [peopleLoading, setPeopleLoading] = useState(false),
@@ -74,6 +77,7 @@ export function InlineTask({
                   action: "ASSIGN",
                   assigneeUserId: value,
                   dueDate: assignmentDate,
+                  priority,
                   reason,
                   expectedRevision: task.revision,
                 };
@@ -101,6 +105,7 @@ export function InlineTask({
         setOpen(v);
         if (v) {
           setReason("");
+          setPriority(task.priority || "MEDIUM");
           setAssignmentDate(task.dueDate || task.proposedDueDate || "");
           if (field === "assignee" && task.projectId) {
             setPeopleLoading(true);
@@ -139,12 +144,13 @@ export function InlineTask({
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
-          className={styles.popover}
+          className={`${styles.popover} ${flow.editor}`}
           aria-label={`Edit ${field} for ${task.title}`}
           sideOffset={8}
           collisionPadding={16}
         >
           <form className={styles.stack} onSubmit={save}>
+            {field !== "title" && <strong>{task.title}</strong>}
             <Field
               label={
                 field === "title"
@@ -155,7 +161,7 @@ export function InlineTask({
               }
             >
               {field === "assignee" ? (
-                <select
+                <StudioSelect
                   disabled={peopleLoading || (!!task.projectId && !peopleReady)}
                   required
                   value={value}
@@ -167,7 +173,7 @@ export function InlineTask({
                       {m.name}
                     </option>
                   ))}
-                </select>
+                </StudioSelect>
               ) : (
                 <input
                   required={!personal || field === "title"}
@@ -188,6 +194,20 @@ export function InlineTask({
                 />
               </Field>
             )}
+            {field === "assignee" && (
+              <Field label="Priority">
+                <StudioSelect
+                  value={priority}
+                  onChange={(event) => setPriority(event.target.value)}
+                >
+                  {["URGENT", "HIGH", "MEDIUM", "LOW"].map((level) => (
+                    <option key={level} value={level}>
+                      {level[0] + level.slice(1).toLowerCase()}
+                    </option>
+                  ))}
+                </StudioSelect>
+              </Field>
+            )}
             {!personal && field !== "title" && (
               <Field
                 label={field === "assignee" ? "Reason (optional)" : "Reason"}
@@ -204,26 +224,49 @@ export function InlineTask({
               peopleReady &&
               !projectPeople.length &&
               !!task.projectId && <small>No eligible project members.</small>}
-            <Button
-              disabled={
-                busy ||
-                peopleLoading ||
-                (field === "assignee" &&
-                  !!task.projectId &&
-                  (!peopleReady || !projectPeople.length))
-              }
-              type="submit"
-            >
-              {busy
-                ? "Saving…"
-                : peopleLoading
-                  ? "Loading people…"
-                  : "Save change"}
-            </Button>
+            {field === "assignee" &&
+              !error &&
+              !peopleLoading &&
+              (task.projectId ? projectPeople : members).length > 0 &&
+              (!value || !assignmentDate) && (
+                <small>
+                  Choose a person and a due date to confirm assignment.
+                </small>
+              )}
+            {field === "due" && !personal && !reason.trim() && (
+              <small>Add a short reason for the deadline change.</small>
+            )}
             {error && <p role="alert">{error}</p>}
-            <Popover.Close type="button" className={styles.chip}>
-              Cancel
-            </Popover.Close>
+            <div className={flow.editorFooter}>
+              <Popover.Close
+                type="button"
+                className={styles.chip}
+                disabled={busy}
+              >
+                Cancel
+              </Popover.Close>
+              <Button
+                disabled={
+                  busy ||
+                  (field === "title" && !value.trim()) ||
+                  (field === "assignee" && (!assignmentDate || !value)) ||
+                  (field === "due" &&
+                    !personal &&
+                    (!value || !reason.trim())) ||
+                  peopleLoading ||
+                  (field === "assignee" &&
+                    !!task.projectId &&
+                    (!peopleReady || !projectPeople.length))
+                }
+                type="submit"
+              >
+                {busy
+                  ? "Saving…"
+                  : peopleLoading
+                    ? "Loading people…"
+                    : "Save change"}
+              </Button>
+            </div>
           </form>
           <Popover.Arrow className={styles.popoverArrow} />
         </Popover.Content>

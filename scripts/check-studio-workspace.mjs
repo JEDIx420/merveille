@@ -276,8 +276,10 @@ try {
     async function buttonContrast(selector = "body") {
       return page.locator(selector).evaluate((root) => {
         const rgb = (value) => {
-          const n = value.match(/[\d.]+/g)?.map(Number) || [0, 0, 0, 0];
-          return [n[0], n[1], n[2], n[3] ?? 1];
+          // Computed color-mix() can return color(srgb ...) with channels in [0,1].
+          const scale = value.startsWith("color(srgb ") ? 255 : 1;
+          const n = value.match(/-?[\d.]+(?:e[+-]?\d+)?/gi)?.map(Number) || [0, 0, 0, 0];
+          return [n[0] * scale, n[1] * scale, n[2] * scale, n[3] ?? 1];
         };
         const blend = (top, bottom) =>
           top.slice(0, 3).map((n, i) => n * top[3] + bottom[i] * (1 - top[3]));
@@ -712,7 +714,9 @@ try {
     await page.getByRole("link", { name: "Permits", exact: true }).waitFor();
     await check("specialist routes retained under More");
     await page.goto(base + "/projects/simple_project/tasks");
-    await page.getByRole("button",{name:"Display",exact:true}).click();
+    // Grouping applies to List. The previous part of this journey saved Board.
+    await page.getByRole("tab", { name: "List", exact: true }).click();
+    await page.getByRole("button", { name: "Display", exact: true }).click();
     await page.getByLabel("Group tasks", {exact:true}).selectOption("STATUS");
     await page
       .getByLabel("Task density", { exact: true })
@@ -736,7 +740,7 @@ try {
       .getByLabel("Assign to", { exact: true })
       .selectOption(principal.id);
     await page.getByRole("button", { name: "Test rule", exact: true }).click();
-    await page.getByText(/Preview: 1 matching samples/).waitFor();
+    await page.getByText("Schedule checked", { exact: true }).waitFor();
     await check(
       "simulation before publishing leaves rule list unchanged",
       ruleRows.length === 0,
@@ -744,7 +748,7 @@ try {
     await page
       .getByRole("button", { name: "Publish rule", exact: true })
       .click();
-    await page.getByText("Weekly site review", { exact: true }).waitFor();
+    await page.getByRole("heading", { name:"Weekly site review", exact: true }).waitFor();
     await check("reviewed rule publication", ruleRows[0].state === "ACTIVE");
     await page.screenshot({
       path: `${out}/${theme}-automations.png`,
@@ -763,17 +767,10 @@ try {
     await page
       .getByRole("button", { name: "Create rule", exact: true })
       .click();
-    await page
-      .getByRole("button", { name: "Describe a rule", exact: true })
-      .click();
-    await page
-      .getByRole("heading", { name: "AI drafting is optional", exact: true })
-      .waitFor();
     await check(
-      "disconnected Gemini explains keyless creation",
-      await page
-        .getByRole("button", { name: "Continue without AI", exact: true })
-        .isVisible(),
+      "disconnected provider leaves the manual builder available",
+      await page.getByRole("button", { name: "Build a rule", exact: true }).isVisible() &&
+        (await page.getByRole("button", { name: "Describe a rule", exact: true }).count()) === 0,
     );
     await check(
       "disconnected Gemini does not offer a failing provider request",
@@ -781,7 +778,7 @@ try {
         (await page.getByRole("button", { name: "Generate draft", exact: true }).count()) === 0,
     );
     await page
-      .getByRole("button", { name: "Continue without AI", exact: true })
+      .getByRole("button", { name: "Build a rule", exact: true })
       .click();
     await check(
       "keyless continuation opens the manual builder",

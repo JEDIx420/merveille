@@ -1,0 +1,319 @@
+.tour,
+.drawer {
+  padding: 0;
+  border: 0;
+  color: var(--ui-text);
+  background: transparent;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+}
+.tour {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  margin: 0;
+}
+.tour::backdrop {
+  background: transparent;
+}
+.spot {
+  position: fixed;
+  box-shadow:
+    0 0 0 2px var(--ui-success),
+    0 0 0 200vmax #080b0cca;
+  border-radius: 10px;
+  pointer-events: none;
+}
+.card,
+.wait,
+.chat {
+  background: var(--ui-surface-raised);
+  border: 1px solid var(--ui-control-border);
+  box-shadow: var(--ui-shadow-menu);
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+}
+.card,
+.wait {
+  position: fixed;
+  width: min(376px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 14px 20px 18px;
+}
+.wait {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 150vmax #080b0c88;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.card header,
+.card footer,
+.chat header,
+.chat nav,
+.chat form > div,
+.chat a,
+.chat button,
+.card button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.card button,
+.chat button,
+.chat a,
+.wait button,
+.card a {
+  border: 0;
+  min-height: 34px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  text-decoration: none;
+  font-size: var(--type-small);
+  font-weight: 520;
+  color: var(--ui-text-secondary);
+  background: transparent;
+}
+.card button:hover,
+.chat button:hover,
+.chat a:hover,
+.card a:hover,
+.wait button:hover {
+  color: var(--ui-text);
+  background: var(--ui-surface-subtle);
+}
+.card button:disabled,
+.chat button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.card header,
+.chat header {
+  color: var(--ui-text-muted);
+  font-size: var(--type-small);
+}
+.card header > svg,
+.chat header > svg,
+.welcome > svg,
+.chat nav svg {
+  color: var(--ui-success);
+}
+.card header strong,
+.chat header strong {
+  color: var(--ui-text);
+  margin-right: auto;
+  font-weight: 590;
+}
+.track {
+  display: flex;
+  gap: 4px;
+  padding: 6px 0 16px;
+}
+.track i {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--ui-divider);
+  flex: 1;
+}
+.track i[data-lit="true"] {
+  background: var(--ui-success);
+}
+.card h2,
+.welcome h2 {
+  font-size: var(--type-section-title);
+  letter-spacing: -0.025em;
+  font-weight: 590;
+  color: var(--ui-text);
+}
+.card p,
+.welcome p,
+.exchange {
+  margin: 6px 0 0;
+  color: var(--ui-text-secondary);
+  font-size: var(--type-body);
+  line-height: 1.57;
+}
+.card footer {
+  margin-top: 18px;
+  justify-content: space-between;
+}
+.card .next,
+.chat .next,
+.card .next:hover,
+.chat .next:hover {
+  background: var(--ui-action);
+  color: var(--ui-on-action);
+  padding-inline: 14px;
+}
+.drawer {
+  margin: 0;
+  position: fixed;
+  inset: auto 18px 18px auto;
+  width: min(398px, calc(100vw - 36px));
+  height: min(610px, calc(100dvh - 36px));
+  border-radius: 16px;
+  box-shadow: 0 20px 80px #0004;
+}
+.drawer::backdrop {
+  background: #0b101342;
+}
+.chat {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--ui-surface);
+}
+.chat header {
+  padding: 10px 14px 9px 20px;
+  gap: 6px;
+  border-bottom: 1px solid var(--ui-divider);
+}
+.chat header strong {
+  font-size: var(--type-body);
+}
+.chat nav {
+  padding: 8px 13px;
+  justify-content: space-between;
+  gap: 4px;
+}
+.chat nav > * {
+  font-size: var(--type-small);
+}
+.chat svg {
+  flex: none;
+}
+.messages {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 19px 16px;
+  flex: 1;
+  scrollbar-width: thin;
+}
+.welcome {
+  padding: 20px 4px;
+}
+.welcome h2 {
+  margin-top: 10px;
+  font-size: var(--type-page-title);
+}
+.chat .prompt {
+  border: 1px solid var(--ui-divider);
+  background: var(--ui-surface-raised);
+  width: 100%;
+  text-align: left;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  margin-bottom: 7px;
+  border-radius: 10px;
+  color: var(--ui-text);
+}
+.prompt:hover {
+  border-color: var(--ui-success);
+}
+.exchange {
+  padding-top: 8px;
+}
+.exchange > p {
+  width: fit-content;
+  max-width: 88%;
+  margin-left: auto;
+  padding: 10px 14px;
+  color: var(--ui-text);
+  background: var(--studio-selection);
+  border-radius: 14px 14px 3px 14px;
+}
+.exchange > div {
+  padding: 12px 0;
+}
+.exchange a {
+  display: inline-flex;
+  color: var(--ui-link);
+  padding-inline: 0;
+}
+.chat form {
+  padding: 12px 16px 16px;
+  border-top: 1px solid var(--ui-divider);
+  display: grid;
+  gap: 9px;
+}
+.chat form > div {
+  padding: 5px 6px;
+  border-radius: 12px;
+  border: 1px solid var(--ui-control-border);
+  background: var(--ui-canvas);
+}
+.chat form > div:focus-within {
+  border-color: var(--studio-accent);
+}
+.chat input,
+.chat input:focus-visible {
+  flex: 1;
+  background: transparent;
+  outline: none;
+  box-shadow: none;
+  border: none;
+  padding: 6px 8px;
+  min-width: 0;
+}
+.chat .next {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50%;
+}
+.chat small {
+  font-size: var(--type-caption);
+  color: var(--ui-text-muted);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .drawer[open],
+  .lesson,
+  .exchange {
+    animation: slide 0.18s ease-out;
+  }
+  .track i {
+    transition: background 0.2s;
+  }
+}
+@keyframes slide {
+  from {
+    transform: translateY(5px);
+    opacity: 0.25;
+  }
+}
+@media (max-width: 600px) {
+  .drawer {
+    width: 100%;
+    height: min(680px, 96dvh);
+    inset: auto 0 0 0;
+    border-radius: 18px 18px 0 0;
+  }
+  .chat {
+    border-radius: inherit;
+  }
+  .card button,
+  .chat nav > *,
+  .chat header button {
+    min-height: 44px;
+  }
+  .chat nav > * {
+    padding-inline: 5px;
+  }
+  .chat nav {
+    flex-wrap: wrap;
+  }
+  .card {
+    padding: 10px 15px;
+  }
+  .chat input {
+    font-size: 16px;
+  }
+}

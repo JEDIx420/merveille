@@ -20,7 +20,7 @@ export default function Trash() {
         description="Restore removed tasks with their original details. Nothing is permanently deleted."
       />
       {error && <p role="alert">{error}</p>}
-      {!items.length && <p>No tasks in Trash.</p>}
+      {!items.length && <p data-tour="empty-trash">No tasks in Trash.</p>}
       {items.map((t) => (
         <article key={t.scope + t.id} className={ui.panel}>
           <strong>{t.title}</strong>

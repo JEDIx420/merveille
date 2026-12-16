@@ -1,11 +1,20 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button, readResponse } from "@/components/ui";
 import { useProject } from "@/components/project-context";
 import { useSession } from "@/components/session";
-import { formatBusinessDate } from "@/shared/config";
+import { businessDateISO, formatBusinessDate } from "@/shared/config";
 import { hasCapability } from "@/server/auth/principal";
-import { StudioSelect, ToolPopover } from "./view-controls";
+import {
+  ChevronDown,
+  CircleDashed,
+  CircleCheck,
+  LockKeyhole,
+  UsersRound,
+  Check,
+  Plus,
+} from "lucide-react";
+import { StudioSelect } from "./view-controls";
 import { taskTemplates, labels } from "@/shared/studio/definitions";
 import type { TaskRef } from "./task-panel";
 import type { TaskDraft } from "./task-draft";
@@ -28,6 +37,16 @@ export function TaskComposer({
   onCreated: (task: TaskRef) => void;
   onDirty?: (dirty: boolean) => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const [badDate, setBadDate] = useState(false);
+  const dateField = useRef<HTMLInputElement>(null);
+  const addAnother = useRef<HTMLButtonElement>(null);
+  const optionsButton = useRef<HTMLButtonElement>(null);
+  const detailsId = useId();
+  function closeOptions() {
+    setExpanded(false);
+    optionsButton.current?.focus();
+  }
   const [receipt, setReceipt] = useState(
     initial ? "Draft restored in this tab." : "",
   );
@@ -166,9 +185,31 @@ export function TaskComposer({
   const unavailablePerson =
     !!project && !!assignee && !people.some((p) => p.id === assignee);
   const invalidSelection = unavailableProject || unavailablePerson;
+  const selectedTemplate = taskTemplates.find((item) => item.name === template);
+  const checklistItems = checklist.split("\n").filter((v) => v.trim());
+  const additionalDetails = [
+    priority !== "MEDIUM" &&
+      priority[0] + priority.slice(1).toLowerCase() + " priority",
+    description.trim() && "Description",
+    template,
+    checklistItems.length &&
+      checklistItems.length +
+        " checklist item" +
+        (checklistItems.length === 1 ? "" : "s"),
+    ...(!project || manager ? selectedLabels : []),
+  ].filter(Boolean);
+  const disabled = busy || invalidSelection || !title.trim() || badDate;
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (submitting.current || invalidSelection) return;
+    if (dateField.current?.validity.badInput) {
+      setBadDate(true);
+      dateField.current.focus();
+      return;
+    }
+    if (submitting.current || disabled) return;
+    const again =
+      !!addAnother.current &&
+      (e.nativeEvent as SubmitEvent).submitter === addAnother.current;
     submitting.current = true;
     setBusy(true);
     setError("");
@@ -176,7 +217,7 @@ export function TaskComposer({
       title,
       priority,
       description,
-      checklist: checklist.split("\n").filter((v) => v.trim()),
+      checklist: checklistItems,
       labels: project && !manager ? [] : selectedLabels,
       template: template || undefined,
       parentTaskId,
@@ -211,6 +252,13 @@ export function TaskComposer({
           ? `${title} · Requested for ${people.find((p) => p.id === assignee)?.name || "manager assignment"}${due ? ` · ${formatBusinessDate(due)}` : ""}. Awaiting manager confirmation.`
           : `${title} · Created${assignee ? ` for ${people.find((p) => p.id === assignee)?.name || "selected person"}` : ""}.`,
       );
+      setExpanded(false);
+      // Rapid entry keeps only the chosen project. Standard creation retains
+      // the last person for users assigning consecutive work to one teammate.
+      if (again) {
+        setAssignee("");
+        requestAnimationFrame(() => input.current?.focus());
+      }
       setTitle("");
       setPersonChanged(false);
       setPriority("MEDIUM");
@@ -219,7 +267,6 @@ export function TaskComposer({
       setChecklist("");
       setTemplate("");
       setLabels([]);
-      // Keep the person for consecutive tasks in the same project.
       submission.current.key = "";
       window.dispatchEvent(new Event("workspace:changed"));
       onCreated({
@@ -236,33 +283,69 @@ export function TaskComposer({
   return (
     <form
       onSubmit={submit}
+      data-tour="task-compose"
+      noValidate
+      onKeyDown={(event) => {
+        if (
+          addAnother.current &&
+          event.key === "Enter" &&
+          (event.metaKey || event.ctrlKey) &&
+          !event.nativeEvent.isComposing
+        ) {
+          event.preventDefault();
+          if (!event.repeat && !disabled)
+            event.currentTarget.requestSubmit(addAnother.current);
+          return;
+        }
+        if (event.key === "Escape" && expanded && !event.defaultPrevented) {
+          event.preventDefault();
+          event.stopPropagation();
+          closeOptions();
+        }
+      }}
       className={styles.composer}
       aria-label={parentTaskId ? "Create subtask" : "Create task"}
     >
       {receipt && (
         <p role="status" className={styles.receipt}>
+          <CircleCheck size={15} aria-hidden="true" />
           {receipt}
         </p>
       )}
       <fieldset disabled={busy}>
-        <input
-          ref={input}
-          className={styles.title}
-          aria-label={parentTaskId ? "New subtask" : "Task name"}
-          placeholder={
-            parentTaskId ? "Add a subtask…" : "What needs to be done?"
-          }
-          value={title}
-          onChange={(e) => {
-            setReceipt("");
-            setTitle(e.target.value);
-          }}
-          required
-          maxLength={300}
-        />
-        <div className={styles.row}>
+        <div className={styles.titleLine}>
+          <CircleDashed size={18} aria-hidden="true" />
+          <input
+            ref={input}
+            className={styles.title}
+            aria-label={parentTaskId ? "New subtask" : "Task name"}
+            placeholder={
+              parentTaskId ? "Add a subtask…" : "What needs to be done?"
+            }
+            value={title}
+            onChange={(e) => {
+              setReceipt("");
+              setTitle(e.target.value);
+            }}
+            aria-required="true"
+            maxLength={300}
+          />
+          <span className={styles.visibility}>
+            {project ? (
+              <UsersRound size={14} aria-hidden="true" />
+            ) : (
+              <LockKeyhole size={13} aria-hidden="true" />
+            )}
+            {project ? "Project team" : "Only you"}
+          </span>
+        </div>
+        <div
+          className={styles.row}
+          data-project={!!project}
+          data-fixed={!!(projectId || parentTaskId)}
+        >
           {!projectId && !parentTaskId && (
-            <label>
+            <label className={styles.project}>
               Project
               <StudioSelect
                 aria-label="New task project"
@@ -293,9 +376,9 @@ export function TaskComposer({
               </StudioSelect>
             </label>
           )}
-          <label>
-            {project && !manager ? "Suggested assignee" : "Assignee"}
-            {project ? (
+          {project && (
+            <label>
+              {manager ? "Assignee" : "Suggested assignee"}
               <StudioSelect
                 aria-label={
                   manager ? "New task assignee" : "Suggested assignee"
@@ -327,129 +410,231 @@ export function TaskComposer({
                   </option>
                 ))}
               </StudioSelect>
-            ) : (
-              <span className={styles.private}>You · Private task</span>
-            )}
-          </label>
-          <label>
-            {project && !manager ? "Suggested due date" : "Due date"}
-            <input
-              aria-label="New task due date"
-              type="date"
-              value={due}
-              onChange={(e) => setDue(e.target.value)}
-            />
-          </label>
-          <ToolPopover label="More options">
-            <div className={styles.options}>
-              <label>
-                Priority
-                <StudioSelect
-                  aria-label="New task priority"
-                  value={priority}
-                  onChange={(e) => setPriority(e.target.value)}
-                >
-                  {["LOW", "MEDIUM", "HIGH", "URGENT"].map((p) => (
-                    <option key={p} value={p}>
-                      {p[0] + p.slice(1).toLowerCase()}
-                    </option>
-                  ))}
-                </StudioSelect>
-              </label>
-              <label>
-                Description
-                <textarea
-                  aria-label="New task description"
-                  rows={3}
-                  maxLength={10000}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                />
-              </label>
-              <label>
-                Checklist
-                <textarea
-                  aria-label="New task checklist"
-                  rows={3}
-                  placeholder="One item per line"
-                  value={checklist}
-                  onChange={(e) => setChecklist(e.target.value)}
-                />
-              </label>
-              <label>
-                Template
-                <StudioSelect
-                  aria-label="Task template"
-                  value={template}
-                  onChange={(e) => {
-                    setTemplate(e.target.value);
-                    if (!title)
-                      setTitle(
-                        taskTemplates.find((t) => t.name === e.target.value)
-                          ?.title || "",
-                      );
-                  }}
-                >
-                  <option value="">Blank task</option>
-                  {taskTemplates.map((t) => (
-                    <option key={t.name}>{t.name}</option>
-                  ))}
-                </StudioSelect>
-              </label>
-              {(!project || manager) && (
-                <fieldset>
-                  <legend>Labels</legend>
-                  {labels.map((l) => (
-                    <label className={styles.label} key={l}>
-                      <input
-                        type="checkbox"
-                        checked={selectedLabels.includes(l)}
-                        onChange={(e) =>
-                          setLabels(
-                            e.target.checked
-                              ? [...selectedLabels, l]
-                              : selectedLabels.filter((v) => v !== l),
-                          )
-                        }
-                      />
-                      {l}
-                    </label>
-                  ))}
-                </fieldset>
-              )}
-            </div>
-          </ToolPopover>
-          <Button
-            type="submit"
-            disabled={busy || invalidSelection || !title.trim()}
-          >
-            {busy
-              ? "Creating…"
-              : parentTaskId
-                ? "Add subtask"
-                : project && !manager
-                  ? "Request assignment"
-                  : "Create task"}
-          </Button>
-        </div>
-        <small className={styles.hint}>
-          {projectId && currentProject?.name && !parentTaskId && (
-            <strong>{currentProject.name} · </strong>
+            </label>
           )}
-          {project
-            ? manager
-              ? assignee
-                ? "Shared with the project team. The selected person owns this task."
-                : "Choose a person to assign now, or leave the task for manager review."
-              : "Shared with the project team. Your manager confirms assignment and deadline."
-            : parentTaskId
-              ? "This subtask stays private with its parent."
-              : loadingProjects || projectError
-                ? "Only you can see this task."
-                : projects.length
-                  ? "Only you can see this task. Choose a project to share it with the team."
-                  : "Only you can see this task. You need access to an active project to share work."}
-        </small>
+          <div className={styles.date}>
+            <label>
+              {project && !manager ? "Suggested due date" : "Due date"}
+              <input
+                aria-label="New task due date"
+                ref={dateField}
+                type="date"
+                value={due}
+                aria-invalid={badDate}
+                aria-describedby={
+                  badDate ? detailsId + "-date-error" : undefined
+                }
+                onInput={(e) => setBadDate(e.currentTarget.validity.badInput)}
+                onBlur={(e) => setBadDate(e.currentTarget.validity.badInput)}
+                onChange={(e) => setDue(e.target.value)}
+              />
+            </label>
+            <div className={styles.shortcuts}>
+              {[0, 1].map((days) => {
+                const date = businessDateISO(
+                  new Date(Date.now() + days * 86400000),
+                );
+                const label = days ? "Tomorrow" : "Today";
+                return (
+                  <button
+                    type="button"
+                    key={label}
+                    aria-label={"Set due date to " + label.toLowerCase()}
+                    title={formatBusinessDate(date)}
+                    aria-pressed={date === due}
+                    onClick={() => {
+                      setDue(date);
+                      setBadDate(false);
+                    }}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <div className={styles.actions}>
+            <button
+              type="button"
+              ref={optionsButton}
+              className={styles.toggle}
+              aria-label="More options"
+              aria-controls={detailsId}
+              aria-expanded={expanded}
+              data-state={expanded ? "open" : "closed"}
+              onClick={() => setExpanded(!expanded)}
+            >
+              More options <ChevronDown size={14} aria-hidden="true" />
+            </button>
+            <Button type="submit" disabled={disabled}>
+              <Plus size={15} aria-hidden="true" />
+              {busy
+                ? "Creating…"
+                : parentTaskId
+                  ? "Add subtask"
+                  : project && !manager
+                    ? "Request assignment"
+                    : "Create task"}
+            </Button>
+          </div>
+        </div>
+        {badDate && (
+          <p role="alert" id={detailsId + "-date-error"}>
+            Enter a complete date or clear the date field.
+          </p>
+        )}
+        {!expanded && !!additionalDetails.length && (
+          <button
+            type="button"
+            className={styles.detailSummary}
+            onClick={() => setExpanded(true)}
+          >
+            {additionalDetails.join(" · ")}
+          </button>
+        )}
+        {expanded && (
+          <div className={styles.options} id={detailsId}>
+            <label>
+              Template
+              <StudioSelect
+                aria-label="Task template"
+                value={template}
+                onChange={(e) => {
+                  const next = taskTemplates.find(
+                    (t) => t.name === e.target.value,
+                  );
+                  if (!title.trim() || title === selectedTemplate?.title)
+                    setTitle(next?.title || "");
+                  setTemplate(e.target.value);
+                  setReceipt("");
+                }}
+              >
+                <option value="">Blank task</option>
+                {taskTemplates.map((t) => (
+                  <option key={t.name}>{t.name}</option>
+                ))}
+              </StudioSelect>
+            </label>
+            <label>
+              Priority
+              <StudioSelect
+                aria-label="New task priority"
+                value={priority}
+                onChange={(e) => setPriority(e.target.value)}
+              >
+                {["LOW", "MEDIUM", "HIGH", "URGENT"].map((p) => (
+                  <option key={p} value={p}>
+                    {p[0] + p.slice(1).toLowerCase()}
+                  </option>
+                ))}
+              </StudioSelect>
+            </label>
+            {selectedTemplate && (
+              <div className={styles.preview}>
+                <strong>Included in this checklist</strong>
+                <ul>
+                  {selectedTemplate.checklist.map((step) => (
+                    <li key={step}>
+                      <Check size={13} aria-hidden="true" />
+                      {step}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <label>
+              Description
+              <textarea
+                aria-label="New task description"
+                placeholder="Add context or a link…"
+                rows={3}
+                maxLength={10000}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+            </label>
+            <label>
+              Checklist
+              <textarea
+                aria-label="New task checklist"
+                rows={3}
+                placeholder={
+                  template
+                    ? "Add extra items, one per line"
+                    : "One item per line"
+                }
+                value={checklist}
+                onChange={(e) => setChecklist(e.target.value)}
+              />
+            </label>
+            {(!project || manager) && (
+              <fieldset className={styles.labels}>
+                <legend>Labels</legend>
+                {labels.map((l) => (
+                  <label className={styles.label} key={l}>
+                    <input
+                      type="checkbox"
+                      checked={selectedLabels.includes(l)}
+                      onChange={(e) =>
+                        setLabels(
+                          e.target.checked
+                            ? [...selectedLabels, l]
+                            : selectedLabels.filter((v) => v !== l),
+                        )
+                      }
+                    />
+                    {l}
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            <button
+              className={styles.done}
+              type="button"
+              aria-label="Close More options"
+              onClick={closeOptions}
+            >
+              <Check size={15} aria-hidden="true" />
+              Hide details
+            </button>
+          </div>
+        )}
+        <div className={styles.footer}>
+          <small className={styles.hint}>
+            {projectId && currentProject?.name && !parentTaskId && (
+              <strong>{currentProject.name} · </strong>
+            )}
+            {project
+              ? manager
+                ? assignee
+                  ? "The selected person will be assigned directly."
+                  : "Choose a person to assign now, or leave the task for manager review."
+                : "Your project manager will confirm the person and due date."
+              : parentTaskId
+                ? "This subtask stays private with its parent."
+                : loadingProjects || projectError
+                  ? "Only you can see this task."
+                  : projects.length
+                    ? "Choose a project to share this task with the team."
+                    : "Only you can see this task. You need access to an active project to share work."}
+          </small>
+          {!parentTaskId && (
+            <button
+              type="submit"
+              className={styles.again}
+              ref={addAnother}
+              data-tour="task-another"
+              disabled={disabled}
+              aria-keyshortcuts="Control+Enter Meta+Enter"
+              title="Start another task with the same project (Ctrl or ⌘ + Enter)"
+            >
+              {project && !manager
+                ? "Request & add another"
+                : "Create & add another"}
+              <kbd aria-hidden="true">Ctrl / ⌘ ↵</kbd>
+            </button>
+          )}
+        </div>
         {projectError && (
           <p role="alert">
             Projects could not load.{" "}

@@ -7,233 +7,125 @@
 }
 .select select {
   appearance: none !important;
-  min-height: 36px !important;
+  min-height: var(--ui-control-height) !important;
+  min-width: 0;
   width: 100%;
-  padding: 7px 34px 7px 12px !important;
+  padding: 7px 34px 7px 11px !important;
   border: 1px solid var(--ui-divider) !important;
-  border-radius: 8px;
+  border-radius: var(--ui-radius-control);
   background: var(--ui-surface) !important;
   color: var(--ui-text);
-  font: inherit;
+  cursor: pointer;
+  font-family: inherit;
   font-size: var(--type-small);
+  font-weight: 400;
   line-height: 20px;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.select select:disabled {
+  color: var(--ui-text-muted);
+  cursor: default;
 }
 .select svg {
   position: absolute;
-  right: 12px;
+  right: 11px;
   pointer-events: none;
   color: var(--ui-text-muted);
 }
+.select select:hover:not(:disabled) {
+  border-color: var(--ui-control-border) !important;
+}
+.select select:focus-visible,
+.popover input:not([type="checkbox"]):focus-visible {
+  outline: 1px solid var(--studio-teal);
+  outline-offset: 0;
+  border-color: var(--studio-teal) !important;
+  box-shadow: none;
+}
+.select:focus-within > svg {
+  color: var(--studio-teal);
+}
+
+/* Enhanced desktop dropdowns retain native selection, semantics and typeahead.
+   Touch devices keep the OS picker. */
+@supports (appearance: base-select) {
+  @media (pointer: fine) {
+    .select select,
+    .select select::picker(select) {
+      appearance: base-select !important;
+    }
+    .select select::picker-icon {
+      display: none;
+    }
+    .select select::picker(select) {
+      min-width: anchor-size(width);
+      max-width: min(420px, calc(100vw - 24px));
+      width: max-content;
+      max-height: min(360px, 60dvh);
+      overflow: auto;
+      margin-block: 4px;
+      padding: 5px;
+      border: 1px solid var(--ui-divider);
+      border-radius: 12px;
+      color: var(--ui-text);
+      background: var(--ui-surface-raised);
+      box-shadow: var(--ui-shadow-menu);
+    }
+    .select select option {
+      min-height: 34px;
+      padding: 6px 10px;
+      font-size: var(--type-small);
+      line-height: 1.4;
+      justify-content: space-between;
+      gap: 12px;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .select select option::checkmark {
+      order: 1;
+      color: currentColor;
+    }
+    .select select option:checked {
+      color: var(--studio-teal);
+      background: var(--studio-teal-bg);
+      font-weight: 500;
+    }
+    .select select option:disabled {
+      color: var(--ui-text-muted);
+      cursor: default;
+    }
+    .select select option:hover:not(:checked, :disabled) {
+      background: var(--ui-surface-subtle);
+    }
+    .select select option:focus-visible {
+      outline-offset: -2px;
+    }
+    .select select:open + svg {
+      color: var(--studio-teal);
+      transform: rotate(180deg);
+    }
+  }
+}
 .trigger {
   display: inline-flex;
-  gap: 12px;
+  gap: 9px;
   align-items: center;
   justify-content: space-between;
-  min-height: 36px;
+  min-height: var(--ui-control-height);
   padding: 7px 12px;
   border: 1px solid var(--ui-divider);
-  border-radius: 8px;
+  border-radius: var(--ui-radius-control);
   background: var(--ui-surface);
   color: var(--ui-text);
   font-size: var(--type-small);
   white-space: nowrap;
 }
-.trigger:hover,
-.trigger[data-state="open"] {
-  background: var(--ui-surface-subtle);
-  border-color: var(--ui-text-muted);
-}
-.popover {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  width: 288px;
-  max-width: calc(100vw - 32px);
-  max-height: var(--radix-popover-content-available-height);
-  overflow: auto;
-  padding: 16px;
-  border: 1px solid var(--ui-divider);
-  border-radius: 12px;
-  background: var(--ui-surface);
-  color: var(--ui-text);
-  box-shadow: 0 12px 40px #0003;
-  z-index: 100;
-  animation: reveal 140ms ease-out;
-}
-.popover label {
-  font-size: var(--type-small);
-}
-.popover label > .select {
-  display: flex;
-  margin-top: 6px;
-}
-.heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: var(--type-small);
-}
-.heading button {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-}
-.heading button:hover {
-  background: var(--ui-surface-subtle);
-}
-@keyframes reveal {
-  from {
-    opacity: 0;
-    transform: translateY(-3px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .popover {
-    animation: none;
-  }
-}
-@media (max-width: 600px) {
-  .trigger,
-  .select select {
-    min-height: 44px !important;
-  }
-  .select select {
-    font-size: var(--type-card-title);
-  }
-  .heading button {
-    width: 44px;
-    height: 44px;
-  }
-}
-
-/* Menus open from their trigger, and reverse when dismissed. */
-.select select,
-.trigger {
-  transition:
-    background-color 160ms ease,
-    border-color 160ms ease,
-    box-shadow 160ms ease,
-    transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.select > svg,
-.trigger > svg {
-  transition:
-    transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    color 160ms ease;
-  transform-origin: center;
-}
-.select:focus-within > svg {
-  color: var(--studio-accent);
-}
-.trigger[data-state="open"] {
-  border-color: var(--studio-accent);
-  background: var(--studio-selection);
-}
-.trigger[data-state="open"] > svg {
-  transform: rotate(180deg);
-  color: var(--studio-accent);
-}
-.trigger:active:not(:disabled) {
-  transform: scale(0.98);
-}
-.popover {
-  animation: menuArrive 180ms cubic-bezier(0.16, 1, 0.3, 1);
-  transform-origin: var(--radix-popover-content-transform-origin);
-  overscroll-behavior: contain;
-}
-.popover[data-state="closed"] {
-  animation: menuLeave 100ms ease-in;
-}
-.heading button,
-.heading button > svg {
-  transition:
-    background-color 160ms ease,
-    transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.heading button:active {
-  transform: scale(0.94);
-}
-@media (hover: hover) and (pointer: fine) {
-  .heading button:hover > svg {
-    transform: rotate(90deg);
-  }
-}
-@keyframes menuArrive {
-  from {
-    opacity: 0;
-    transform: scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-@keyframes menuLeave {
-  from {
-    opacity: 1;
-    transform: scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: scale(0.985);
-  }
-}
-:global(html[data-motion="off"])
-  :is(
-    .popover,
-    .trigger,
-    .select > svg,
-    .trigger > svg,
-    .heading button,
-    .heading button > svg
-  ),
-:global(html[data-motion="reduced"])
-  :is(
-    .popover,
-    .trigger,
-    .select > svg,
-    .trigger > svg,
-    .heading button,
-    .heading button > svg
-  ) {
-  animation: none !important;
-  transition: none !important;
-}
-:global(html[data-motion="off"]) .heading button:hover > svg,
-:global(html[data-motion="reduced"]) .heading button:hover > svg,
-:global(html[data-motion="off"]) .trigger:active,
-:global(html[data-motion="reduced"]) .trigger:active,
-:global(html[data-motion="off"]) .heading button:active,
-:global(html[data-motion="reduced"]) .heading button:active {
-  transform: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .popover,
-  .trigger,
-  .select > svg,
-  .trigger > svg,
-  .heading button,
-  .heading button > svg {
-    animation: none !important;
-    transition: none !important;
-  }
-  .heading button:hover > svg,
-  .trigger:active,
-  .heading button:active {
-    transform: none !important;
-  }
-}
 .trigger[data-icon="true"] {
-  min-width: 34px;
-  min-height: 34px;
+  min-width: var(--ui-control-height);
   justify-content: center;
   padding: 6px 9px;
   gap: 7px;
@@ -241,25 +133,133 @@
   border-color: transparent;
   color: var(--ui-text-secondary);
 }
-.trigger[data-icon="true"]:is(:hover, [data-state="open"]) {
+.trigger:hover {
+  background: var(--ui-surface-subtle);
+  color: var(--ui-text);
+}
+.trigger[data-state="open"] {
+  background: var(--studio-teal-bg);
+  color: var(--studio-teal);
+}
+.trigger[data-icon="false"][data-state="open"] > svg {
+  transform: rotate(180deg);
+}
+
+.popover {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(320px, calc(100vw - 32px));
+  max-height: var(--radix-popover-content-available-height);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 16px 16px;
+  border: 1px solid var(--ui-divider);
+  border-radius: 14px;
   background: var(--ui-surface-raised);
   color: var(--ui-text);
-  transform: none;
-}
-.trigger[data-icon="true"] > svg {
-  transform: none;
-}
-.popover {
-  background: var(--ui-surface-raised);
   box-shadow: var(--ui-shadow-menu);
+  z-index: 100;
+  font-size: var(--type-small);
+  transform-origin: var(--radix-popover-content-transform-origin);
 }
 .popover > * {
   flex-shrink: 0;
   min-width: 0;
 }
-@media (pointer: coarse), (max-width: 700px) {
-  .trigger[data-icon="true"] {
-    min-width: 44px;
-    min-height: 44px;
+.popover > label:has(> .select) {
+  display: grid;
+  grid-template-columns: minmax(72px, 0.9fr) minmax(0, 1.7fr);
+  align-items: center;
+  gap: 8px;
+  font-size: var(--type-small);
+  color: var(--ui-text-secondary);
+}
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  border-bottom: 1px solid var(--ui-divider);
+  background: var(--ui-surface-raised);
+  padding-block: 10px;
+}
+.heading > svg {
+  color: var(--studio-teal);
+}
+.heading strong {
+  font-size: var(--type-body);
+  font-weight: 600;
+}
+.heading button {
+  display: grid;
+  place-items: center;
+  margin-inline-start: auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  color: var(--ui-text-secondary);
+}
+.heading button:hover {
+  background: var(--ui-surface-subtle);
+}
+@media (max-width: 700px), (pointer: coarse) {
+  .select select {
+    font-size: var(--type-input-mobile);
+  }
+  .heading button {
+    width: 44px;
+    height: 44px;
+  }
+  .heading {
+    padding-block: 4px;
+  }
+  .popover {
+    width: calc(100vw - 32px);
+    max-width: 380px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :global(html[data-motion="full"]) .popover {
+    animation: menuArrive 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  :global(html[data-motion="full"]) .popover[data-state="closed"] {
+    animation: menuLeave 90ms ease-in;
+  }
+  :global(html[data-motion="full"])
+    :is(
+      .trigger,
+      .select select,
+      .select svg,
+      .trigger > svg,
+      .heading button
+    ) {
+    transition:
+      background-color 150ms ease,
+      color 150ms ease,
+      border-color 150ms ease,
+      transform 160ms ease;
+  }
+}
+@keyframes menuArrive {
+  from {
+    opacity: 0;
+    transform: scale(0.975) translateY(-2px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes menuLeave {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.99);
   }
 }

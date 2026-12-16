@@ -1,104 +1,273 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Check,
+  ChevronRight,
+  Clock3,
+  Copy,
+  Eye,
+  LockKeyhole,
+  Play,
+  Plus,
+} from "lucide-react";
 import {
   Button,
-  Field,
   Dialog,
-  readResponse,
+  ErrorState,
+  Field,
   LoadingState,
   PageHeader,
+  readResponse,
+  useFeedback,
 } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { hasCapability } from "@/server/auth/principal";
+import { formatBusinessDate, formatBusinessTimestamp } from "@/shared/config";
+import { type RuleDefinition } from "@/shared/studio/definitions";
 import {
-  RuleDefinition,
-  ruleTemplates,
-  ruleSentence,
-  labels,
-} from "@/shared/studio/definitions";
-import styles from "./workspace.module.css";
-import routine from "./automations.module.css";
-import { Play, Workflow, Check, Clock3 } from "lucide-react";
+  dueLabel,
+  manualEligible,
+  privateTemplates,
+  projectTemplates,
+  studioExamples,
+  type RoutineTemplate,
+} from "./routine-templates";
+import {
+  Outcomes,
+  RuleEditor,
+  type Member,
+  type Simulation,
+} from "./rule-editor";
 import { TaskLink } from "./task-panel";
-import { businessDateISO, formatBusinessDate, formatBusinessTimestamp } from "@/shared/config";
+import styles from "./workspace.module.css";
+import s from "./automations.module.css";
+
+type Rule = {
+  id: string;
+  name: string;
+  state: string;
+  revision: number;
+  definition: RuleDefinition;
+  published_revision: number | null;
+  liveSentence: string | null;
+  next_run_at: number | null;
+};
+type Run = {
+  id: string;
+  rule_id: string;
+  status: string;
+  created_at: number;
+  detail: string;
+  source_key: string;
+};
+type Library = {
+  rules: Rule[];
+  runs: Run[];
+  executionEnabled: boolean;
+  aiDraftingEnabled: boolean;
+  manualRoutinesEnabled?: boolean;
+};
+type Receipt = { tasks: { id: string; title: string; dueDate: string }[] };
 const runStatus = (status: string) =>
-  ({OK:"Completed", BLOCKED:"Blocked", FAILED:"Needs attention", PENDING:"Queued"} as Record<string,string>)[status] || status.toLowerCase();
+  (
+    ({
+      OK: "Completed",
+      BLOCKED: "Blocked",
+      FAILED: "Needs attention",
+      PENDING: "Queued",
+    }) as Record<string, string>
+  )[status] || status.toLowerCase();
+const blank = (): RuleDefinition => ({
+  version: 1,
+  trigger: "WEEKLY",
+  weekday: 1,
+  hour: 9,
+  condition: {},
+  actions: [{ type: "CREATE_TASK", title: "", dueDays: 0 }],
+});
+
+function Templates({
+  templates,
+  choose,
+  compact = false,
+}: {
+  templates: RoutineTemplate[];
+  choose: (template: RoutineTemplate) => void;
+  compact?: boolean;
+}) {
+  return (
+    <div className={compact ? s.compact : s.library}>
+      {templates.map((t) => (
+        <button key={t.id} onClick={() => choose(t)} type="button">
+          <t.icon size={20} strokeWidth={1.65} aria-hidden />
+          <span>
+            <strong>{t.name}</strong>
+            <small>{t.description}</small>
+          </span>
+          <ChevronRight size={15} aria-hidden />
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function Automations({ projectId }: { projectId?: string }) {
   const { principal } = useSession();
-  const manager = !projectId || hasCapability(principal, "MANAGER", projectId);
-  const [data, setData] = useState<any>(null),
+  const feedback = useFeedback();
+  const project = !!projectId;
+  const manager = !project || hasCapability(principal, "MANAGER", projectId);
+  const [data, setData] = useState<Library | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [open, setOpen] = useState(false),
-    [editing, setEditing] = useState<any>(null),
+    [editing, setEditing] = useState<Rule | null>(null),
     [name, setName] = useState(""),
-    [definition, setDefinition] = useState<RuleDefinition>(
-      structuredClone(ruleTemplates[0].definition),
-    ),
-    [simulation, setSimulation] = useState<any>(null),
-    [members, setMembers] = useState<any[]>([]),
+    [definition, setDefinition] = useState<RuleDefinition>(blank),
+    [simulation, setSimulation] = useState<Simulation | null>(null),
+    [members, setMembers] = useState<Member[]>([]),
+    [participantError, setParticipantError] = useState(""),
     [mode, setMode] = useState("TEMPLATE"),
     [prompt, setPrompt] = useState(""),
-    [generic, setGeneric] = useState(false);
-  const [runTarget, setRunTarget] = useState<any>(null), [runReceipt, setRunReceipt] = useState<any>(null);
+    [generic, setGeneric] = useState(false),
+    [saved, setSaved] = useState(""),
+    [dirty, setDirty] = useState(false);
+  const [runTarget, setRunTarget] = useState<Rule | null>(null),
+    [runReceipt, setRunReceipt] = useState<Receipt | null>(null);
   const manualRequest = useRef("");
   const submittingManual = useRef(false);
-  const manualReady = (row: any) => !projectId && row.state !== "PAUSED" && row.definition.trigger === "WEEKLY" && row.definition.actions.every((a: any) => a.type === "CREATE_TASK" && (!a.assigneeId || a.assigneeId === principal?.id));
-  function prepareRun(row: any) {
+  const result = useRef<HTMLDivElement>(null);
+  const receipt = useRef<HTMLElement>(null);
+  const templates = project ? projectTemplates : privateTemplates;
+  const isManual = (def: RuleDefinition) =>
+    !project &&
+    data?.manualRoutinesEnabled !== false &&
+    manualEligible(def, principal?.id);
+  const manual = isManual(definition);
+  const enabled = !!data?.executionEnabled;
+  const invalidAction = definition.actions.some(
+    (a) =>
+      !a.title.trim() ||
+      !Number.isInteger(a.dueDays) ||
+      a.dueDays < 0 ||
+      a.dueDays > 90,
+  );
+  const needsPerson =
+    project &&
+    definition.actions.some((a) => a.type === "CREATE_TASK" && !a.assigneeId);
+  function prepareRun(row: Rule) {
     manualRequest.current = crypto.randomUUID();
-    setRunTarget(row); setError("");
+    setRunTarget(row);
+    setError("");
+    setSaved("");
   }
   async function runNow() {
     if (!runTarget || submittingManual.current) return;
-    submittingManual.current = true; setBusy(true); setError("");
+    submittingManual.current = true;
+    setBusy(true);
+    setError("");
     try {
-      const receipt = await readResponse(await fetch("/api/automations", {
-        method:"POST", headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({operation:"run_now",id:runTarget.id,expectedRevision:runTarget.revision,requestKey:manualRequest.current}),
-      }));
-      setRunReceipt(receipt); setRunTarget(null); manualRequest.current = "";
+      const receipt = await readResponse(
+        await fetch("/api/automations", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            operation: "run_now",
+            id: runTarget.id,
+            expectedRevision: runTarget.revision,
+            requestKey: manualRequest.current,
+          }),
+        }),
+      );
+      setRunReceipt(receipt);
+      setRunTarget(null);
+      manualRequest.current = "";
       window.dispatchEvent(new Event("workspace:changed"));
       await load();
-    } catch(e: any) { setError(e.message); }
-    finally { submittingManual.current=false; setBusy(false); }
-  }
-  async function load() {
-    try {
-      setData(
-        await readResponse(
-          await fetch(
-            `/api/automations${projectId ? `?projectId=${encodeURIComponent(projectId)}` : ""}`,
-          ),
-        ),
-      );
-      setError("");
     } catch (e: any) {
       setError(e.message);
+    } finally {
+      submittingManual.current = false;
+      setBusy(false);
+    }
+  }
+  async function load(signal?: AbortSignal) {
+    try {
+      const response = await readResponse(
+        await fetch(
+          `/api/automations${projectId ? `?projectId=${encodeURIComponent(projectId)}` : ""}`,
+          { signal },
+        ),
+      );
+      if (signal?.aborted) return;
+      setData(response);
+      setError("");
+    } catch (e: any) {
+      if (!signal?.aborted) setError(e.message);
     }
   }
   useEffect(() => {
-    load();
-    if (projectId)
-      fetch(`/api/projects/${projectId}/participants`)
+    const c = new AbortController();
+    load(c.signal);
+    if (projectId) {
+      fetch(`/api/projects/${projectId}/participants`, { signal: c.signal })
         .then(readResponse)
-        .then((d) =>
-          setMembers(
-            (d.participants || []).filter((m: any) =>
-              m.roles?.some((r: string) =>
-                ["MANAGER", "STAFF", "TEAM_MEMBER"].includes(r),
+        .then((d) => {
+          if (!c.signal.aborted)
+            setMembers(
+              (d.participants || []).filter((member: { roles: string[] }) =>
+                member.roles?.some((role) =>
+                  ["MANAGER", "STAFF", "TEAM_MEMBER"].includes(role),
+                ),
               ),
-            ),
-          ),
-        )
-        .catch(() => {});
+            );
+        })
+        .catch(() => {
+          if (!c.signal.aborted)
+            setParticipantError(
+              "Couldn’t load the project team. Reload this page before choosing an assignee.",
+            );
+        });
+    } else {
+      const url = new URL(window.location.href);
+      const starter = privateTemplates.find(
+        (t) => t.id === url.searchParams.get("template"),
+      );
+      if (starter) {
+        edit(undefined, starter);
+        url.searchParams.delete("template");
+        window.history.replaceState(window.history.state, "", url);
+      }
+    }
+    return () => c.abort();
   }, [projectId]);
+  useEffect(() => {
+    if (simulation) {
+      result.current?.focus({ preventScroll: true });
+      result.current?.scrollIntoView({ block: "center" });
+    }
+  }, [simulation]);
+  useEffect(() => {
+    if (runReceipt) receipt.current?.focus();
+  }, [runReceipt]);
+
   function update(d: RuleDefinition) {
     setDefinition(d);
     setSimulation(null);
+    setError("");
+    setDirty(true);
   }
-  async function command(operation: string, row?: any) {
+  async function command(
+    operation: "save" | "pause" | "publish" | "simulate",
+    row?: Rule,
+  ) {
+    if (busy) return;
     setBusy(true);
     setError("");
+    setSaved("");
+    const target = row || editing;
     try {
       const d = await readResponse(
         await fetch("/api/automations", {
@@ -107,20 +276,23 @@ export function Automations({ projectId }: { projectId?: string }) {
           body: JSON.stringify({
             operation,
             projectId,
-            ...(row || editing
-              ? {
-                  id: (row || editing).id,
-                  expectedRevision: (row || editing).revision,
-                }
+            ...(target
+              ? { id: target.id, expectedRevision: target.revision }
               : {}),
-            name,
-            definition,
+            ...(operation !== "pause" ? { name, definition } : {}),
           }),
         }),
       );
       if (operation === "simulate") setSimulation(d);
       else {
         setOpen(false);
+        setDirty(false);
+        if (operation === "save")
+          setSaved(
+            manual
+              ? "Routine saved. Choose Run now to review the tasks before creating them."
+              : "Draft saved. Test it at any time from Edit.",
+          );
         await load();
       }
     } catch (e: any) {
@@ -129,18 +301,42 @@ export function Automations({ projectId }: { projectId?: string }) {
       setBusy(false);
     }
   }
-  function edit(row?: any) {
-    setMode(row ? "BUILD" : "TEMPLATE");
-    setEditing(row || null);
-    setName(row?.name || "");
+  function edit(row?: Rule, starter?: RoutineTemplate, copy = false) {
+    setMode(row || starter ? "BUILD" : "TEMPLATE");
+    setEditing(copy ? null : row || null);
+    setName(
+      copy
+        ? ("Copy of " + row?.name).slice(0, 100)
+        : row?.name || starter?.name || "",
+    );
     setDefinition(
-      structuredClone(row?.definition || ruleTemplates[0].definition),
+      structuredClone(row?.definition || starter?.definition || blank()),
     );
     setSimulation(null);
     setOpen(true);
     setError("");
+    setPrompt("");
+    setGeneric(false);
+    setSaved("");
+    setDirty(false);
+  }
+  async function confirmDiscard() {
+    return !dirty || (await feedback.confirm("Discard your unsaved changes?"));
+  }
+  async function selectTemplate(t: RoutineTemplate) {
+    if (!(await confirmDiscard())) return;
+    setMode("BUILD");
+    setName(t.name);
+    update(structuredClone(t.definition));
   }
   async function generate() {
+    if (
+      !data?.aiDraftingEnabled ||
+      !generic ||
+      busy ||
+      !(await confirmDiscard())
+    )
+      return;
     setBusy(true);
     try {
       const d = await readResponse(
@@ -159,151 +355,363 @@ export function Automations({ projectId }: { projectId?: string }) {
       setBusy(false);
     }
   }
+  const createLabel = project ? "Create rule" : "New routine";
+  const editLabel = project ? "Edit rule" : "Edit routine";
+  const saveLabel = manual
+    ? editing?.state === "PAUSED"
+      ? "Save & resume manual use"
+      : "Save routine"
+    : "Save draft";
+  const canPublish = enabled && manager;
+  const subtitle = project
+    ? enabled
+      ? "Test a handoff before the project manager publishes it."
+      : "Try rules on project work and save drafts for team review. Automatic runs are off."
+    : "Create up to three private tasks at once. Each run starts with your confirmation.";
   return (
-    <section className={styles.workspace}>
-      <PageHeader title="Automations" description={projectId ? "Project rules · Draft and test" : "My routines · Private to you"} actions={<Button onClick={() => edit()}>Create rule</Button>} />
-      <div className={routine.intro}>
-        <Workflow size={23} aria-hidden="true" />
-        <div><strong>No AI key needed</strong><p>{projectId ? "Choose a template, select a teammate and test it against project work." : "Save a weekly task template and choose Run now whenever you need those tasks."}</p></div>
-      </div>
-      {runReceipt && <section className={routine.receipt} aria-label="Manual routine result" role="status"><strong><Check size={17} aria-hidden="true" />{runReceipt.tasks.length} private {runReceipt.tasks.length===1?"task created":"tasks created"}</strong><p>{runReceipt.notice}</p><div>{runReceipt.tasks.map((t:any)=><TaskLink key={t.id} href={`/waiting?personalTaskId=${encodeURIComponent(t.id)}`}>{t.title} · {formatBusinessDate(t.dueDate)}</TaskLink>)}</div><button type="button" onClick={()=>setRunReceipt(null)}>Dismiss result</button></section>}
-      {error && !open && (
-        <p role="alert" className={styles.error}>
-          {error}
-        </p>
-      )}
-      {data && !data.executionEnabled && (
-        <p className={styles.notice}>
-          {projectId ? "Testing previews the result. Project rules do not run automatically." : "Only Run now creates tasks. Schedules and automatic triggers are off."}
-        </p>
-      )}
-      {!data && !error ? (
-        <LoadingState />
-      ) : data?.rules.length ? (
-        <div className={styles.stack}>
-          {data.rules.map((r: any) => {
-            const latest = data.runs?.find((run: any) => run.rule_id === r.id);
-            return (
-            <article className={styles.ruleCard} key={r.id}>
-              <div>
-                <div className={routine.cardHeading}><h3>{r.name}</h3><span className={routine.badge}>{r.state === "PAUSED" ? "Paused" : manualReady(r) ? "Ready to run manually" : r.state === "ACTIVE" ? (data.executionEnabled ? "Scheduled" : "Schedule off") : "Draft"}</span></div>
-                <p>
-                  {r.state === "ACTIVE" && r.published_revision !== r.revision
-                    ? `Live: ${r.liveSentence}`
-                    : r.sentence}
-                </p>
-                {r.published_revision &&
-                  r.published_revision !== r.revision && (
-                    <p className={styles.muted}>Draft: {r.sentence}</p>
-                  )}
-                <small className={styles.muted}>
-                  Revision {r.revision}
-                  {r.published_revision
-                    ? ` · live v${r.published_revision}`
-                    : ""}
-                  {data.executionEnabled && r.next_run_at
-                    ? ` · next ${new Date(r.next_run_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST`
-                    : ""}
-                </small>
-                {latest && <div className={routine.latest}><Clock3 size={14} aria-hidden="true" />
-                  Last run · {formatBusinessTimestamp(latest.created_at)} · {runStatus(latest.status)}
-                </div>}
-              </div>
-              <div className={styles.inline}>
-                {manualReady(r) && <Button disabled={busy} onClick={()=>prepareRun(r)}><Play size={14} aria-hidden="true" />Run now</Button>}
-                <Button secondary onClick={() => edit(r)}>
-                  {r.state === "PAUSED" && !projectId ? "Edit & resume" : "Edit"}
-                </Button>
-                {manager && (r.state === "ACTIVE" || (!projectId && r.state === "DRAFT")) && (
-                  <Button
-                    secondary
-                    disabled={busy}
-                    onClick={() => command("pause", r)}
-                  >
-                    Pause
-                  </Button>
-                )}
-              </div>
-            </article>
-          );})}
-        </div>
-      ) : (
-        <div className={styles.ruleCard}>
-          <div>
-            <h2>Start with one useful routine</h2>
-            <p className={styles.muted}>
-              {projectId ? "Start with a reminder or coordination handoff. Your manager controls scheduled publication." : "Save a site-review routine and create its private tasks with Run now. Templates and the builder work without AI."}
-            </p>
-          </div>
-        </div>
-      )}
-      {data?.runs.length > 0 && (
-        <div className={styles.stack}>
-          <h2>Recent activity</h2>
-          {data.runs.map((r: any) => (
-            <div key={r.id} className={styles.ruleCard}>
-              <div>
-                <strong>
-                  {data.rules.find((v: any) => v.id === r.rule_id)?.name}
-                </strong>
-                <p>{r.detail}</p>
-                <small>
-                  {formatBusinessTimestamp(r.created_at)} · {r.source_key?.startsWith("manual:") ? "Run now · " : ""}
-                  {runStatus(r.status)}
-                </small>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-      {runTarget && <Dialog title="Create private tasks now?" onClose={()=>{if(!busy)setRunTarget(null);}}><div className={routine.preview}><p>This runs <strong>{runTarget.name}</strong> once for you. It creates {runTarget.definition.actions.length} private {runTarget.definition.actions.length===1?"task":"tasks"} and leaves the weekly schedule off.</p><ol>{runTarget.definition.actions.map((a:any,i:number)=>{const d=new Date(`${businessDateISO()}T12:00:00Z`);d.setUTCDate(d.getUTCDate()+a.dueDays);return <li key={i}><strong>{a.title}</strong><span>Due {formatBusinessDate(d)}</span></li>;})}</ol>{error&&<p role="alert" className={styles.error}>{error}</p>}<div className={styles.inline}><Button disabled={busy} onClick={runNow}>{busy?"Creating tasks…":"Create private tasks"}</Button><Button secondary disabled={busy} onClick={()=>setRunTarget(null)}>Cancel</Button></div></div></Dialog>}
-      {open && (
-        <Dialog
-          title={editing ? "Edit rule" : "Create a rule"}
-          onClose={() => {
-            if (!busy) setOpen(false);
-          }}
+    <section className={s.hub}>
+      <Link href="/automations" className={s.back}>
+        <ArrowLeft size={14} aria-hidden />
+        Automations
+      </Link>
+      <PageHeader
+        title={project ? "Project rules" : "My routines"}
+        description={subtitle}
+        actions={
+          data && (
+            <Button
+              data-tour="create-rule"
+              disabled={busy}
+              onClick={() => edit()}
+            >
+              <Plus size={16} aria-hidden />
+              {createLabel}
+            </Button>
+          )
+        }
+      />
+      {runReceipt && (
+        <section
+          ref={receipt}
+          tabIndex={-1}
+          className={s.receipt}
+          aria-label="Manual routine result"
+          role="status"
         >
-          <div className={styles.stack}>
-            <div className={styles.tabs}>
-              {[
-                ["TEMPLATE", "Use a template"],
-                ["AI", "Describe a rule"],
-                ["BUILD", "Build a rule"],
-              ].map(([v, l]) => (
-                <button
-                  aria-pressed={mode === v}
-                  key={v}
-                  onClick={() => setMode(v)}
-                >
-                  {l}
-                </button>
-              ))}
+          <strong>
+            <Check size={17} aria-hidden />
+            {runReceipt.tasks.length} private{" "}
+            {runReceipt.tasks.length === 1 ? "task created" : "tasks created"}
+          </strong>
+          <div>
+            {runReceipt.tasks.map((t) => (
+              <TaskLink
+                key={t.id}
+                href={`/waiting?personalTaskId=${encodeURIComponent(t.id)}`}
+              >
+                {t.title} · {formatBusinessDate(t.dueDate)}
+                <ArrowUpRight size={14} aria-hidden />
+              </TaskLink>
+            ))}
+          </div>
+          <button type="button" onClick={() => setRunReceipt(null)}>
+            Dismiss result
+          </button>
+        </section>
+      )}
+      {error && !open && !runTarget && (
+        <ErrorState message={error} retry={() => load()} />
+      )}
+      {!data && !error && (
+        <LoadingState label="Loading saved workflows…" variant="cards" />
+      )}
+      {data && (
+        <>
+          {saved && (
+            <p className={s.saved} role="status">
+              <Check size={16} aria-hidden />
+              {saved}
+            </p>
+          )}
+          {data.rules.length > 0 && (
+            <section data-tour="saved-rules" className={s.group}>
+              <h2>{project ? "Saved rules" : "Saved routines"}</h2>
+              {data.rules.map((row) => {
+                const latest = data.runs.find((run) => run.rule_id === row.id);
+                const active = row.state === "ACTIVE" && enabled;
+                const paused = row.state === "PAUSED";
+                const ready = !paused && isManual(row.definition);
+                const newerDraft =
+                  row.published_revision &&
+                  row.published_revision !== row.revision;
+                return (
+                  <article key={row.id} className={s.rule}>
+                    <div className={s.row}>
+                      <div className={s.title}>
+                        <h3>{row.name}</h3>
+                        <span data-ready={active || ready}>
+                          {paused
+                            ? "Paused"
+                            : active
+                              ? "Published"
+                              : ready
+                                ? "Ready to run"
+                                : "Draft"}
+                        </span>
+                      </div>
+                      <div className={s.actions}>
+                        {ready && (
+                          <Button
+                            disabled={busy}
+                            onClick={() => prepareRun(row)}
+                          >
+                            <Play size={14} aria-hidden />
+                            Run now
+                          </Button>
+                        )}
+                        <Button
+                          secondary
+                          disabled={busy}
+                          onClick={() => edit(row)}
+                        >
+                          {paused && !project ? "Edit & resume" : "Edit"}
+                        </Button>
+                        <Button
+                          secondary
+                          disabled={busy}
+                          onClick={() => edit(row, undefined, true)}
+                        >
+                          <Copy aria-hidden size={14} />
+                          Duplicate
+                        </Button>
+                        {manager &&
+                          (row.state === "ACTIVE" ||
+                            (!project && row.state === "DRAFT")) && (
+                            <Button
+                              secondary
+                              disabled={busy}
+                              onClick={() => command("pause", row)}
+                            >
+                              Pause
+                            </Button>
+                          )}
+                      </div>
+                    </div>
+                    {newerDraft && (
+                      <p>
+                        {active ? "Published" : "Last published"} v
+                        {row.published_revision} · {row.liveSentence}
+                      </p>
+                    )}
+                    {newerDraft && <strong>Current draft</strong>}
+                    <Outcomes
+                      definition={row.definition}
+                      manual={isManual(row.definition) && !active}
+                      members={members}
+                      project={project}
+                    />
+                    <div className={s.meta}>
+                      <span>Revision {row.revision}</span>
+                      {active && row.next_run_at && (
+                        <span>
+                          Next run · {formatBusinessTimestamp(row.next_run_at)}{" "}
+                          IST
+                        </span>
+                      )}
+                      {latest && (
+                        <span>
+                          <Clock3 size={13} aria-hidden />
+                          Last run ·{" "}
+                          {formatBusinessTimestamp(latest.created_at)} ·{" "}
+                          {runStatus(latest.status)}
+                        </span>
+                      )}
+                      {!active && !ready && !paused && (
+                        <span>Open Edit to test this draft</span>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </section>
+          )}
+          <section className={s.group} data-tour="rule-library">
+            <div className={s.row}>
+              <h2>
+                {project ? "Project templates" : "Private task templates"}
+              </h2>
+              <button className={s.link} onClick={() => edit()} disabled={busy}>
+                All templates
+                <ChevronRight size={14} aria-hidden />
+              </button>
             </div>
-            {mode === "TEMPLATE" && (
-              <div className={styles.templateGrid}>
-                {ruleTemplates.filter(t=>projectId || t.definition.trigger!=="DRAWING_RELEASED").map((t) => (
-                  <button
-                    key={t.name}
-                    className={styles.templateCard}
-                    onClick={() => {
-                      setName(t.name);
-                      update(structuredClone(t.definition));
-                      setMode("BUILD");
-                    }}
-                  >
-                    <strong>{t.name}</strong>
-                    <span>{ruleSentence(t.definition)}</span>
-                  </button>
+            <Templates
+              compact
+              templates={templates.slice(0, 3)}
+              choose={(t) => edit(undefined, t)}
+            />
+          </section>
+          {data.runs.length > 0 && (
+            <section className={s.group}>
+              <h2>Recent activity</h2>
+              <div>
+                {data.runs.map((run) => (
+                  <div key={run.id} className={s.history}>
+                    <Clock3 size={15} aria-hidden />
+                    <div>
+                      <strong>
+                        {data.rules.find((v) => v.id === run.rule_id)?.name}
+                      </strong>
+                      <p>{run.detail}</p>
+                    </div>
+                    <div>
+                      <strong>
+                        {run.source_key?.startsWith("manual:")
+                          ? "Run now · "
+                          : ""}
+                        {runStatus(run.status)}
+                      </strong>
+                      <p>{formatBusinessTimestamp(run.created_at)}</p>
+                    </div>
+                  </div>
                 ))}
               </div>
+            </section>
+          )}
+        </>
+      )}
+      {runTarget && (
+        <Dialog
+          title="Create private tasks now?"
+          onClose={() => {
+            if (!busy) {
+              setError("");
+              setRunTarget(null);
+            }
+          }}
+        >
+          <div className={s.stack}>
+            <p>
+              Running <strong>{runTarget.name}</strong> once creates{" "}
+              {runTarget.definition.actions.length} private{" "}
+              {runTarget.definition.actions.length === 1 ? "task" : "tasks"} in
+              My Tasks.
+            </p>
+            <ol className={s.confirm}>
+              {runTarget.definition.actions.map((a, i) => (
+                <li key={i}>
+                  <strong>{a.title}</strong>
+                  <span>{dueLabel(a.dueDays)}</span>
+                </li>
+              ))}
+            </ol>
+            {error && (
+              <p role="alert" className={styles.error}>
+                {error}
+              </p>
             )}
-            {mode === "AI" && !data?.aiDraftingEnabled ? <div className={routine.aiOptional}><Clock3 size={21} aria-hidden="true" /><h2>AI drafting is optional</h2><p>Gemini is not connected yet. Templates and the builder create real saved rules today. Private weekly task routines can also be run manually.</p><Button onClick={()=>setMode("BUILD")}>Continue without AI</Button></div> : mode === "AI" ? (
+            <div className={s.actions}>
+              <Button disabled={busy} onClick={runNow}>
+                {busy ? "Creating tasks…" : "Create private tasks"}
+              </Button>
+              <Button
+                secondary
+                disabled={busy}
+                onClick={() => {
+                  setError("");
+                  setRunTarget(null);
+                }}
+              >
+                Cancel
+              </Button>
+            </div>
+          </div>
+        </Dialog>
+      )}
+      {open && data && (
+        <Dialog
+          title={editing ? editLabel : createLabel}
+          onClose={async () => {
+            if (!busy && (await confirmDiscard())) {
+              setError("");
+              setOpen(false);
+            }
+          }}
+        >
+          <fieldset className={s.form} disabled={busy}>
+            <div className={s.switcher}>
+              <button
+                type="button"
+                aria-pressed={mode === "TEMPLATE"}
+                onClick={() => setMode("TEMPLATE")}
+              >
+                Templates
+              </button>
+              <button
+                type="button"
+                aria-pressed={mode === "BUILD"}
+                onClick={() => setMode("BUILD")}
+              >
+                {project ? "Build a rule" : "Build a routine"}
+              </button>
+              {data.aiDraftingEnabled && (
+                <button
+                  type="button"
+                  aria-pressed={mode === "AI"}
+                  onClick={() => setMode("AI")}
+                >
+                  Describe a rule
+                </button>
+              )}
+            </div>
+            {mode === "TEMPLATE" ? (
               <>
-                <p className={styles.muted}>
-                  Describe a generic workflow. Do not include actual names,
-                  company details, addresses, task text or documents. Choose
-                  real people and projects in the builder afterward.
+                <h3>
+                  {project
+                    ? "Test a project workflow"
+                    : "Run a private task set"}
+                </h3>
+                <Templates
+                  templates={
+                    project
+                      ? templates
+                      : templates.filter(
+                          (t) =>
+                            !studioExamples.includes(t) &&
+                            isManual(t.definition),
+                        )
+                  }
+                  choose={selectTemplate}
+                />
+                {!project && (
+                  <>
+                    <h3>Studio examples</h3>
+                    <Templates
+                      templates={studioExamples}
+                      choose={selectTemplate}
+                    />
+                    <h3>{enabled ? "Task events" : "Drafts for testing"}</h3>
+                    {!enabled && (
+                      <p className={s.hint}>
+                        Explore what would happen when a task changes. Automatic
+                        runs are off.
+                      </p>
+                    )}
+                    <Templates
+                      templates={templates.filter(
+                        (t) => !isManual(t.definition),
+                      )}
+                      choose={selectTemplate}
+                    />
+                  </>
+                )}
+              </>
+            ) : mode === "AI" && data.aiDraftingEnabled ? (
+              <>
+                <p className={s.hint}>
+                  Describe a generic workflow. Leave out actual names, company
+                  details, addresses, task text and documents. Select people in
+                  the builder afterward.
                 </p>
                 <Field label="Text sent to Gemini">
                   <textarea
@@ -322,7 +730,7 @@ export function Automations({ projectId }: { projectId?: string }) {
                     checked={generic}
                     onChange={(e) => setGeneric(e.target.checked)}
                   />
-                  I reviewed this text; it contains only a generic workflow.
+                  I reviewed this text and it contains only a generic workflow.
                 </label>
                 <Button
                   disabled={busy || !generic || !prompt.trim()}
@@ -331,314 +739,107 @@ export function Automations({ projectId }: { projectId?: string }) {
                   Generate draft
                 </Button>
               </>
-            ) : mode==="BUILD" ? (
+            ) : (
               <>
-                <Field label="Rule name">
+                <Field label={project ? "Rule name" : "Routine name"}>
                   <input
                     maxLength={100}
                     value={name}
-                    onChange={(e) => setName(e.target.value)}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      setDirty(true);
+                    }}
+                    placeholder={
+                      project
+                        ? "e.g. Review after release"
+                        : "e.g. Monday site visit"
+                    }
                   />
                 </Field>
-                <Field label="When">
-                  <select
-                    value={definition.trigger}
-                    onChange={(e) =>
-                      update({
-                        ...definition,
-                        trigger: e.target.value as RuleDefinition["trigger"],
-                      })
-                    }
-                  >
-                    {[
-                      ["WEEKLY", "Every week"],
-                      ["TASK_COMPLETED", "A task is completed"],
-                      ["DUE_SOON", "A task is due in two days"],
-                      ["OVERDUE", "A task becomes overdue"],
-                      ...(projectId
-                        ? [["DRAWING_RELEASED", "A drawing is released"]]
-                        : []),
-                    ].map(([v, l]) => (
-                      <option key={v} value={v}>
-                        {l}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-                {definition.trigger === "WEEKLY" && (
-                  <div className={styles.inline}>
-                    <Field label="Day">
-                      <select
-                        value={definition.weekday}
-                        onChange={(e) =>
-                          update({
-                            ...definition,
-                            weekday: Number(e.target.value),
-                          })
-                        }
-                      >
-                        {[
-                          "Sunday",
-                          "Monday",
-                          "Tuesday",
-                          "Wednesday",
-                          "Thursday",
-                          "Friday",
-                          "Saturday",
-                        ].map((d, i) => (
-                          <option key={d} value={i}>
-                            {d}
-                          </option>
-                        ))}
-                      </select>
-                    </Field>
-                    <Field label="Hour (IST)">
-                      <input
-                        type="number"
-                        min={0}
-                        max={23}
-                        value={definition.hour}
-                        onChange={(e) =>
-                          update({
-                            ...definition,
-                            hour: Number(e.target.value),
-                          })
-                        }
-                      />
-                    </Field>
-                  </div>
+                <RuleEditor
+                  definition={definition}
+                  update={update}
+                  members={members}
+                  project={project}
+                  manual={manual}
+                  enabled={enabled}
+                  participantError={participantError}
+                />
+                <div
+                  ref={result}
+                  tabIndex={-1}
+                  role="status"
+                  className={s.result}
+                >
+                  {simulation && (
+                    <Outcomes
+                      definition={definition}
+                      manual={manual}
+                      members={members}
+                      project={project}
+                      preview
+                      simulation={simulation}
+                    />
+                  )}
+                </div>
+                {needsPerson && (
+                  <p className={s.hint}>
+                    Choose someone for each task to test this rule. You can
+                    still save a draft.
+                  </p>
                 )}
-                {!["WEEKLY", "DRAWING_RELEASED"].includes(
-                  definition.trigger,
-                ) && (
-                  <Field label="Only tasks with label">
-                    <select
-                      value={definition.condition.label || ""}
-                      onChange={(e) =>
-                        update({
-                          ...definition,
-                          condition: e.target.value
-                            ? { label: e.target.value }
-                            : {},
-                        })
-                      }
-                    >
-                      <option value="">Any label</option>
-                      {labels.map((l) => (
-                        <option key={l}>{l}</option>
-                      ))}
-                    </select>
-                  </Field>
+                {invalidAction && (
+                  <p className={s.hint}>
+                    Give each action a title and enter a whole number of days
+                    from 0 to 90.
+                  </p>
                 )}
-                {definition.actions.map((a, i) => (
-                  <fieldset key={i} className={styles.actionGroup}>
-                    <legend>Then {i + 1}</legend>
-                    <Field label="Action">
-                      <select
-                        value={a.type}
-                        onChange={(e) =>
-                          update({
-                            ...definition,
-                            actions: definition.actions.map((v, j) =>
-                              j === i
-                                ? {
-                                    ...v,
-                                    type: e.target.value as typeof a.type,
-                                  }
-                                : v,
-                            ),
-                          })
-                        }
-                      >
-                        <option value="CREATE_TASK">Create a task</option>
-                        <option value="REMIND">
-                          Send an internal reminder
-                        </option>
-                        {!["WEEKLY", "DRAWING_RELEASED"].includes(
-                          definition.trigger,
-                        ) && <option value="LABEL">Add a task label</option>}
-                      </select>
-                    </Field>
-                    <Field
-                      label={
-                        a.type === "REMIND" ? "Reminder text" : "Task title"
-                      }
-                    >
-                      <input
-                        maxLength={300}
-                        value={a.title}
-                        onChange={(e) =>
-                          update({
-                            ...definition,
-                            actions: definition.actions.map((v, j) =>
-                              j === i ? { ...v, title: e.target.value } : v,
-                            ),
-                          })
-                        }
-                      />
-                    </Field>
-                    {projectId && a.type !== "LABEL" && (
-                      <Field
-                        label={
-                          a.type === "CREATE_TASK" ? "Assign to" : "Notify"
-                        }
-                      >
-                        <select
-                          value={a.assigneeId || ""}
-                          onChange={(e) =>
-                            update({
-                              ...definition,
-                              actions: definition.actions.map((v, j) =>
-                                j === i
-                                  ? {
-                                      ...v,
-                                      assigneeId: e.target.value || undefined,
-                                    }
-                                  : v,
-                              ),
-                            })
-                          }
-                        >
-                          <option value="">
-                            {a.type === "CREATE_TASK"
-                              ? "Choose a person"
-                              : "Task assignee, or rule author"}
-                          </option>
-                          {members.map((m) => (
-                            <option key={m.id} value={m.id}>
-                              {m.name}
-                            </option>
-                          ))}
-                        </select>
-                      </Field>
-                    )}
-                    {a.type === "CREATE_TASK" && (
-                      <Field label="Due in days">
-                        <input
-                          type="number"
-                          min={0}
-                          max={90}
-                          value={a.dueDays}
-                          onChange={(e) =>
-                            update({
-                              ...definition,
-                              actions: definition.actions.map((v, j) =>
-                                j === i
-                                  ? { ...v, dueDays: Number(e.target.value) }
-                                  : v,
-                              ),
-                            })
-                          }
-                        />
-                      </Field>
-                    )}
-                    {a.type === "LABEL" && (
-                      <Field label="Label">
-                        <select
-                          value={a.label || ""}
-                          onChange={(e) =>
-                            update({
-                              ...definition,
-                              actions: definition.actions.map((v, j) =>
-                                j === i ? { ...v, label: e.target.value } : v,
-                              ),
-                            })
-                          }
-                        >
-                          <option value="">Choose label</option>
-                          {labels.map((l) => (
-                            <option key={l}>{l}</option>
-                          ))}
-                        </select>
-                      </Field>
-                    )}
-                    {definition.actions.length > 1 && (
-                      <Button
-                        secondary
-                        onClick={() =>
-                          update({
-                            ...definition,
-                            actions: definition.actions.filter(
-                              (_, j) => j !== i,
-                            ),
-                          })
-                        }
-                      >
-                        Remove action
-                      </Button>
-                    )}
-                  </fieldset>
-                ))}
-                {definition.actions.length < 3 && (
+                {manual && (
+                  <p className={s.modeInfo}>
+                    <LockKeyhole size={15} aria-hidden />
+                    Save first, then choose Run now to create the tasks. Only
+                    you can see them.
+                  </p>
+                )}
+                <div className={s.footer}>
                   <Button
                     secondary
-                    onClick={() =>
-                      update({
-                        ...definition,
-                        actions: [
-                          ...definition.actions,
-                          {
-                            type: "REMIND",
-                            title: "Follow up on this task",
-                            dueDays: 0,
-                          },
-                        ],
-                      })
-                    }
-                  >
-                    Add action
-                  </Button>
-                )}
-                <p className={styles.notice}>{ruleSentence(definition)}</p>
-                {simulation && (
-                  <div role="status" className={styles.notice}>
-                    <strong>
-                      Preview: {simulation.matches.length} matching samples
-                    </strong>
-                    {simulation.matches.map((m: any) => (
-                      <p key={m.key}>{m.title}</p>
-                    ))}
-                    <p>{simulation.notice}</p>
-                  </div>
-                )}
-                <div className={styles.inline}>
-                  <Button
-                    secondary
-                    disabled={busy}
+                    disabled={busy || invalidAction || needsPerson}
                     onClick={() => command("simulate")}
                   >
-                    Test rule
+                    <Eye size={15} aria-hidden />
+                    {manual ? "Preview tasks" : "Test rule"}
                   </Button>
                   <Button
-                    secondary
-                    disabled={busy || !name.trim()}
+                    secondary={canPublish}
+                    disabled={busy || invalidAction || !name.trim()}
                     onClick={() => command("save")}
                   >
-                    {editing?.state === "PAUSED" && !projectId ? "Save & resume manual use" : "Save draft"}
+                    {saveLabel}
                   </Button>
-                  {manager && (
+                  {canPublish && (
                     <Button
-                      disabled={busy || !simulation || !data?.executionEnabled}
+                      disabled={
+                        busy ||
+                        !name.trim() ||
+                        !simulation ||
+                        invalidAction ||
+                        needsPerson
+                      }
                       onClick={() => command("publish")}
                     >
                       Publish rule
                     </Button>
                   )}
                 </div>
-                <p className={styles.muted}>
-                  {projectId
-                    ? "Project managers publish routine actions. Approvals and publication remain human decisions."
-                    : "Only your private tasks and reminders are affected."}{" "}
-                  {data?.executionEnabled ? "Schedules are checked every 15 minutes." : "Saving a draft never starts a background schedule."}
-                </p>
               </>
-            ) : null}
+            )}
             {error && (
               <p role="alert" className={styles.error}>
                 {error}
               </p>
             )}
-          </div>
+          </fieldset>
         </Dialog>
       )}
     </section>

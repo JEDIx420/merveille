@@ -73,3 +73,6 @@
   .open,.read,.listHeading button { min-height:44px; }
   .item { padding:16px; }
 }
+.headerActions { flex-wrap:wrap; }
+.headerActions button[data-tour] {display:inline-flex;align-items:center;gap:8px;font-size:var(--type-small)}
+@media(max-width:600px){.headerActions button[data-tour] {order:1;width:100%;justify-content:center;min-height:44px}}

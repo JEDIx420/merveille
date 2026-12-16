@@ -1,6 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
+import * as Popover from "@radix-ui/react-popover";
+import { StudioSelect } from "./workspace/view-controls";
 import { ScrollStrip } from "./ui/scroll-strip";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -21,7 +24,14 @@ import {
   Zap,
   ChevronDown,
   BookOpen,
+  MessageCircleQuestion,
   CircleHelp,
+  Files,
+  HardHat,
+  SwatchBook,
+  ScrollText,
+  ListChecks,
+  Check,
   Search,
 } from "lucide-react";
 import { contextualHelp } from "@/shared/help-context";
@@ -43,6 +53,17 @@ import { AppearanceControl } from "./experience/controls";
 import { TaskPanelProvider } from "./workspace/task-panel";
 import { FavoriteProjects } from "./workspace/favorites";
 import { ProjectContext } from "./project-context";
+const GuidePanel = dynamic(() => import("@/features/guides/guide-panel"), {
+  ssr: false,
+});
+const sectionIcons: Record<string, typeof Files> = {
+  snags: HardHat,
+  finance: Wallet,
+  selections: SwatchBook,
+  permits: ScrollText,
+  changes: ListChecks,
+  documents: Files,
+};
 function Brand() {
   return (
     <>
@@ -67,6 +88,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const { principal, loading, error, refresh } = useSession();
   const [open, setOpen] = useState(false);
+  const guidePath = useRef(path);
+  const [guide, setGuide] = useState<"ask" | "tour" | null>(null);
+  useEffect(() => {
+    if (!principal) return;
+    if (guidePath.current !== path) {
+      setGuide(null);
+      guidePath.current = path;
+    }
+    const ask = () => setGuide("ask");
+    const tour = () => setGuide("tour");
+    const url = new URL(location.href);
+    const start = url.searchParams.get("tour") === "start";
+    if (start) {
+      url.searchParams.delete("tour");
+      window.history.replaceState(window.history.state, "", url);
+      tour();
+    }
+    window.addEventListener("workspace:ask", ask);
+    window.addEventListener("workspace:tour", tour);
+    return () => {
+      window.removeEventListener("workspace:ask", ask);
+      window.removeEventListener("workspace:tour", tour);
+    };
+  }, [path, principal?.id]);
   const [collapsed, setCollapsed] = useState(false);
   useEffect(() => {
     try {
@@ -363,6 +408,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </Link>
               <div className={styles.mobileActions}>
                 <button
+                  type="button"
+                  aria-label="Ask help"
+                  data-tour="ask"
+                  onClick={() => setGuide("ask")}
+                >
+                  <MessageCircleQuestion size={19} aria-hidden />
+                </button>
+                <button
                   aria-label="Search workspace"
                   onClick={() =>
                     window.dispatchEvent(new Event("workspace:search"))
@@ -420,8 +473,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   aria-label="Help for this page"
                 >
                   <CircleHelp size={18} aria-hidden="true" />
-                  Help
+                  Guide
                 </Link>
+                <button
+                  type="button"
+                  data-tour="ask"
+                  className={styles.ask}
+                  onClick={() => setGuide("ask")}
+                >
+                  <MessageCircleQuestion size={16} aria-hidden />
+                  Ask help
+                </button>
               </div>
             </header>
             <main className={styles.content} id="main-content">
@@ -431,6 +493,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </main>
           </div>
         </div>
+        {guide && (
+          <GuidePanel
+            key={principal.id + guide}
+            mode={guide}
+            user={principal}
+            path={path}
+            onClose={() => setGuide(null)}
+            onTour={() => setGuide("tour")}
+          />
+        )}
       </TaskPanelProvider>
     </FeedbackProvider>
   );
@@ -445,16 +517,6 @@ export function ProjectShell({
   const path = usePathname();
   const router = useRouter();
   const { principal, readWorkspace } = useSession();
-  const more = useRef<HTMLDetailsElement>(null);
-  useEffect(() => {
-    if (more.current) more.current.open = false;
-    const dismiss = (event: PointerEvent) => {
-      if (more.current?.open && !more.current.contains(event.target as Node))
-        more.current.open = false;
-    };
-    document.addEventListener("pointerdown", dismiss);
-    return () => document.removeEventListener("pointerdown", dismiss);
-  }, [path]);
   const [project, setProject] = useState<any>(null);
   const [attempt, retry] = useState(0);
   const [projects, setProjects] = useState<any[]>([]);
@@ -568,7 +630,9 @@ export function ProjectShell({
           {projects.length > 1 && (
             <label className={styles.projectSelect}>
               <span className="sr-only">Switch project</span>
-              <select
+              <StudioSelect
+                aria-label="Switch project"
+                title={project.name}
                 value={projectId}
                 onChange={(e) =>
                   router.push(`/projects/${e.target.value}/overview`)
@@ -579,7 +643,7 @@ export function ProjectShell({
                     {p.name}
                   </option>
                 ))}
-              </select>
+              </StudioSelect>
             </label>
           )}
         </div>
@@ -618,39 +682,44 @@ export function ProjectShell({
                 </Link>
               ))}
           </ScrollStrip>
-          <details
-            ref={more}
-            className={styles.more}
-            onKeyDown={(event) => {
-              if (event.key === "Escape" && more.current?.open) {
-                more.current.open = false;
-                more.current.querySelector("summary")?.focus();
-              }
-            }}
-          >
-            <summary>
+          <Popover.Root key={path}>
+            <Popover.Trigger className={styles.more} data-tour="project-more">
               {sections.some(
                 ([slug]) =>
                   !primary.includes(slug) && path.endsWith("/" + slug),
               ) && <span className={styles.activeDot} />}
-              More <ChevronDown size={14} aria-hidden="true" />
-            </summary>
-            <div>
-              {sections
-                .filter(([slug]) => !primary.includes(slug))
-                .map(([slug, label]) => (
-                  <Link
-                    key={slug}
-                    aria-current={
-                      path.endsWith("/" + slug) ? "page" : undefined
-                    }
-                    href={`/projects/${projectId}/${slug}`}
-                  >
-                    {slug === "finance" ? "Commercial history" : label}
-                  </Link>
-                ))}
-            </div>
-          </details>
+              More <ChevronDown size={14} aria-hidden />
+            </Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Content
+                className={styles.moreList}
+                aria-label="More project sections"
+                align="end"
+                sideOffset={7}
+                collisionPadding={12}
+              >
+                <strong>Project resources</strong>
+                {sections
+                  .filter(([slug]) => !primary.includes(slug))
+                  .map(([slug, label]) => {
+                    const Icon = sectionIcons[slug] || Files;
+                    const current = path.endsWith("/" + slug);
+                    return (
+                      <Popover.Close asChild key={slug}>
+                        <Link
+                          aria-current={current ? "page" : undefined}
+                          href={`/projects/${projectId}/${slug}`}
+                        >
+                          <Icon size={16} aria-hidden />{" "}
+                          {slug === "finance" ? "Commercial history" : label}
+                          {current && <Check size={14} aria-hidden />}
+                        </Link>
+                      </Popover.Close>
+                    );
+                  })}
+              </Popover.Content>
+            </Popover.Portal>
+          </Popover.Root>
         </nav>
       </section>
       {children}

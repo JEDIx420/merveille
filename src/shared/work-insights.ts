@@ -85,9 +85,12 @@ export function buildWorkInsights(tasks: InsightTask[], today: string) {
   };
   const attentionRank = (task: InsightTask) => {
     const i = details.get(task)!;
-    return i.overdue ? 0 : task.status === "BLOCKED" ? 1 : i.review ? 2 : task.dueDate === today ? 3 : i.pending ? 4 : 5;
+    return i.overdue ? 0 : task.status === "BLOCKED" ? 1 : task.dueDate === today ? 2
+      : task.unblocksCount && !task.waitingDependencies && !i.pending ? 3
+      : i.review ? 4 : i.pending ? 5 : 6;
   };
   const sorted = [...open].sort((a, b) => attentionRank(a) - attentionRank(b)
+    || Number(pastRequest(b, today)) - Number(pastRequest(a, today))
     || (priorityOrder[a.priority || "MEDIUM"] ?? 2) - (priorityOrder[b.priority || "MEDIUM"] ?? 2)
     || (a.dueDate || "9999").localeCompare(b.dueDate || "9999")
     || a.title.localeCompare(b.title));
@@ -140,4 +143,27 @@ export function decisionGroups(tasks: InsightTask[], today: string) {
     groups.set(key, group);
   }
   return Array.from(groups.values());
+}
+
+/** Schedule segments form a partition. In particular, a proposed date never fills a confirmed slot. */
+export const scheduleLabels = {
+  DATED: "Confirmed dates",
+  UNDATED: "No date yet",
+  PROPOSED: "Owner requested",
+  MISSING: "No owner proposed",
+};
+export type ScheduleKey = keyof typeof scheduleLabels;
+export function scheduleKey(task: InsightTask): ScheduleKey {
+  if (task.status === "PENDING_ASSIGNMENT")
+    return task.proposedAssigneeName ? "PROPOSED" : "MISSING";
+  return task.dueDate ? "DATED" : "UNDATED";
+}
+export function scheduleCounts(open: InsightTask[]) {
+  const counts = { DATED: 0, UNDATED: 0, PROPOSED: 0, MISSING: 0 };
+  for (const task of open) counts[scheduleKey(task)]++;
+  return counts;
+}
+
+export function pastRequest(task: InsightTask, today: string) {
+  return task.status === "PENDING_ASSIGNMENT" && !!task.proposedDueDate && task.proposedDueDate < today;
 }

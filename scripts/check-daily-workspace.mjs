@@ -54,6 +54,66 @@ try {
   const m = await pageFor("manager");
   await m.goto(base + "/waiting");
   await m.getByRole("button", { name: "Add task", exact: true }).click();
+  const title = m.getByLabel("Task name", { exact: true });
+  await title.press("Enter");
+  check(
+    "Empty task titles keep focus without a native validation tooltip",
+    (await title.evaluate(
+      (input) =>
+        input === document.activeElement &&
+        !input.validationMessage &&
+        input.getAttribute("aria-required") === "true",
+    )) &&
+      (await m
+        .getByRole("button", { name: "Create task", exact: true })
+        .isDisabled()),
+  );
+  await m.getByRole("button", { name: "Set due date to tomorrow" }).click();
+  const tomorrow = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Asia/Kolkata",
+  }).format(Date.now() + 86400000);
+  check(
+    "Tomorrow uses the studio calendar",
+    (await m.getByLabel("New task due date", { exact: true }).inputValue()) ===
+      tomorrow,
+  );
+  await m.getByRole("button", { name: "More options", exact: true }).click();
+  await m
+    .getByLabel("Task template", { exact: true })
+    .selectOption("Site visit");
+  check(
+    "Template title and real checklist are previewed in the task editor",
+    (await title.inputValue()) === "Weekly site review" &&
+      (await m
+        .getByText("Review site observations", { exact: true })
+        .isVisible()),
+  );
+  await title.fill("Daily project task");
+  await m.getByLabel("Task template", { exact: true }).selectOption("");
+  check(
+    "Changing the template keeps a custom title",
+    (await title.inputValue()) === "Daily project task",
+  );
+  await m
+    .getByRole("button", { name: "Close More options", exact: true })
+    .click();
+  const picker = m.getByLabel("New task project", { exact: true });
+  if (
+    await picker.evaluate(
+      (el) => getComputedStyle(el).appearance === "base-select",
+    )
+  ) {
+    await picker.click();
+    await m.locator("select:open").waitFor();
+    await m.keyboard.press("Escape");
+    await m.locator("select:open").waitFor({ state: "hidden" });
+    check(
+      "Escape only closes the open project picker",
+      (await title.isVisible()) &&
+        !(await m.locator("dialog[open]").count()) &&
+        (await title.inputValue()) === "Daily project task",
+    );
+  }
   await m
     .getByLabel("New task project", { exact: true })
     .selectOption("journey_project");
@@ -76,6 +136,21 @@ try {
     "Project choice remains selected after creation",
     (await m.getByLabel("New task project", { exact: true }).inputValue()) ===
       "journey_project",
+  );
+  const editLabel = "Edit assignee for Daily project task";
+  await m.getByRole("button", { name: editLabel, exact: true }).click();
+  const menu = m.getByRole("dialog", { name: editLabel, exact: true });
+  await menu.getByLabel("Priority", { exact: true }).selectOption("HIGH");
+  await menu.getByRole("button", { name: "Save change", exact: true }).click();
+  await menu.waitFor({ state: "hidden" });
+  check(
+    "Manager can change priority in the assignment menu without losing the assignee",
+    (await api("manager", "/checks")).data.tasks.some(
+      (t) =>
+        t.title === "Daily project task" &&
+        t.priority === "HIGH" &&
+        t.assignee_user_id === "journey_staff",
+    ),
   );
   await m
     .getByRole("button", { name: "Daily project task", exact: true })
@@ -253,6 +328,19 @@ try {
       return data.some((v, i) => i % 4 === 3 && v > 0);
     }),
   );
+  check(
+    "The completion accent stays anchored to its confirmation",
+    await s.locator("[data-celebration] canvas").evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      const mark = el.parentElement.getBoundingClientRect();
+      return (
+        rect.width <= 140 &&
+        Math.abs(rect.left + rect.width / 2 - (mark.left + mark.width / 2)) <
+          1 &&
+        getComputedStyle(el).pointerEvents === "none"
+      );
+    }),
+  );
   await s.screenshot({ path: out + "/actual-particles.png" });
   await s
     .getByRole("button", { name: "Private daily task", exact: true })
@@ -261,9 +349,38 @@ try {
     .getByRole("dialog")
     .getByText("Task actions", { exact: true })
     .click();
+  await s.evaluate(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (url) => {
+          window.copied = url;
+        },
+      },
+    }),
+  );
+  await s.getByRole("button", { name: "Copy task link", exact: true }).click();
+  await s
+    .getByText("Link copied. This task stays private.", { exact: true })
+    .waitFor();
+  check(
+    "Private task link only contains its task ID",
+    await s.evaluate(() => {
+      const link = new URL(window.copied);
+      return (
+        link.pathname === "/waiting" &&
+        !!link.searchParams.get("personalTaskId") &&
+        [...link.searchParams.keys()].length === 1
+      );
+    }),
+  );
   await s.getByRole("button", { name: "Move to Trash", exact: true }).click();
   // Repository confirmation dialog uses the shared accessible feedback provider.
   await s.getByRole("button", { name: "Confirm", exact: true }).click();
+  // The menu and task panel can both be present during the exit animation.
+  for (const name of ["Task actions", "Private daily task"]) {
+    await s.getByRole("dialog", { name, exact: true }).waitFor({ state: "hidden" });
+  }
   await s.getByRole("dialog").waitFor({ state: "hidden" });
   check(
     "Task can move to recoverable Trash",
@@ -328,6 +445,58 @@ try {
     "Reduced real completion renders a quiet confirmation without particles",
     (await s.locator("canvas").count()) === 0,
   );
+  for (const actor of ["manager", "admin"]) {
+    const p = await pageFor(actor);
+    await p.goto(base + "/waiting");
+    await p.getByRole("button", { name: "Add task", exact: true }).click();
+    const title = "Check gate " + actor;
+    const taskName = p.getByLabel("Task name", { exact: true });
+    const member = p.getByLabel(
+      actor === "manager" ? "New task assignee" : "Suggested assignee",
+      { exact: true },
+    );
+    const project = p.getByLabel("New task project", { exact: true });
+    const date = p.getByLabel("New task due date", { exact: true });
+    await taskName.fill(title);
+    await project.selectOption("journey_project");
+    await member.selectOption("journey_staff");
+    await date.fill("2026-12-20");
+    if (actor === "manager") {
+      await taskName.press("Control+Enter");
+      await p.keyboard.press("Control+Enter");
+    } else {
+      await p
+        .getByRole("button", { name: "Request & add another", exact: true })
+        .click();
+    }
+    await p.waitForFunction(
+      () =>
+        document.activeElement?.getAttribute("aria-label") === "Task name" &&
+        !document.activeElement.value,
+    );
+    const tasks = (await api("manager", "/checks")).data.tasks.filter(
+      (t) => t.title === title,
+    );
+    check(
+      actor +
+        " rapid entry creates only one task using role-specific authority",
+      tasks.length === 1 &&
+        (actor === "manager"
+          ? tasks[0].assignee_user_id === "journey_staff"
+          : tasks[0].status === "PENDING_ASSIGNMENT" &&
+            !tasks[0].assignee_user_id &&
+            tasks[0].proposed_assignee_user_id === "journey_staff"),
+    );
+    check(
+      actor + " rapid entry keeps the project and starts a fresh draft",
+      (await taskName.inputValue()) === "" &&
+        (await member.inputValue()) === "" &&
+        (await date.inputValue()) === "" &&
+        (await project.inputValue()) === "journey_project" &&
+        (await taskName.evaluate((el) => document.activeElement === el)),
+    );
+    await p.context().close();
+  }
   const a = await pageFor("admin");
   await a.goto(base + "/projects/new");
   await a.getByLabel("Project name", { exact: true }).fill("Daily new studio");

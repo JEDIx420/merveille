@@ -84,6 +84,7 @@ export default function Profile() {
           help="Quiet, silent effects. Motion follows your device preferences."
         >
           <select
+            data-tour="feedback-level"
             value={appearance.celebrations}
             onChange={(e) =>
               save({

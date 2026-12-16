@@ -1,0 +1,144 @@
+.summary {
+  container-type: inline-size;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--ui-divider);
+  background: var(--ui-surface);
+  border-radius: var(--ui-radius);
+  font-variant-numeric: tabular-nums;
+}
+.heading,
+.progress,
+.buttons button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.heading {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.heading h2 {
+  font-size: var(--type-body);
+  font-weight: 580;
+  line-height: 1.45;
+}
+.progress,
+.summary p {
+  color: var(--ui-text-muted);
+  font-size: var(--type-caption);
+}
+.summary p {
+  margin-top: 8px;
+}
+.progress progress {
+  border: 0;
+  height: 5px;
+  width: clamp(60px, 14cqi, 140px);
+  border-radius: 5px;
+  overflow: hidden;
+  accent-color: var(--studio-teal);
+  background: var(--ui-divider);
+}
+.progress progress::-webkit-progress-bar {
+  background: var(--ui-divider);
+}
+.progress progress::-webkit-progress-value {
+  background: var(--studio-teal);
+}
+.buttons {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+.buttons button {
+  --tone: var(--studio-teal);
+  border: 1px solid transparent;
+  border-radius: 9px;
+  min-height: 44px;
+  text-align: left;
+  padding: 8px 10px;
+  font-size: var(--type-small);
+  gap: 8px;
+  color: var(--ui-text-secondary);
+}
+.buttons strong {
+  margin-left: auto;
+  color: var(--ui-text);
+  font-weight: 600;
+  font-size: var(--type-card-title);
+}
+.buttons svg {
+  flex: none;
+  color: var(--tone);
+}
+.buttons [data-view="LATE"] {
+  --tone: var(--ui-danger);
+}
+.buttons [data-view="WEEK"] {
+  --tone: var(--studio-sky);
+}
+.buttons [data-view="UNDATED"] {
+  --tone: var(--ui-warning);
+}
+.buttons [data-view="DRAFT"] {
+  --tone: var(--studio-lavender);
+}
+.buttons button:disabled {
+  cursor: default;
+  color: var(--ui-text-muted);
+  opacity: 1;
+}
+.buttons button:disabled :is(svg, strong) {
+  color: inherit;
+  font-weight: 400;
+}
+.buttons button:enabled:hover {
+  background: var(--ui-surface-subtle);
+}
+.buttons button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--tone) 10%, transparent);
+  color: var(--tone);
+  border-color: color-mix(in srgb, var(--tone) 25%, transparent);
+  font-weight: 580;
+}
+.buttons button[aria-pressed="true"] strong {
+  color: inherit;
+}
+@container (max-width:970px) {
+  .buttons {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container (max-width:500px) {
+  .buttons {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .buttons button {
+    padding: 6px;
+    gap: 5px;
+    font-size: var(--type-caption);
+  }
+  .heading {
+    gap: 4px;
+  }
+}
+@container (max-width:305px) {
+  .buttons svg {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  .summary {
+    padding: 10px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-motion="full"] .buttons button {
+    transition:
+      background-color 160ms ease,
+      border-color 160ms ease;
+  }
+}

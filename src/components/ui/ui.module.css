@@ -253,8 +253,10 @@
   padding: 20px 24px;
   border-bottom: 1px solid var(--ui-divider);
 }
+.dialogHeader > button { flex: none; white-space: nowrap; }
 .dialogHeader h2 {
-  margin: 0;
+  min-width: 0;
+  margin: 0 10px 0 0;
   font-size: var(--type-section-title);
 }
 .dialogBody {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addCalendarDays, buildWorkInsights, taskInsight, type InsightTask } from "@/shared/work-insights";
+import { addCalendarDays, buildWorkInsights, pastRequest, scheduleCounts, taskInsight, type InsightTask } from "@/shared/work-insights";
 const task = (id: string, patch: Partial<InsightTask> = {}): InsightTask => ({ id, scope: "PROJECT", title: id, status: "TODO", projectId: "p1", projectName: "Fictional project", dueDate: null, assigneeName: "Fictional designer", ...patch });
 describe("actionable work briefing", () => {
   it("names prerequisite decisions and surfaces unlocks separately from reminder states",()=>{
@@ -40,5 +40,35 @@ describe("actionable work briefing", () => {
     expect(report.open.map(t => t.id)).toEqual(["late", "blocked", "upcoming"]);
     expect(taskInsight(overdue, "2026-12-01")).toMatchObject({ daysLate: 2, description: "Review the material sample.", reason: "2 days overdue. Update progress or discuss the deadline." });
     expect(taskInsight(task("blocked", { status: "BLOCKED", blockerReason: "Waiting for\n site measurements" }), "2026-12-01").reason).toBe("Blocked: Waiting for site measurements");
+  });
+});
+
+describe("Planning by schedule", () => {
+  const today = "2026-12-16";
+  const pending = { status: "PENDING_ASSIGNMENT", managerName: "Fictional manager" };
+  it("assigns each open task to exactly one segment without using proposed dates as deadlines", () => {
+    const items = [
+      task("request", { ...pending, proposedAssigneeName: "Designer", proposedDueDate: "2026-12-01" }),
+      task("owner needed", pending),
+      task("owner and date needed", pending),
+      task("personal", { scope: "PERSONAL", projectId: null }),
+      task("scheduled", { dueDate: today }),
+      task("late", { dueDate: "2026-12-01" }),
+      task("done", { status: "COMPLETED" }),
+    ];
+    const {open, views} = buildWorkInsights(items, today);
+    expect(scheduleCounts(open)).toEqual({DATED: 2, UNDATED: 1, PROPOSED: 1, MISSING: 2});
+    expect(views.OVERDUE.map(t=>t.id)).toEqual(["late"]);
+    expect(views.WEEK.map(t=>t.id)).toEqual(["scheduled"]);
+    expect(open.filter(t=>pastRequest(t,today)).map(t=>t.id)).toEqual(["request"]);
+  });
+  it("puts confirmed commitments before pending requests and surfaces missed proposals first among requests", () => {
+    const old = task("late proposal", { ...pending, proposedDueDate: "2026-12-15" });
+    const proposed = task("fresh proposal", { ...pending, proposedDueDate: today });
+    const confirmed = task("confirmed", { dueDate: today });
+    const report = buildWorkInsights([proposed,old,confirmed],today);
+    expect(report.open).toEqual([confirmed,old,proposed]);
+    expect(pastRequest(proposed,today)).toBe(false);
+    expect(pastRequest({...old, status:"TODO"},today)).toBe(false);
   });
 });

@@ -1,57 +1,137 @@
-import type { Effect } from '@/shared/experience';
-/** Ephemeral local canvas; no network, business state, audio or interaction capture. */
-export function playParticles(kind: Effect, dialog?: HTMLDialogElement) {
-    const canvas = document.createElement('canvas');
-    canvas.setAttribute('aria-hidden', 'true');
-    Object.assign(canvas.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', pointerEvents: 'none', zIndex: '90' });
-    (dialog ?? document.body).appendChild(canvas);
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-        canvas.remove();
-        return () => { };
+import type { Effect } from "@/shared/experience";
+
+/** Keep routine completions anchored to the checkmark, including inside task dialogs. */
+function drawAccent(
+  ctx: CanvasRenderingContext2D,
+  kind: "trail" | "confetti",
+  palette: string[],
+  t: number,
+) {
+  const turn = Math.PI * 2;
+  ctx.lineCap = "round";
+  if (kind === "trail") {
+    // Two fine arcs follow the same clockwise path as the SVG check ring.
+    for (let i = 0; i < 2; i++) {
+      const head = turn * (1 - (1 - t) ** 3) - Math.PI / 2 + i * Math.PI;
+      ctx.globalAlpha = Math.sin(Math.PI * t) * 0.9;
+      ctx.strokeStyle = palette[i];
+      ctx.lineWidth = i === 0 ? 1.7 : 1;
+      ctx.beginPath();
+      ctx.arc(60, 60, 23 + i * 3, head - (1 - t) * 2.4, head);
+      ctx.stroke();
     }
-    const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2);
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
-    ctx.scale(dpr, dpr);
-    const bounds = dialog?.getBoundingClientRect();
-    const origin = bounds ? bounds.left + bounds.width / 2 : w * .5;
-    const colors = ['#93c5fd', '#a78bfa', '#6ee7b7', '#f5d88e', '#f0abfc'];
-    const count = Math.round((w < 600 ? 42 : 78) * (kind === 'sparkles' ? .55 : 1));
-    const particles = Array.from({ length: count }, (_, i) => { const angle = Math.PI * 2 * i / count, speed = kind === 'fireworks' ? 35 + Math.random() * 75 : 40 + Math.random() * 120; return { x: kind === 'fireworks' ? (i % 2 ? w * .32 : w * .68) : origin, y: kind === 'fireworks' ? h * .32 : h * .75, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - (kind === 'confetti' ? 120 : 0), size: 2 + Math.random() * 4, color: colors[i % colors.length], angle: Math.random() * 6 }; });
-    const start = performance.now(), duration = kind === 'fireworks' ? 2100 : kind === 'confetti' ? 1700 : 950;
-    let frame = 0, stopped = false;
-    function stop() { if (stopped)
-        return; stopped = true; cancelAnimationFrame(frame); canvas.remove(); document.removeEventListener('visibilitychange', visibility); }
-    const visibility = () => { if (document.hidden)
-        stop(); };
-    document.addEventListener('visibilitychange', visibility);
-    function draw(now: number) {
-        if (stopped)
-            return;
-        const age = now - start, t = age / 1000;
-        if (age > duration) {
-            stop();
-            return;
-        }
-        ctx!.clearRect(0, 0, w, h);
-        ctx!.globalAlpha = Math.max(0, 1 - age / duration);
-        for (const p of particles) {
-            ctx!.save();
-            ctx!.translate(p.x + p.vx * t, p.y + p.vy * t + (kind === 'confetti' ? 95 * t * t : 20 * t * t));
-            ctx!.rotate(p.angle + t * 2);
-            ctx!.fillStyle = p.color;
-            if (kind === 'confetti')
-                ctx!.fillRect(-p.size, -p.size / 2, p.size * 2, p.size);
-            else {
-                ctx!.beginPath();
-                ctx!.arc(0, 0, p.size * (kind === 'trail' ? .5 : 1), 0, Math.PI * 2);
-                ctx!.fill();
-            }
-            ctx!.restore();
-        }
-        frame = requestAnimationFrame(draw);
+    return;
+  }
+
+  // A fan of tapered gold and jade flecks. The lower right stays clear of the task title.
+  const count = innerWidth < 600 ? 10 : 16;
+  for (let i = 0; i < count; i++) {
+    const angle = Math.PI * (0.52 + (1.22 * i) / (count - 1));
+    const progress = Math.max(0, Math.min(1, (t - (i % 4) * 0.045) * 1.16));
+    const eased = 1 - (1 - progress) ** 3;
+    const distance = 19 + (12 + ((i * 7) % 23)) * eased;
+    const size =
+      (i % 4 === 1 ? 4.1 : 2.8) * Math.sin(Math.PI * Math.sqrt(progress));
+    ctx.save();
+    ctx.translate(
+      60 + Math.cos(angle) * distance,
+      60 + Math.sin(angle) * distance + 5 * progress * progress,
+    );
+    ctx.rotate(angle + eased * 0.36);
+    ctx.globalAlpha = Math.min(1, progress * 12) * (1 - progress * progress);
+    ctx.fillStyle = palette[i % palette.length];
+    ctx.beginPath();
+    if (i % 4 === 1) {
+      ctx.moveTo(-size, 0);
+      ctx.quadraticCurveTo(0, 0, 0, -size);
+      ctx.quadraticCurveTo(0, 0, size, 0);
+      ctx.quadraticCurveTo(0, 0, 0, size);
+      ctx.quadraticCurveTo(0, 0, -size, 0);
+    } else {
+      ctx.ellipse(0, 0, size, size * 0.34, 0, 0, turn);
+    }
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+/** Ephemeral canvas, with no network calls, audio or business state. */
+export function playParticles(
+  kind: Effect,
+  mark: HTMLElement,
+  dialog?: HTMLDialogElement,
+) {
+  const compact = kind === "trail" || kind === "confetti";
+  const canvas = document.createElement("canvas");
+  canvas.setAttribute("aria-hidden", "true");
+  const w = compact ? 120 : innerWidth;
+  const h = compact ? 120 : innerHeight;
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  canvas.width = w * dpr;
+  canvas.height = h * dpr;
+  Object.assign(canvas.style, {
+    position: compact ? "absolute" : "fixed",
+    width: w + "px",
+    height: h + "px",
+    left: compact ? "50%" : "0",
+    top: compact ? "50%" : "0",
+    transform: compact ? "translate(-50%,-50%)" : "none",
+    pointerEvents: "none",
+    zIndex: 90,
+  });
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return () => {};
+  (compact ? mark : (dialog ?? document.body)).appendChild(canvas);
+  ctx.scale(dpr, dpr);
+  const styles = getComputedStyle(mark);
+  const palette = [
+    "--ui-warning",
+    "--studio-teal",
+    "--ui-success",
+    "--ui-text-secondary",
+  ].map((token) => styles.getPropertyValue(token).trim());
+  const duration = kind === "fireworks" ? 2100 : compact ? 1100 : 950;
+  const start = performance.now();
+  let frame = 0;
+  function stop() {
+    cancelAnimationFrame(frame);
+    canvas.remove();
+    document.removeEventListener("visibilitychange", visibility);
+  }
+  function visibility() {
+    if (document.hidden) stop();
+  }
+  document.addEventListener("visibilitychange", visibility);
+  function draw(now: number) {
+    const t = Math.max(0, (now - start) / duration);
+    if (t >= 1 || !canvas.isConnected) return stop();
+    ctx!.clearRect(0, 0, w, h);
+    if (kind === "trail" || kind === "confetti") {
+      drawAccent(ctx!, kind, palette, t);
+    } else {
+      const count = w < 600 ? 40 : 72;
+      const fireworks = kind === "fireworks";
+      for (let i = 0; i < count; i++) {
+        const angle = i * 2.4;
+        const speed = 40 + ((i * 17) % 100);
+        const x = w * (fireworks ? (i % 2 ? 0.32 : 0.68) : 0.5);
+        const y = h * (fireworks ? 0.32 : 0.75);
+        const distance = speed * (1 - (1 - t) ** 2) * (fireworks ? 1.6 : 1);
+        ctx!.globalAlpha = 1 - t;
+        ctx!.fillStyle = palette[i % palette.length];
+        ctx!.beginPath();
+        ctx!.arc(
+          x + Math.cos(angle) * distance,
+          y + Math.sin(angle) * distance + (fireworks ? t * t * 65 : -t * 85),
+          (1 + (i % 3)) * (1 - t),
+          0,
+          Math.PI * 2,
+        );
+        ctx!.fill();
+      }
     }
     frame = requestAnimationFrame(draw);
-    return stop;
+  }
+  draw(start + 16);
+  return stop;
 }

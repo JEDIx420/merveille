@@ -1,15 +1,11 @@
 .composer {
-  border: 1px solid var(--ui-divider);
-  border-radius: 12px;
-  background: var(--ui-surface);
+  container: compose / inline-size;
+  min-width: 0;
   padding: 12px 16px;
-  transition:
-    border-color 0.18s,
-    box-shadow 0.18s;
-}
-.composer:focus-within {
-  border-color: var(--ui-focus);
-  box-shadow: 0 3px 18px #0000000a;
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-divider);
+  border-radius: var(--ui-radius);
+  box-shadow: 0 4px 16px #0000000b;
 }
 .composer fieldset {
   border: 0;
@@ -17,195 +13,425 @@
   margin: 0;
   min-width: 0;
 }
-.composer .title {
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none !important;
-  padding: 8px 0 12px;
+.composer :is(input:not([type="checkbox"]), textarea, select) {
   width: 100%;
-  font-size: var(--type-body);
-}
-.row {
-  display: flex;
-  gap: 10px;
-  align-items: flex-end;
-  flex-wrap: wrap;
-  border-top: 1px solid var(--ui-divider);
-  padding-top: 10px;
-}
-.row > label {
-  display: grid;
-  gap: 4px;
-  min-width: 140px;
-  flex: 1;
-  font-size: var(--type-caption);
-  color: var(--ui-text-muted);
-  font-weight: 500;
-}
-.row input,
-.row select {
   min-width: 0;
+  max-width: 100%;
   font-size: var(--type-small);
-  min-height: 36px;
 }
-.private {
+.composer :is(textarea, input[type="date"]) {
+  border-color: var(--ui-divider);
+  background: var(--ui-canvas);
+  padding: 7px 10px;
+}
+.composer :is(textarea, input[type="date"]):focus-visible {
+  border-color: var(--studio-teal);
+  outline: 1px solid var(--studio-teal);
+  outline-offset: 0;
+  box-shadow: none;
+}
+.titleLine,
+.visibility,
+.actions,
+.date,
+.toggle,
+.label,
+.done,
+.receipt,
+.shortcuts {
   display: flex;
   align-items: center;
-  min-height: 36px;
-  color: var(--ui-text);
-  font-size: var(--type-small);
+  gap: 8px;
+  min-width: 0;
 }
-.hint {
-  display: block;
+.titleLine {
+  gap: 10px;
+  color: var(--ui-text-muted);
+  border-bottom: 1px solid var(--ui-divider);
+  padding: 0 0 7px;
+}
+.titleLine:focus-within {
+  border-color: var(--studio-teal);
+  color: var(--studio-teal);
+}
+.titleLine > svg,
+.receipt svg {
+  flex: none;
+}
+.composer .titleLine .title {
+  flex: 1;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-size: var(--type-card-title);
+  font-weight: 500;
+  padding: 6px 0;
+  caret-color: var(--studio-teal);
+}
+.composer .titleLine .title:focus-visible {
+  outline: 0;
+  box-shadow: none;
+}
+.title::placeholder {
+  font-weight: 400;
+}
+.visibility {
+  font-size: var(--type-caption);
+  font-weight: 500;
+  color: var(--ui-text-secondary);
+  gap: 5px;
+  flex: none;
+}
+.visibility svg {
+  color: var(--studio-teal);
+}
+.row {
+  display: grid;
+  align-items: end;
+  grid-template-columns: minmax(0, 1.4fr) minmax(310px, 1fr) auto;
+  padding-top: 10px;
+  gap: 12px;
+}
+.row[data-project="true"] {
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(310px, 1fr) auto;
+}
+.row[data-fixed="true"][data-project="false"] {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.row[data-fixed="true"][data-project="true"] {
+  grid-template-columns: minmax(0, 1fr) minmax(310px, 1fr) auto;
+}
+.row label,
+.options > label {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  color: var(--ui-text-secondary);
+  font-size: var(--type-caption);
+  font-weight: 500;
+}
+.row label > *,
+.options label > * {
+  font-weight: 400;
+}
+.date {
+  align-items: flex-end;
+  gap: 6px;
+}
+.date label {
+  flex: 1;
+}
+.shortcuts {
+  gap: 0;
+  border-radius: var(--ui-radius-control);
+  border: 1px solid var(--ui-divider);
+  background: var(--ui-canvas);
+}
+.shortcuts button {
+  min-height: calc(var(--ui-control-height) - 2px);
+  font-size: var(--type-caption);
+  font-weight: 500;
+  color: var(--ui-text-secondary);
+  padding: 0 10px;
+  border-radius: calc(var(--ui-radius-control) - 1px);
+}
+.toggle,
+.done {
+  min-height: var(--ui-control-height);
+  justify-content: center;
+  padding: 6px 10px;
+  color: var(--ui-text-secondary);
+  font-size: var(--type-small);
+  font-weight: 500;
+  border-radius: var(--ui-radius-control);
+}
+.toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.toggle:hover,
+.done:hover,
+.shortcuts button:hover {
+  background: var(--ui-surface-subtle);
+  color: var(--ui-text);
+}
+.toggle[aria-expanded="true"],
+.shortcuts button[aria-pressed="true"] {
+  background: var(--studio-teal-bg);
+  color: var(--studio-teal);
+}
+.actions {
+  justify-content: flex-end;
+}
+.composer .actions button[type="submit"] {
+  gap: 6px;
+  font-size: var(--type-small);
+  font-weight: 600;
+  min-width: 112px;
+  padding-inline: 12px;
+}
+.actions button:disabled {
+  background: var(--ui-surface-subtle);
+  color: var(--ui-text-muted);
+  opacity: 1;
+}
+.hint,
+.detailSummary {
   color: var(--ui-text-muted);
   font-size: var(--type-caption);
   margin-top: 8px;
+  display: block;
+  overflow-wrap: anywhere;
+}
+.detailSummary {
+  text-align: left;
+  color: var(--studio-teal);
+  padding: 4px 0;
+}
+.detailSummary:hover {
+  text-decoration: underline;
 }
 .options {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ui-divider);
   display: grid;
   gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.options > label {
+.options textarea {
+  resize: vertical;
+}
+.preview,
+.options .labels {
+  grid-column: 1/-1;
+  color: var(--ui-text-secondary);
+  font-size: var(--type-caption);
+}
+.preview {
+  background: var(--ui-canvas);
+  padding: 12px;
+  border-radius: 8px;
+}
+.preview ul {
+  padding: 0;
+  margin: 6px 0 0;
   display: grid;
+  gap: 4px;
+}
+.preview li {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+.preview svg {
+  color: var(--studio-teal);
+  flex: none;
+}
+.options .labels {
+  display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
-.options .label {
-  display: flex;
-  gap: 8px;
-  align-items: center;
+.labels legend {
+  font-weight: 500;
+  margin-bottom: 6px;
+  padding: 0;
+}
+.label {
+  min-height: var(--ui-control-height);
+  padding: 5px 10px;
   font-size: var(--type-small);
-  padding: 3px 0;
+  border-radius: var(--ui-radius-control);
+  border: 1px solid var(--ui-divider);
+  cursor: pointer;
 }
-.options input[type="checkbox"] {
-  width: 15px;
-  height: 15px;
+.label:hover {
+  background: var(--ui-surface-subtle);
 }
-@media (max-width: 600px) {
-  .row > label {
-    min-width: calc(50% - 10px);
-  }
-  .row > button {
-    flex: 1;
-  }
-  .composer {
-    padding: 10px 12px;
-  }
+.label:has(:checked) {
+  background: var(--studio-teal-bg);
+  color: var(--studio-teal);
+  border-color: var(--studio-teal);
 }
-@media (max-width: 700px) {
-  .composer .title,
-  .composer :is(input, select, textarea) {
-    font-size: var(--type-card-title);
-  }
+.options .label input {
+  margin: 0;
+  min-height: 16px;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--studio-teal);
 }
-@media (prefers-reduced-motion: reduce) {
-  .composer {
-    transition: none;
-  }
-}
-
-/* A drafting rail appears only while composing, then settles after submission. */
-.composer {
-  position: relative;
-  transition:
-    border-color 180ms ease,
-    box-shadow 180ms ease,
-    background-color 180ms ease;
-}
-.composer::before {
-  content: "";
-  position: absolute;
-  top: 14px;
-  bottom: 14px;
-  left: -1px;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: var(--studio-accent);
-  opacity: 0;
-  transform: scaleY(0.4);
-  transform-origin: center;
-  transition:
-    opacity 180ms ease,
-    transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
-  pointer-events: none;
-}
-.composer:focus-within {
-  border-color: var(--studio-accent);
-  box-shadow: 0 4px 20px #0000000d;
-}
-.composer:focus-within::before {
-  opacity: 1;
-  transform: scaleY(1);
-}
-.composer:has(fieldset:disabled)::before {
-  opacity: 1;
-  animation: commitRail 600ms ease-in-out 2;
-}
-.row > button[type="submit"] {
-  min-width: 112px;
-}
-@keyframes commitRail {
-  0%,
-  100% {
-    transform: scaleY(0.6);
-  }
-  50% {
-    transform: scaleY(1);
-  }
-}
-:global(html[data-motion="off"]) .composer,
-:global(html[data-motion="reduced"]) .composer,
-:global(html[data-motion="off"]) .composer::before,
-:global(html[data-motion="reduced"]) .composer::before {
-  animation: none !important;
-  transition: none !important;
-}
-@media (prefers-reduced-motion: reduce) {
-  .composer,
-  .composer::before {
-    animation: none !important;
-    transition: none !important;
-  }
+.done {
+  grid-column: 1/-1;
+  justify-self: end;
+  background: var(--ui-surface-subtle);
+  padding-inline: 16px;
 }
 .receipt {
   font-size: var(--type-small);
   color: var(--ui-success);
-  margin: 0 0 8px;
+  margin: 0 0 4px;
   overflow-wrap: anywhere;
 }
-.composer .title {
-  min-height: var(--ui-control-height);
+.composer [role="alert"] {
+  font-size: var(--type-small);
+  color: var(--ui-danger);
+  margin: 8px 0 0;
 }
-.composer .row > label {
-  min-inline-size: min(148px, 100%);
-  flex-basis: 148px;
+@container compose (max-width: 1010px) {
+  .row[data-project="true"] {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 158px auto;
+  }
+  .row[data-project="true"] .shortcuts {
+    display: none;
+  }
+  .row[data-fixed="true"][data-project="true"] {
+    grid-template-columns: minmax(0, 1fr) 158px auto;
+  }
 }
-.composer .row > label:has(select[aria-label="New task project"]) {
-  flex-grow: 1.3;
+@container compose (max-width: 800px) {
+  .row[data-project] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+  }
+  .row[data-project="true"] .shortcuts {
+    display: flex;
+  }
+  .row[data-project="false"] .project {
+    grid-column: 1/-1;
+  }
+  .row[data-fixed="true"][data-project="true"] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .row[data-fixed="true"][data-project="true"] .actions {
+    grid-column: 1/-1;
+  }
+  .row[data-fixed="true"][data-project="true"] .shortcuts {
+    display: none;
+  }
 }
-.composer .row input {
-  width: 100%;
-  max-width: 100%;
-  min-height: var(--ui-control-height);
+@container compose (max-width: 650px) {
+  .row[data-fixed][data-project] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .row[data-fixed][data-project] .shortcuts {
+    display: flex;
+  }
+  .actions {
+    justify-content: space-between;
+  }
+  .options {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
-.options fieldset {
-  border: none;
-  margin: 0;
-  padding: 0;
+@container compose (max-width: 360px) {
+  .visibility {
+    display: none;
+  }
+  .shortcuts button {
+    padding-inline: 6px;
+  }
+  .actions {
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .composer .actions button {
+    padding-inline: 6px;
+  }
+  .actions button[type="submit"] svg {
+    display: none;
+  }
 }
-.options .label {
-  min-height: var(--ui-control-height);
+@container compose (max-width: 320px) {
+  .date {
+    display: grid;
+    align-items: center;
+  }
+  .shortcuts button {
+    flex: 1;
+  }
 }
 @media (max-width: 700px), (pointer: coarse) {
-  .options :is(input, select, textarea),
-  .composer .row :is(input, select) {
+  .composer {
+    padding: 10px 12px;
+  }
+  .composer .row :is(input, select),
+  .composer .options :is(textarea, select) {
     font-size: var(--type-input-mobile);
   }
-  .composer .private {
-    min-height: 44px;
-    font-size: var(--type-body);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :global(html[data-motion="full"]) :is(.composer, .options, .receipt) {
+    animation: openDraft 180ms cubic-bezier(0.2, 0.7, 0.2, 1);
   }
-  .composer .row > label:has(select[aria-label="New task project"]) {
-    flex-basis: 100%;
+  :global(html[data-motion="full"])
+    :is(.toggle svg, .titleLine, .shortcuts button) {
+    transition:
+      transform 160ms ease,
+      border-color 160ms ease,
+      background-color 160ms ease;
+  }
+}
+@keyframes openDraft {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (forced-colors: active) {
+  .composer .titleLine .title:focus-visible {
+    outline: 2px solid Highlight;
+  }
+}
+
+.footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+  margin-top: 6px;
+}
+.footer .hint {
+  margin: 0;
+}
+.again {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: none;
+  font-size: var(--type-small);
+  color: var(--studio-teal);
+  border-radius: var(--ui-radius-control);
+  min-height: var(--ui-control-height);
+  padding-inline: 8px;
+}
+.again kbd {
+  color: var(--ui-text-muted);
+  font-size: var(--type-caption);
+  font-family: inherit;
+}
+.again:hover:not(:disabled) {
+  background: var(--studio-teal-bg);
+}
+.again:disabled {
+  color: var(--ui-text-muted);
+}
+@container compose (max-width:700px) {
+  .again kbd {
+    display: none;
+  }
+}
+@container compose (max-width:540px) {
+  .footer {
+    display: grid;
+    gap: 4px;
+    margin-top: 8px;
+  }
+  .again {
+    justify-self: end;
   }
 }

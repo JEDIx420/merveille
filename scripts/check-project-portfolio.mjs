@@ -80,6 +80,12 @@ try {
     "An empty project explains the count instead of showing a zero dashboard",
   );
   await page.goto(base + "/projects");
+  const summary = page.getByRole("region", { name: "Portfolio overview" });
+  const quick = (name) => summary.getByRole("button", {name});
+  await quick(/No open tasks.*1/).click();
+  check("A project with no work appears in No open tasks",
+    await page.locator("article").count() === 1);
+  await quick(/All projects/).click();
   await button("Add category to Courtyard House").click();
   await page.getByLabel("Category name").fill("Residential");
   await page.getByRole("radio", { name: "Coral" }).check();
@@ -130,6 +136,14 @@ try {
   await progress.getByText("50%", { exact: true }).waitFor();
   check("Refresh sees new work added by the project manager");
   await page.screenshot({ path: out + "/home.png", fullPage: true });
+  const history = progress.getByRole("group", { name: "Choose a week" });
+  check("History starts with eight real weekly buckets", (await history.getByRole("button").count()) === 8);
+  await button("4 weeks").click();
+  check("The four-week view shows the latest four buckets", (await history.getByRole("button").count()) === 4);
+  await history.getByRole("button").last().click();
+  check("Choosing a week reveals its exact interval and event count", await progress.getByText(/ – .* · 1 completion$/).isVisible());
+  await button("8 weeks").click();
+  check("Changing range clears the selected week", (await history.getByRole("button", {pressed:true}).count())===0);
   fail = true;
   await button("Refresh project progress").click();
   await page.getByText("Progress temporarily unavailable").waitFor();
@@ -204,6 +218,43 @@ try {
     "Choosing an existing category also reuses its color",
     (await page.locator('article [data-color="1"]').count()) === 2,
   );
+  check("Portfolio progress counts project tasks across the visible team projects",
+    await summary.getByText("1 of 2 tasks complete", {exact:true}).isVisible());
+  await quick(/Setup pending.*1/).click();
+  check("Setup pending isolates the new draft",
+    await page.locator("article").count()===1 && (await page.locator("article").innerText()).includes("Alpine Pavilion"));
+  await quick(/No deadline.*1/).click();
+  check("No deadline isolates open work without a confirmed date",
+    await page.locator("article").count()===1 && (await page.locator("article").innerText()).includes("Courtyard House"));
+  await button("Cards").click();
+  check("Changing project layout retains the active portfolio filter",await page.locator("article").count()===1);
+  await button("Clear filters").click();
+  await button("Filters").click();
+  await page.getByLabel("Architectural stage").selectOption({label:"Design Development"});
+  await page.keyboard.press("Escape");
+  check("The stage filter narrows both the roll-up and project cards",
+    await quick(/All projects.*1/).isVisible() && await page.locator("article").count()===1);
+  await button("Clear filters").click();
+  await api("admin", "/api/projects/"+id+"/tasks", {
+    title:"Review an earlier date", proposedAssigneeId:"journey_staff", proposedDueDate:"2020-01-01",
+  });
+  await page.reload();
+  await quick(/No deadline.*1/).waitFor();
+  check("An old requested date leaves the overdue count at zero",await quick(/Overdue.*0/).isDisabled());
+  await api("manager", "/api/projects/"+id+"/tasks", {
+    title:"Confirm cladding thickness", proposedAssigneeId:"journey_staff", proposedDueDate:"2020-01-01",
+  });
+  await page.reload();
+  await quick(/Overdue.*1/).waitFor();
+  await page.screenshot({path:out+"/team-overview.png",fullPage:true,animations:"disabled"});
+  await quick(/Overdue.*1/).click();
+  check("Overdue finds the project with a confirmed past deadline",
+    await page.locator("article").count()===1 && (await page.locator("article").innerText()).includes("Overdue since"));
+  await page.setViewportSize({width:390,height:844});
+  await button("Board").click();
+  check("Phone portfolio filters retain their state without horizontal overflow",
+    await page.locator("article").count()===1 && await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await page.screenshot({path:out+"/team-phone.png",fullPage:true,animations:"disabled"});
   check("No browser errors", errors.length === 0);
   await fs.writeFile(
     out + "/results.json",

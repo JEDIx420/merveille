@@ -3,6 +3,11 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
+  ArrowRight,
+  Clock3,
+  CircleDashed,
+  CircleAlert,
+  Circle,
   CalendarDays,
   CircleHelp,
   Diamond,
@@ -23,13 +28,19 @@ import {
   buildWorkInsights,
   decisionGroups,
   taskInsight,
+  scheduleKey,
+  scheduleLabels,
+  pastRequest,
+  type ScheduleKey,
   type InsightTask,
   type InsightView,
 } from "@/shared/work-insights";
+import { InsightDashboard } from "./insight-dashboard";
 import { useTaskPanel } from "./task-panel";
 import { StudioSelect } from "./view-controls";
 import styles from "./work-insights.module.css";
 
+type ScheduleFilter = ScheduleKey | "PAST" | "";
 const lenses: { id: InsightView; label: string }[] = [
   { id: "ATTENTION", label: "Needs attention" },
   { id: "OVERDUE", label: "Overdue" },
@@ -98,19 +109,32 @@ function InsightRow({
   const open = () => panel.open({ id: task.id, scope: task.scope, target: insight.target });
   const date = insight.date ? formatBusinessDate(insight.date) : "";
   const owner = task.proposedAssigneeName;
-  const pendingText = insight.review
-    ? owner
-      ? `Requested owner · ${owner}`
-      : "Choose an owner"
-    : compact
+  const past = pastRequest(task, today);
+  const Status = insight.pending
+    ? Clock3
+    : insight.overdue || task.status === "BLOCKED"
+      ? CircleAlert
+      : task.waitingDependencies
+        ? CircleDashed
+        : Circle;
+  const pendingText =
+    compact && !insight.review
       ? insight.reason
-      : !owner
-        ? "No owner proposed"
-        : owner === task.managerName
-          ? "Manager requested as owner"
-          : `${owner} requested`;
+      : owner
+        ? `Requested owner · ${owner}`
+        : insight.review
+          ? "Choose an owner"
+          : "No owner proposed";
   return (
     <article className={styles.task}>
+      <Status
+        className={styles.signal}
+        data-state={
+          insight.pending ? "pending" : insight.overdue || task.status === "BLOCKED" ? "risk" : "open"
+        }
+        size={16}
+        aria-hidden="true"
+      />
       <div className={styles.taskMain}>
         <div className={styles.rowHead}>
           <button className={styles.taskTitle} onClick={open}>
@@ -135,29 +159,28 @@ function InsightRow({
           )}
           <span>{insight.pending ? pendingText : insight.person}</span>
           {date && (
-            <span className={insight.overdue ? styles.late : undefined}>
+            <span className={insight.overdue ? styles.late : past ? styles.expired : undefined}>
               {insight.dateRequested ? "Requested " : "Due "}
               {date}
+              {past && " · Date passed"}
             </span>
           )}
           {!!task.unblocksCount && (
             <span>
               <GitBranch size={13} aria-hidden="true" />
-              Unblocks {task.unblocksCount} {task.unblocksCount === 1 ? "task" : "tasks"}
+              {task.unblocksCount} {task.unblocksCount === 1 ? "task depends" : "tasks depend"} on this
             </span>
           )}
         </div>
         {!insight.pending &&
-          (insight.overdue || task.status === "BLOCKED" || !!task.waitingDependencies) && (
+          (compact || insight.overdue || task.status === "BLOCKED" || !!task.waitingDependencies) && (
             <p className={styles.nextStep}>{insight.reason}</p>
           )}
       </div>
       <button className={styles.taskAction} onClick={open}>
-        {!compact || insight.review ? (
-          insight.action
-        ) : (
-          <span className={styles.srOnly}>{insight.action}</span>
-        )}
+        <span className={insight.review ? undefined : compact ? styles.srOnly : styles.actionText}>
+          {insight.action}
+        </span>
         <ChevronRight size={15} aria-hidden="true" />
       </button>
     </article>
@@ -171,15 +194,15 @@ function Today({ model, today }: { model: Reporting; today: string }) {
   const next =
     ATTENTION.find((t) => t.status !== "PENDING_ASSIGNMENT" || t.allowedActions?.assign) ||
     WEEK[0] ||
-    REVIEW[0];
+    REVIEW[0] ||
+    model.open[0];
   return (
     <>
       {next ? (
         <InsightRow compact task={next} today={today} />
       ) : (
         <p className={styles.calm}>
-          {model.open.length ? "No deadlines in the next seven days." : "No open tasks."}{" "}
-          <Link href="/waiting">Go to My Tasks</Link>
+          No open tasks. <Link href="/waiting">Go to My Tasks</Link>
         </p>
       )}
       {next && (
@@ -204,10 +227,11 @@ function Today({ model, today }: { model: Reporting; today: string }) {
 export function WorkBriefing({ compact = false }: { compact?: boolean }) {
   const { tasks, internal, error, loading, reload } = useBriefing();
   const today = businessDateISO();
-  const [lens, setLens] = useState<InsightView>("ATTENTION");
+  const [chosen, setLens] = useState<InsightView>();
   const [project, setProject] = useState("");
   const [search, setSearch] = useState("");
   const [day, setDay] = useState("");
+  const [schedule, setSchedule] = useState<ScheduleFilter>("");
   const [visible, setVisible] = useState(20);
   const complete = useMemo(() => buildWorkInsights(tasks, today), [tasks, today]);
   const model = useMemo(() => {
@@ -236,10 +260,19 @@ export function WorkBriefing({ compact = false }: { compact?: boolean }) {
     );
   }, [complete, today, project, search]);
   useEffect(() => {
-    const value = new URLSearchParams(window.location.search).get("view");
+    const params = new URLSearchParams(window.location.search);
+    const value = params.get("view");
+    const segment = params.get("schedule");
+    if (
+      segment &&
+      ((segment === "PAST" && value === "REVIEW") ||
+        (value === "ALL" && Object.hasOwn(scheduleLabels, segment)))
+    )
+      setSchedule(segment as ScheduleFilter);
     if (lenses.some((l) => l.id === value)) setLens(value as InsightView);
   }, []);
-  useEffect(() => setVisible(20), [lens, project, search, day]);
+  const lens = chosen || (complete.views.ATTENTION.length ? "ATTENTION" : "ALL");
+  useEffect(() => setVisible(20), [lens, project, search, day, schedule]);
   if (!internal && !loading)
     return compact ? null : (
       <div className={styles.page}>
@@ -270,14 +303,29 @@ export function WorkBriefing({ compact = false }: { compact?: boolean }) {
       </section>
     );
 
-  const choose = (view: InsightView, date = "") => {
+  const choose = (view: InsightView, date = "", segment: ScheduleFilter = "") => {
+    setSchedule(segment);
     setLens(view);
     setDay(date);
     const url = new URL(window.location.href);
     url.searchParams.set("view", view);
+    if (segment) url.searchParams.set("schedule", segment);
+    else url.searchParams.delete("schedule");
     window.history.replaceState(window.history.state, "", url);
   };
-  const filtered = model.views[lens].filter((task) => !day || task.dueDate === day);
+  const filtered = model.views[lens].filter(
+    (task) =>
+      (!day || task.dueDate === day) &&
+      (!schedule || (schedule === "PAST" ? pastRequest(task, today) : scheduleKey(task) === schedule)),
+  );
+  const expired = model.views.REVIEW.filter((task) => pastRequest(task, today)).length;
+  const segmentTitle =
+    schedule === "PAST" ? "Past requested dates" : schedule ? scheduleLabels[schedule] : "";
+  const reset = () => {
+    setProject("");
+    setSearch("");
+    choose("ALL");
+  };
   const groups = decisionGroups(filtered, today);
   const peak = model.days.reduce((a, b) => (b.tasks.length > a.tasks.length ? b : a));
   const blockers = model.open
@@ -291,7 +339,7 @@ export function WorkBriefing({ compact = false }: { compact?: boolean }) {
     <div className={styles.page}>
       <PageHeader
         title="Work insights"
-        description="Open tasks you own, create, follow or review."
+        description="Plan open tasks you own, create, follow or review."
         actions={
           <div className={styles.headerActions}>
             <Link href="/help?article=work-insights">
@@ -311,13 +359,35 @@ export function WorkBriefing({ compact = false }: { compact?: boolean }) {
       ) : (
         !error && (
           <>
-            <div className={styles.lenses} role="group" aria-label="Work insight views">
+            {!!complete.open.length && (
+              <InsightDashboard
+                open={model.open}
+                tasks={filtered}
+                today={today}
+                active={schedule === "PAST" ? "" : schedule}
+                selection={JSON.stringify([lens, project, search, day, schedule])}
+                reset={reset}
+                filter={(key) => choose("ALL", "", schedule === key ? "" : key)}
+              />
+            )}
+            <div
+              className={styles.lenses}
+              role="group"
+              aria-label="Work insight views"
+              data-tour="insight-views"
+            >
               {lenses
                 .filter((item) => !hiddenViews.includes(item))
                 .map((item) => (
-                  <button key={item.id} aria-pressed={lens === item.id} onClick={() => choose(item.id)}>
+                  <button
+                    key={item.id}
+                    aria-pressed={lens === item.id && !schedule}
+                    onClick={() => choose(item.id)}
+                  >
                     {item.label}
-                    <span className={styles.count}>{model.views[item.id].length}</span>
+                    {(lens === item.id || model.views[item.id].length !== model.open.length) && (
+                      <span className={styles.count}>{model.views[item.id].length}</span>
+                    )}
                   </button>
                 ))}
               {!!hiddenViews.length && (
@@ -328,7 +398,7 @@ export function WorkBriefing({ compact = false }: { compact?: boolean }) {
                     if (e.target.value) choose(e.target.value as InsightView);
                   }}
                 >
-                  <option value="">More</option>
+                  <option value="">More views</option>
                   {hiddenViews.map((l) => (
                     <option key={l.id} value={l.id}>
                       {l.label} (0)
@@ -365,17 +435,18 @@ export function WorkBriefing({ compact = false }: { compact?: boolean }) {
                     ))}
                   </StudioSelect>
                 </div>
-                {(project || search || day) && (
+                {(project || search || day || schedule) && (
                   <div className={styles.applied}>
                     <span aria-live="polite">
                       {filtered.length} {filtered.length === 1 ? "task" : "tasks"}{" "}
                       {day && `due ${formatBusinessDate(day)}`}
+                      {segmentTitle && ` · ${segmentTitle}`}
                     </span>
                     <button
                       onClick={() => {
                         setProject("");
                         setSearch("");
-                        setDay("");
+                        choose(lens);
                       }}
                     >
                       <X size={14} aria-hidden="true" />
@@ -488,18 +559,27 @@ export function WorkBriefing({ compact = false }: { compact?: boolean }) {
                       </div>
                     </section>
                   )}
-                  {peak.tasks.length === 0 && !!model.views.REVIEW.length && (
-                    <section>
+                  {!!model.views.REVIEW.length && (
+                    <section className={styles.queue}>
                       <h2>
                         <UserRoundCheck size={17} aria-hidden="true" />
                         Assignment queue
                       </h2>
                       <p>
-                        {model.views.REVIEW.length}{" "}
-                        {model.views.REVIEW.length === 1 ? "request needs" : "requests need"}{" "}
-                        confirmation. Requested dates stay outside the schedule until a manager assigns
-                        the work.
+                        {expired
+                          ? `${expired} requested ${expired === 1 ? "date has" : "dates have"} passed. Only confirmed deadlines count as overdue.`
+                          : "A manager confirms the owner and deadline before a request enters the schedule."}
                       </p>
+                      {!!expired && (
+                        <button
+                          className={styles.checkDates}
+                          aria-pressed={schedule === "PAST"}
+                          onClick={() => choose("REVIEW", "", schedule === "PAST" ? "" : "PAST")}
+                        >
+                          {schedule === "PAST" ? "See all requests" : "Check past dates"}
+                          <ArrowRight size={14} aria-hidden="true" />
+                        </button>
+                      )}
                       <Link href="/help?article=assignment">How assignments work</Link>
                     </section>
                   )}
@@ -508,6 +588,8 @@ export function WorkBriefing({ compact = false }: { compact?: boolean }) {
                       <Milestone size={16} aria-hidden="true" />
                       My work by project
                     </h2>
+
+                    {model.projects.length > 1 && <p>Share of your open work</p>}
                     {model.projects.map((group) => (
                       <button
                         key={group.id}
@@ -527,6 +609,11 @@ export function WorkBriefing({ compact = false }: { compact?: boolean }) {
                           {group.blocked ? ` · ${group.blocked} blocked` : ""}
                           {group.pending ? ` · ${group.pending} awaiting assignment` : ""}
                         </span>
+                        {model.projects.length > 1 && (
+                          <span className={styles.share} aria-hidden="true">
+                            <i style={{ width: `${(100 * group.tasks.length) / model.open.length}%` }} />
+                          </span>
+                        )}
                       </button>
                     ))}
                   </section>
