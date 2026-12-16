@@ -88,7 +88,7 @@ export function StudioAppProvider({ children }: { children: React.ReactNode }) {
                 <li>Turn on <b>Open as Web App</b> if shown, then tap <b>Add</b>.</li>
               </ol>
             </section>
-            <section><h3>Android</h3><p>In Chrome, open the menu and choose <b>Add to Home screen</b>, then <b>Install</b>.</p></section>
+            <section><h3>Android</h3><p>In Chrome, open the menu and choose <b>Install and create shortcut</b> or <b>Add to Home screen</b>, then <b>Install</b>.</p></section>
             <section><h3>Computer</h3><p>Use the install option in your browser’s address bar or menu if available.</p></section>
             <p className={styles.note}>Studio requires a connection. If asked, sign in with your invited email when you first open the app.</p>
           </div>

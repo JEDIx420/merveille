@@ -17,6 +17,12 @@ export function QuickNavigation() {
     [loading, setLoading] = useState(false),
     [error, setError] = useState("");
   const results = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    // showModal() first focuses the close button. Move focus just once,
+    // after the dialog opens, so filtering never steals it from the user.
+    if (open) field.current?.focus({ preventScroll: true });
+  }, [open]);
   const [active, setActive] = useState(0);
   const [scope, setScope] = useState<SearchScope>("All");
   const [limit, setLimit] = useState(12);
@@ -178,7 +184,7 @@ export function QuickNavigation() {
               <div className={styles.field}>
                 <Search size={18} aria-hidden="true" />
                 <input
-                  autoFocus
+                  ref={field}
                   type="search"
                   autoComplete="off"
                   spellCheck={false}

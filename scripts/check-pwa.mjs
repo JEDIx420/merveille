@@ -103,6 +103,31 @@ async function ui(browser, engine) {
   await button(drawer, "Close menu").tap();
   await button(dock(page), "Search workspace").tap();
   const search = page.getByRole("dialog", {name:"Find your work"});
+  const field = search.getByRole("searchbox");
+  await field.waitFor();
+  assert.ok(await field.evaluate(el => el === document.activeElement));
+  // Headless browsers have no software keyboard. Exercise the panned
+  // visual viewport while focus is still in the search field.
+  await page.evaluate(() => {
+    Object.defineProperties(visualViewport, {
+      height: { configurable: true, value: 340 },
+      offsetTop: { configurable: true, value: 32 },
+    });
+    visualViewport.dispatchEvent(new Event("resize"));
+  });
+  await page.locator("html[data-keyboard]").waitFor();
+  await field.fill("courtyard");
+  await search.locator("[data-kind=project]").first().waitFor();
+  await snap("keyboard");
+  const box = await field.boundingBox();
+  assert.ok(box && box.y >= 32 && box.y + box.height < 372);
+  await field.fill("");
+  await page.evaluate(() => {
+    delete visualViewport.height;
+    delete visualViewport.offsetTop;
+    visualViewport.dispatchEvent(new Event("resize"));
+  });
+  await page.locator("html[data-keyboard]").waitFor({state:"detached"});
   await button(search, "Assigned to me").tap();
   await search.locator("[data-kind=task]").nth(11).waitFor();
   await snap("search");
