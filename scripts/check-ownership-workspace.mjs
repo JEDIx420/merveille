@@ -212,7 +212,7 @@ try {
     await p.waitForFunction(() => document.getAnimations().every(animation => animation.playState !== "running"));
     const canvasColor=await p.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
     const expectedCanvas = width < 1024
-      ? { light: "rgb(245, 248, 247)", dark: "rgb(22, 26, 26)" }
+      ? { light: "rgb(247, 247, 249)", dark: "rgb(25, 25, 27)" }
       : { light: "rgb(255, 255, 255)", dark: "rgb(25, 25, 25)" };
     check(`${theme} final canvas uses the intended theme at ${width}`, canvasColor === expectedCanvas[theme], {canvasColor});
     const textColors = await p.evaluate(() => ({html:getComputedStyle(document.documentElement).color, body:getComputedStyle(document.body).color, heading:getComputedStyle(document.querySelector("h1")).color}));

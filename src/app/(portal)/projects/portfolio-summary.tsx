@@ -1,4 +1,6 @@
+import { useState } from "react";
 import {
+  ChevronDown,
   CalendarClock,
   CalendarOff,
   CircleCheck,
@@ -33,10 +35,18 @@ export function PortfolioSummary({
   active: PortfolioFilter;
   select: (key: PortfolioFilter) => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
   const { buckets, team } = summary;
   const { completed, total } = totals;
   return (
-    <section className={styles.summary} aria-label="Portfolio overview" data-tour="portfolio-summary">
+    <section className={styles.summary} aria-label="Portfolio overview" data-tour="portfolio-summary" data-expanded={expanded}>
+      <button className={styles.disclosure} aria-controls="portfolio-totals" type="button"
+        aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        <FolderOpen size={19} aria-hidden />
+        <span>{active === "ALL" ? "Team portfolio" : portfolioLabels[active]}</span>
+        <strong>{buckets[active].size}</strong>
+        <ChevronDown size={17} aria-hidden />
+      </button>
       <div className={styles.heading}>
         <h2>Team portfolio</h2>
         {total > 0 && (
@@ -49,6 +59,7 @@ export function PortfolioSummary({
         )}
       </div>
       <div
+        id="portfolio-totals"
         className={styles.buttons}
         role="group"
         aria-label="Filter projects by next deadline or setup"

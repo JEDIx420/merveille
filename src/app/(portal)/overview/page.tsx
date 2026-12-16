@@ -17,6 +17,7 @@ import {
 import type { ProjectCategory } from "@/shared/project-category";
 import { WorkBriefing } from "@/components/workspace/work-insights";
 import { formatBusinessDate } from "@/shared/config";
+import { Pavilion } from "./pavilion";
 import styles from "./home.module.css";
 
 type Project = {
@@ -119,7 +120,12 @@ export default function Home() {
           href={canPrepare ? "/notifications?action=team-announcement" : "/notifications?action=announcements"}
         >
           <Megaphone size={16} aria-hidden />
-          {canPrepare ? <><span className={styles.longLabel}>New team announcement</span><span className={styles.shortLabel}>Announce</span></> : "Announcements"}
+          <span className={styles.longLabel}>
+            {canPrepare ? "New team announcement" : "Announcements"}
+          </span>
+          <span className={styles.shortLabel}>
+            {canPrepare ? "Announce" : "News"}
+          </span>
         </Link>
       </header>
       {error && <ErrorState message={error} retry={reload} />}
@@ -139,6 +145,7 @@ export default function Home() {
       )}
       <div className={styles.columns}>
         <div data-tour="brief" className={styles.focus}>
+          <Pavilion />
           <WorkBriefing compact />
         </div>
         <section data-tour="recent" className={styles.recent}>
@@ -246,7 +253,6 @@ function StudioElevation() {
           <stop offset="1" stopColor="var(--dusk)" />
         </linearGradient>
       </defs>
-      <circle className={styles.sun} cx="274" cy="30" r="20" stroke="none" />
       <path
         opacity=".45"
         d="M0 65H370M26 69h308M62 7v65m88-70v70m75-67v67m61-47v47M41 32h284M108 11h186M96 39h216M36 14h61m-44-3v7m-3-2 6-5m101 0 6-5m-3-3v10"

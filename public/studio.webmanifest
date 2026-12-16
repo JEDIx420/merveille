@@ -1,0 +1,21 @@
+{
+  "id": "/",
+  "name": "Merveille Studio",
+  "short_name": "Merveille",
+  "description": "Your Merveille Designs projects, tasks and updates.",
+  "lang": "en",
+  "start_url": "/overview",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#19191b",
+  "theme_color": "#19191b",
+  "icons": [
+    { "src": "/app/mark-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/app/mark-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/app/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Projects", "url": "/projects" },
+    { "name": "Inbox", "url": "/notifications" }
+  ]
+}

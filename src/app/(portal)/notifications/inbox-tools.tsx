@@ -3,6 +3,7 @@ import { Check, ListFilter, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { StudioSelect } from "@/components/workspace/view-controls";
 import type { InboxNotification } from "@/shared/inbox";
+import { Pavilion } from "../overview/pavilion";
 import styles from "./inbox.module.css";
 
 export const labels = {
@@ -261,6 +262,53 @@ export function ClearDesk() {
         stroke="var(--ui-warning)"
         strokeWidth="2"
       />
+    </svg>
+  );
+}
+
+// An architectural print peeking out of an envelope on small screens.
+export function StudioPost() {
+  return (
+    <svg
+      viewBox="0 0 240 192"
+      aria-hidden="true"
+      className={styles.post}
+      fill="none"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <defs>
+        <clipPath id="studio-print">
+          <rect x="8" y="8" width="144" height="78" rx="3" />
+        </clipPath>
+        <linearGradient id="studio-fold" x1=".25" y1="0" x2=".75" y2="1">
+          <stop stopColor="#bbefdb" />
+          <stop offset="1" stopColor="#80cbb7" />
+        </linearGradient>
+      </defs>
+      <ellipse cx="120" cy="174" rx="74" ry="5" fill="#0b302d" opacity=".16" />
+      <g stroke="#173b37" strokeWidth="1.5">
+        <path d="M38 84l75-55q7-5 14 0l75 55v70q0 10-10 10H48q-10 0-10-10Z" fill="#41756d" />
+        <g className={styles.print}>
+          <g transform="translate(32 23) rotate(-8 80 50)">
+            <rect width="160" height="112" rx="8" fill="#fff9e9" />
+            <g clipPath="url(#studio-print)" stroke="none">
+              <rect x="8" y="8" width="144" height="78" fill="#c9e6f0" />
+              <Pavilion postcard />
+            </g>
+          </g>
+        </g>
+        <path d="m38 84 82 48 82-48v70q0 10-10 10H48q-10 0-10-10Z" fill="#6db5a4" />
+        <path d="m39 159 74-49q7-5 14 0l74 49q-2 5-9 5H48q-7 0-9-5Z" fill="url(#studio-fold)" />
+        <g className={styles.seal}>
+          <circle cx="120" cy="125" r="18" fill="#ffd484" />
+          <path d="m112 125 6 6 10-12" strokeWidth="3.4" />
+        </g>
+      </g>
+      <g className={styles.stars}>
+        <path d="M6 43q11 0 11-13 0 13 11 13-11 0-11 13 0-13-11-13ZM203 57q11 0 11-13 0 13 11 13-11 0-11 13 0-13-11-13Z" fill="var(--ui-warning)" />
+        <path d="M213 96h11m-5.5-5.5v11M17 117h10m-5-5v10" stroke="var(--studio-teal)" strokeWidth="2" />
+      </g>
     </svg>
   );
 }

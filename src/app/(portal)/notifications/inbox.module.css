@@ -381,7 +381,7 @@
 .tabs button[aria-pressed="true"]::after {
   background: var(--studio-teal);
 }
-.tabs button span {
+.tabs button .total {
   display: grid;
   place-items: center;
   min-width: 20px;
@@ -394,7 +394,7 @@
   background: var(--ui-surface-subtle);
   color: var(--ui-text-secondary);
 }
-.tabs button[aria-pressed="true"] span {
+.tabs button[aria-pressed="true"] .total {
   background: color-mix(in srgb, var(--studio-teal) 14%, transparent);
   color: var(--studio-teal);
 }
@@ -551,43 +551,6 @@
     min-height: 44px;
   }
 
-  .tabs {
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 5px;
-    box-shadow: none;
-    padding-bottom: 10px;
-    border-bottom: 1px solid var(--ui-divider);
-  }
-  .tabs button:last-child {
-    grid-column: span 4;
-  }
-  .tabs button {
-    grid-column: span 2;
-    background: var(--ui-surface);
-    color: var(--ui-text-secondary);
-    font-size: var(--type-small);
-    padding: 4px;
-    min-height: 44px;
-    border-radius: 8px;
-    gap: 5px;
-  }
-  .tabs button::after {
-    display: none;
-  }
-  .tabs button[aria-pressed="true"] {
-    background: var(--studio-teal-bg);
-    color: var(--studio-teal);
-  }
-  .tabs button[aria-pressed="true"] span {
-    background: var(--ui-surface);
-  }
-  .empty {
-    padding-top: 40px;
-  }
-  .art {
-    width: 172px;
-  }
 }
 @container inbox (max-width: 480px) {
   .item { padding: 14px; }
@@ -607,10 +570,184 @@
   .empty :is(a,button) { background: var(--studio-teal-bg); }
 }
 @container inbox (max-width: 328px) {
-  .tabs button { font-size: var(--type-caption); gap: 3px; }
   .filterButton { padding-inline: 8px; }
   .filters { gap: 4px; }
 }
 @media (max-width: 700px), (pointer: coarse) {
   .popover button { min-height: 44px; }
+}
+
+.post, .shortLabel { display: none; }
+@container inbox (max-width: 632px) {
+  .title {
+    flex-wrap: nowrap;
+    gap: 14px;
+    margin-bottom: 16px;
+  }
+  :global(#main-content) .title h1 {
+    font-size: clamp(26px, 7.6vw, 32px);
+    line-height: 1.15;
+    font-weight: 650;
+    letter-spacing: -.038em;
+  }
+  .filters {
+    flex: 1 1 0;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .search, .filterButton, .refresh {
+    background: var(--ui-surface);
+    border: 1px solid var(--ui-divider);
+    border-radius: 26px;
+    min-height: 46px;
+  }
+  .search { max-width: 260px; padding-inline: 10px; gap: 7px; }
+  .search input { font-size: 16px; }
+  .search input::placeholder { color: var(--ui-text-muted); }
+  .refresh, .filterButton {
+    width: 46px;
+    flex: none;
+    padding: 0;
+    justify-content: center;
+    position: relative;
+  }
+  .filterButton span { display: none; }
+  .filterButton b {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    border-radius: 18px;
+    font-size: 12px;
+    min-width: 18px;
+    background: var(--ui-action);
+    color: var(--ui-on-action);
+  }
+  .filters svg { width: 19px; height: 19px; }
+  .search:focus-within { max-width: none; }
+  .title:has(.search:focus-within) h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .tabs {
+    display: grid;
+    grid-template-columns: 1.15fr 1.05fr .8fr 1fr 1fr;
+    align-items: stretch;
+    box-shadow: none;
+    padding: 3px;
+    border-radius: 28px;
+    background: var(--ui-surface);
+    gap: 0;
+  }
+  .tabs button {
+    font-size: clamp(13px, 3.65vw, 15px);
+    line-height: 1.25;
+    letter-spacing: -.018em;
+    padding: 0;
+    border-radius: 24px;
+    gap: 0;
+    color: var(--ui-text-secondary);
+  }
+  .tabs button[aria-pressed="true"] {
+    color: var(--studio-teal);
+    background: var(--studio-teal-bg);
+    font-weight: 600;
+  }
+  .tabs button::after, .tabs svg, .tabs .fullLabel,
+  .tabs button .total, .art { display: none; }
+  .shortLabel { display: inline; }
+  .tabs button .total[data-empty="false"] {
+    display: grid;
+    position: absolute;
+    right: 0;
+    top: -8px;
+    font-size: 11px;
+    font-weight: 650;
+    line-height: 16px;
+    min-width: 18px;
+    padding: 1px 4px;
+    background: var(--ui-action);
+    color: var(--ui-on-action);
+  }
+  .post {
+    display: block;
+    width: clamp(154px, 25svh, 216px);
+    margin-bottom: 22px;
+  }
+  .empty {
+    padding: clamp(8px, 2svh, 20px) 0;
+    min-height: calc(100svh - var(--mobile-bar-height, 56px) - var(--mobile-dock-height, 78px) - 168px);
+    justify-content: center;
+  }
+  .empty h2 {
+    font-size: clamp(22px, 6vw, 25px);
+    line-height: 1.25;
+    letter-spacing: -.035em;
+  }
+  .empty p {
+    font-size: 16px;
+    max-width: 30ch;
+    line-height: 1.45;
+    margin-block: 9px 22px;
+    text-wrap: balance;
+  }
+  .empty :is(a,button) {
+    background: var(--studio-teal-bg);
+    padding-inline: 18px;
+    border-radius: 24px;
+    font-size: 14px;
+    font-weight: 550;
+  }
+  .item {
+    border-radius: 20px;
+    padding: 18px;
+    border-color: transparent;
+  }
+  .item h2 { letter-spacing: -.025em; font-size: 20px; }
+  .summary { font-size: 15px; }
+  .open, .read, .bookmark, .mobilePicker > button, .tokens button {
+    border-radius: 24px;
+    font-size: 14px;
+  }
+  .listHeading { margin-block: 4px; }
+}
+@media (max-width: 700px) and (max-height: 660px) {
+  .post { width: 132px; margin-bottom: 12px; }
+  .empty p { margin-block: 6px 12px; font-size: 15px; }
+}
+@container inbox (max-width: 330px) {
+  .title { gap: 8px; }
+  .filters { gap: 4px; }
+  .search { padding-inline: 8px; gap: 5px; }
+}
+@media (max-width: 700px) {
+  .popover {
+    width: min(330px, calc(100vw - 24px));
+    border-radius: 22px;
+    padding: 14px 16px;
+    font-size: 15px;
+    overscroll-behavior: contain;
+  }
+  .popover > div:first-child strong { font-size: 18px; letter-spacing: -.03em; }
+  .popover button { min-width: 44px; border-radius: 12px; }
+  .popover > div:first-child button { justify-content: center; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :global(html[data-motion="full"]) .print {
+    animation: unfold .58s cubic-bezier(.22,.8,.3,1) backwards;
+  }
+  :global(html[data-motion="full"]) .seal,
+  :global(html[data-motion="full"]) .stars {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: stamp .38s .28s cubic-bezier(.15,.9,.4,1.22) backwards;
+  }
+}
+@keyframes unfold {
+  from { transform: translateY(22px); }
+}
+@keyframes stamp {
+  from { opacity: 0; transform: scale(.64); }
 }

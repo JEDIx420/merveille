@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 const base = process.env.BASE_URL || "http://localhost:3021";
 if (!/^http:\/\/(localhost|127\.0\.0\.1):/.test(base))
   throw new Error("Fixture identity harness requires localhost");
-const out = "docs/next-phase/evidence/simple-ui";
+const out = process.env.BROWSER_OUTPUT || "docs/next-phase/evidence/simple-ui";
 await fs.mkdir(out, { recursive: true });
 const browser = await chromium.launch({ headless: true });
 const results = [];
@@ -137,6 +137,9 @@ try {
       else if (path === "/api/celebrations") d = { events: [] };
       else if (path === "/api/projects") d = { projects: [p] };
       else if (path === `/api/projects/${p.id}`) d = { project: p, stages: [] };
+      else if (path === `/api/projects/${p.id}/planning`)
+        d = { tasks: [], dependencies: [], canManage: false, archived: false, truncated: false };
+      else if (path === "/api/studio") d = { views: [], labels: [] };
       else if (path === "/api/workspace") {
         if (post) {
           mode = b.view || mode;
@@ -240,8 +243,10 @@ try {
     async function buttonContrast(selector = "body") {
       return page.locator(selector).evaluate((root) => {
         const rgb = (value) => {
-          const n = value.match(/[\d.]+/g)?.map(Number) || [0, 0, 0, 0];
-          return [n[0], n[1], n[2], n[3] ?? 1];
+          // Computed color-mix() can return color(srgb ...) with channels in [0,1].
+          const scale = value.startsWith("color(srgb ") ? 255 : 1;
+          const n = value.match(/-?[\d.]+(?:e[+-]?\d+)?/gi)?.map(Number) || [0, 0, 0, 0];
+          return [n[0] * scale, n[1] * scale, n[2] * scale, n[3] ?? 1];
         };
         const blend = (top, bottom) =>
           top.slice(0, 3).map((n, i) => n * top[3] + bottom[i] * (1 - top[3]));
@@ -316,7 +321,15 @@ try {
           (await buttonContrast()).length === 0,
         );
         if (path === "/projects/simple_project/tasks") {
-          await page.getByRole("tab", { name: "Board", exact: true }).click();
+          const switchView = async (name) => {
+            if (width <= 700)
+              await page.getByRole("button", { name: "Manage view", exact: true }).click();
+            await page.getByRole("tab", { name, exact: true }).click();
+            if (width <= 700)
+              await page.getByRole("dialog", { name: "Manage view" })
+                .getByRole("button", { name: "Done" }).click();
+          };
+          await switchView("Board");
           await page
             .getByRole("button", { name: task.title, exact: true })
             .waitFor();
@@ -325,9 +338,7 @@ try {
             fullPage: true,
             animations: "disabled",
           });
-          await page
-            .getByRole("tab", { name: "Calendar", exact: true })
-            .click();
+          await switchView("Calendar");
           await page.getByLabel("Calendar range").waitFor();
           await check(
             `calendar has 42 day cells at ${width}`,
@@ -338,7 +349,7 @@ try {
             fullPage: true,
             animations: "disabled",
           });
-          await page.getByRole("tab", { name: "List", exact: true }).click();
+          await switchView("List");
         }
         if (
           path === "/overview" ||
@@ -357,23 +368,56 @@ try {
     await page.goto(base + "/projects/simple_project/tasks");
     await page.getByRole("button", { name: task.title, exact: true }).waitFor();
     await page.getByRole("tab", { name: "Board", exact: true }).click();
+    const handle = page.getByRole("button", {
+      name: `Drag ${task.title}`,
+      exact: true,
+    });
+    await handle.focus();
+    await page.keyboard.press("Space");
+    await page.locator('article[data-dragging="true"]').waitFor();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Escape");
     await page
-      .locator('article[draggable="true"]')
-      .dragTo(page.getByRole("region", { name: "In progress", exact: true }));
+      .locator('article[data-dragging="true"]')
+      .waitFor({ state: "hidden" });
+    await check(
+      "keyboard drag can be cancelled without changing the task",
+      task.status === "TODO" && (await page.getByRole("dialog").count()) === 0,
+    );
+    const hb = await handle.boundingBox(),
+      db = await page
+        .getByRole("region", { name: /^In progress · / })
+        .boundingBox();
+    await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(hb.x + hb.width / 2 + 12, hb.y + hb.height / 2, {
+      steps: 3,
+    });
+    await page.waitForTimeout(120);
+    await page.mouse.move(db.x + db.width / 2, db.y + 100, { steps: 15 });
+    await page.mouse.up();
     await page.getByRole("dialog").waitFor();
     await page
       .getByRole("button", { name: "Save change", exact: true })
       .click();
     await page
-      .getByRole("button", { name: "Save change", exact: true })
+      .getByRole("button", { name: /^(Save change|Saving…)$/ })
       .waitFor({ state: "hidden" });
     await check(
       "drag-and-drop uses reviewed domain transition",
       task.status === "IN_PROGRESS",
     );
     await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    await page.evaluate(() => new Promise(requestAnimationFrame));
     await page.getByRole("tab", { name: "Board", exact: true }).focus();
     await page.keyboard.press("ArrowLeft");
+    await page.waitForFunction(
+      () =>
+        document
+          .querySelector('[role="tab"][aria-selected="true"]')
+          ?.textContent?.trim() === "List",
+    );
     await check(
       "view tabs support arrow-key navigation",
       (await page
@@ -381,7 +425,21 @@ try {
         .getAttribute("aria-selected")) === "true",
     );
     await page.keyboard.press("ArrowRight");
+    await page.getByRole("tab", { name: "Board", exact: true }).click();
     await chooseOption(page.getByLabel(`Move ${task.title}`), "COMPLETED");
+    await page
+      .getByRole("status")
+      .filter({ hasText: `Completed: ${task.title}` })
+      .waitFor();
+    await check(
+      "board completion needs no dialog",
+      (await page.getByRole("dialog").count()) === 0,
+    );
+    await check(
+      "board transition commits completion",
+      task.status === "COMPLETED",
+    );
+    await page.getByRole("button", { name: task.title, exact: true }).click();
     await page.getByRole("dialog").waitFor();
     await page.emulateMedia({ reducedMotion: "reduce" });
     await check(
@@ -391,19 +449,7 @@ try {
         .evaluate((el) => getComputedStyle(el).animationName === "none"),
     );
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    await page
-      .getByLabel("Completion note", { exact: true })
-      .fill("Coordinated with structural set.");
-    await page
-      .getByRole("button", { name: "Save change", exact: true })
-      .click();
-    await page
-      .getByRole("button", { name: "Save change", exact: true })
-      .waitFor({ state: "hidden" });
-    await check(
-      "board transition commits completion",
-      task.status === "COMPLETED",
-    );
+    await page.getByRole("dialog").getByText("Checklist", {exact:true}).click();
     await page
       .getByLabel("New checklist item", { exact: true })
       .fill("Check sill dimensions");
@@ -433,7 +479,7 @@ try {
     await page
       .getByRole("button", { name: "Save change", exact: true })
       .click();
-    await page.getByRole("alert").waitFor();
+    await page.getByRole("alert").filter({ hasText: "Task changed. Reload before saving." }).waitFor();
     await check(
       "conflict retains user draft",
       (await page.getByLabel("Reason", { exact: true }).inputValue()) ===
@@ -482,7 +528,8 @@ try {
       .waitFor();
     await check("mark read removes unread item");
     await page.goto(base + "/projects/simple_project/tasks");
-    await page.getByText("More", { exact: true }).click();
+    await page.getByRole("navigation", { name: "Project sections" })
+      .getByRole("button", { name: "More", exact: true }).click();
     await page.getByRole("link", { name: "Permits", exact: true }).waitFor();
     await check("specialist routes retained under More");
     observer = true;
@@ -497,11 +544,11 @@ try {
     );
     await check(
       "read-only status cards cannot be dragged",
-      (await page.locator('article[draggable="true"]').count()) === 0,
+      (await page.getByRole("button", {name: `Drag ${task.title}`, exact:true}).count()) === 0,
     );
     failDetail = true;
     await page.getByRole("button", { name: task.title, exact: true }).click();
-    await page.getByRole("alert").waitFor();
+    await page.getByRole("alert").filter({ hasText: "Task details are temporarily unavailable." }).waitFor();
     await page.getByRole("button", { name: "Try again", exact: true }).click();
     await page
       .getByRole("dialog")

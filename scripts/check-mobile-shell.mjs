@@ -64,12 +64,12 @@ async function check(engine) {
       assert.deepEqual(
         mobile,
         staff
-          ? ["/overview", "/notifications", "/waiting", "/projects"]
+          ? ["/overview", "/waiting", "/notifications", "/projects"]
           : role === "CONSULTANT"
             ? ["/projects", "/reviews", "/notifications", "/archive"]
             : ["/projects", "/notifications", "/archive"],
       );
-      assert.equal(await button(shortcuts, "Create").count(), staff ? 1 : 0);
+      assert.equal(await button(page.locator("[data-mobile-bar]"), "Create").count(), staff ? 1 : 0);
       await button(page, "Open navigation").tap();
       await button(sidebar, "Close menu").waitFor();
       const drawer = await hrefs(sidebar.locator("a"));

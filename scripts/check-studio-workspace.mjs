@@ -355,7 +355,15 @@ try {
           (await buttonContrast()).length === 0,
         );
         if (path === "/projects/simple_project/tasks") {
-          await page.getByRole("tab", { name: "Board", exact: true }).click();
+          const switchView = async (name) => {
+            if (width <= 700)
+              await page.getByRole("button", { name: "Manage view", exact: true }).click();
+            await page.getByRole("tab", { name, exact: true }).click();
+            if (width <= 700)
+              await page.getByRole("dialog", { name: "Manage view" })
+                .getByRole("button", { name: "Done" }).click();
+          };
+          await switchView("Board");
           await page
             .getByRole("button", { name: task.title, exact: true })
             .waitFor();
@@ -364,9 +372,7 @@ try {
             fullPage: true,
             animations: "disabled",
           });
-          await page
-            .getByRole("tab", { name: "Calendar", exact: true })
-            .click();
+          await switchView("Calendar");
           await page.getByLabel("Calendar range").waitFor();
           await check(
             `calendar has 42 day cells at ${width}`,
@@ -377,7 +383,7 @@ try {
             fullPage: true,
             animations: "disabled",
           });
-          await page.getByRole("tab", { name: "List", exact: true }).click();
+          await switchView("List");
         }
         if (
           path === "/waiting" ||

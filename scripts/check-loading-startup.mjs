@@ -84,7 +84,8 @@ try {
       check(`${tag}: Home completes with one shared MY_WORK request`,requests.tasks===1);
       check(`${tag}: loaded Home stays within the viewport`,await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
       const type=await page.evaluate(()=>({title:getComputedStyle(document.querySelector('#main-content h1')).fontSize,body:getComputedStyle(document.body).fontSize,family:getComputedStyle(document.body).fontFamily}));
-      check(`${tag}: page and body type use the shared Inter hierarchy`,type.title==='24px'&&type.body==='14px'&&type.family.includes('Inter'));
+      const [titleSize, bodySize] = config.width === 390 ? ["29.64px", "15px"] : ["24px", "14px"];
+      check(`${tag}: page and body type use the shared Inter hierarchy`,type.title===titleSize&&type.body===bodySize&&type.family.includes('Inter'));
       if(config.width<700) {
         await page.getByRole('button',{name:'Add task',exact:true}).click();
         const controls=await page.locator('input:not([type="checkbox"]):not([type="radio"]),select,textarea').evaluateAll(elements=>elements.filter(el=>el.getBoundingClientRect().width>0).map(el=>Number.parseFloat(getComputedStyle(el).fontSize)));

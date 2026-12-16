@@ -107,14 +107,14 @@ async function run(width, height, theme) {
         ),
         count: rows.filter(
           (row) => row.getBoundingClientRect().bottom <=
-            (document.querySelector('[data-tour="quick-access"]')?.getBoundingClientRect().top || innerHeight),
+            (document.querySelector('[aria-label="Task controls"]')?.getBoundingClientRect().top ||
+              document.querySelector('[data-tour="quick-access"]')?.getBoundingClientRect().top || innerHeight),
         ).length,
         overflow: document.documentElement.scrollWidth - innerWidth,
       }));
       check(
         tag + " " + key + " first row and readable density",
-        // Phones expose labeled actions and project switching above the list.
-        // Only count complete rows above the fixed navigation.
+        // Require full rows above both the phone controls and navigation.
         stats.title <= (mobile ? (key === "my-tasks" ? 310 : 400) : 250) &&
           stats.count >= (mobile ? (key === "my-tasks" ? 5 : 4) : 6) &&
           stats.overflow <= 1,
@@ -141,14 +141,14 @@ async function run(width, height, theme) {
     await page.keyboard.press("Escape");
     await switchList.waitFor({state:"hidden"});
     check(tag+" Escape returns focus without switching",await switcher.evaluate(el=>el===document.activeElement)&&page.url().endsWith("/tasks"));
-    await btn(page, "Display").click();
+    await btn(page, mobile ? "Manage view" : "Display").click();
     const grouping=page.getByLabel("Group tasks",{exact:true});
     await grouping.click();
     await page.getByRole("listbox").waitFor();
     await page.keyboard.press("Escape");
     await page.getByRole("listbox").waitFor({state:"hidden"});
     check(tag+" Escape leaves parent menu open",await grouping.isVisible()&&await grouping.evaluate(el=>el===document.activeElement));
-    await btn(page, "Close Display").click();
+    await btn(page, mobile ? "Done" : "Close Display").click();
     await page.goto(base + "/waiting");
     await rows.nth(11).waitFor();
     if (!mobile) {
@@ -449,14 +449,26 @@ async function run(width, height, theme) {
       await btn(page, "Done").click();
     }
     if (mobile) {
-      const more = page.getByLabel("More task filters", { exact: true });
-      await chooseOption(more, "COMPLETED");
+      await btn(page, "Filters").tap();
+      const filters = page.getByRole("dialog", { name: "Filters" });
+      await btn(filters, "Completed").tap();
+      await btn(filters, "Done").tap();
       check(
         tag + " narrow filter changes the list",
         (await rows.count()) === 0,
       );
-      await btn(page, "All").click();
+      await btn(page, "Filters").tap();
+      await btn(filters, "All").tap();
+      await btn(filters, "Done").tap();
       await rows.first().waitFor();
+      await btn(page, "Manage view").tap();
+      const sheet = page.getByRole("dialog", { name: "Manage view" });
+      await sheet.getByRole("switch", { name: "Compact mode" }).tap();
+      await capture("manage-view");
+      await btn(sheet, "Done").tap();
+      check(tag + " compact phone list reduces row height",
+        (await rows.nth(1).boundingBox()).height <= 66);
+      await btn(page, "Manage view").tap();
     }
     const tab = (name) => page.getByRole("tab", { name, exact: true });
     await tab("Board").click();

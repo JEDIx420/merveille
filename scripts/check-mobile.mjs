@@ -81,7 +81,7 @@ async function checkDevice(browser, width, height, theme, reduce) {
     const links = ["Home", "Inbox", "My Tasks", "Projects"].map((text) =>
       link(dock, text),
     );
-    for (const target of [...links, button(dock, "Create")]) {
+    for (const target of [...links, button(dock, "Search workspace"), button(page.locator("[data-mobile-bar]"), "Create")]) {
       const hit = await target.evaluate((el) => {
         const { x, y, width, height } = el.getBoundingClientRect();
         return {
@@ -119,7 +119,7 @@ async function checkDevice(browser, width, height, theme, reduce) {
     assert.equal(await people.getAttribute("href"), "/people");
     await capture("navigation", drawer);
     await button(drawer, "Close menu").tap();
-    await button(dock, "Create").tap();
+    await button(page.locator("[data-mobile-bar]"), "Create").tap();
     const create = role(page, "dialog", "Create in Merveille");
     for (const option of ["Project", "Task", "Team announcement"])
       await link(create, option).waitFor();
@@ -145,6 +145,12 @@ async function checkDevice(browser, width, height, theme, reduce) {
     await go("Projects", "/projects");
     const card = link(page.locator("#main-content"), project.name);
     await card.waitFor();
+    const portfolio = button(page, "Team portfolio 16");
+    if (width <= 700) {
+      await portfolio.tap();
+      await page.getByRole("button", { name: /^All projects 16/ }).waitFor();
+      await portfolio.tap();
+    }
     await capture("projects");
     for (const mode of ["List", "Cards"]) {
       const pick = button(page, mode);

@@ -2,12 +2,13 @@
 import { useEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useRouter, usePathname } from "next/navigation";
-import { Search, Folder, CircleCheck, CornerDownLeft } from "lucide-react";
+import { Search, Folder, CircleCheck, CornerDownLeft, Layers, UserRound, CalendarDays, Clock3, CheckCheck } from "lucide-react";
 import { Dialog, LoadingState } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { canReadInternalNotes, hasCapability } from "@/server/auth/policy";
 import { useTaskPanel } from "./task-panel";
-import { findWork, type WorkResult } from "./search-model";
+import { businessDateISO } from "@/shared/config";
+import { findWork, narrowWork, type SearchScope, type WorkResult } from "./search-model";
 import styles from "./search.module.css";
 export function QuickNavigation() {
   const [open, setOpen] = useState(false),
@@ -17,7 +18,8 @@ export function QuickNavigation() {
     [error, setError] = useState("");
   const results = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
-  const { rows, count } = findWork(items, search);
+  const [scope, setScope] = useState<SearchScope>("All");
+  const [limit, setLimit] = useState(12);
   const { principal, readWorkspace } = useSession();
   const router = useRouter(),
     path = usePathname(),
@@ -30,11 +32,35 @@ export function QuickNavigation() {
       principal?.projectMemberships.some((m) =>
         canReadInternalNotes(principal, m.projectId),
       );
+  const { rows, count } = findWork(
+    narrowWork(items, includeTasks ? scope : "Projects", principal?.id || "", businessDateISO()),
+    search,
+    limit,
+  );
+  function resetList(next: SearchScope) {
+    setActive(0);
+    setScope(next);
+    setLimit(12);
+    if (results.current) results.current.scrollTop = 0;
+  }
+  const tabs = [
+    ["All", Layers], ["Projects", Folder], ["Tasks", CircleCheck],
+  ] as const;
+  const quick = [
+    ["Assigned to me", UserRound], ["Due today", CalendarDays],
+    ["Overdue", Clock3], ["Completed", CheckCheck],
+  ] as const;
+  function chip([label, Icon]: readonly [SearchScope, typeof Folder]) {
+    return <button key={label} type="button" aria-pressed={scope === label}
+      onClick={() => resetList(scope === label ? "All" : label)}>
+      <Icon size={16} aria-hidden /> {label}
+    </button>;
+  }
   useEffect(() => {
     const show = () => {
       setOpen(true);
       setSearch("");
-      setActive(0);
+      resetList("All");
     };
     const key = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === "k") {
@@ -95,6 +121,9 @@ export function QuickNavigation() {
             ...(t.items || t.tasks || []).map((v: any) => ({
               id: v.id,
               name: v.title,
+              status: v.status,
+              assigneeId: v.assigneeId,
+              dueDate: v.dueDate,
               detail:
                 v.projectName ||
                 (v.scope === "PERSONAL" ? "Private task" : "Task"),
@@ -135,7 +164,7 @@ export function QuickNavigation() {
         onClick={() => {
           setOpen(true);
           setSearch("");
-          setActive(0);
+          resetList("All");
         }}
       >
         <Search size={16} aria-hidden="true" />
@@ -144,7 +173,7 @@ export function QuickNavigation() {
       </button>
       {open &&
         createPortal(
-          <Dialog title="Find your work" onClose={() => setOpen(false)}>
+          <Dialog className={styles.searchSheet} title="Find your work" onClose={() => setOpen(false)}>
             <div className={styles.panel}>
               <div className={styles.field}>
                 <Search size={18} aria-hidden="true" />
@@ -162,8 +191,7 @@ export function QuickNavigation() {
                   value={search}
                   onChange={(e) => {
                     setSearch(e.target.value);
-                    setActive(0);
-                    if (results.current) results.current.scrollTop = 0;
+                    resetList(scope);
                   }}
                   onKeyDown={(e) => {
                     if (e.nativeEvent.isComposing) return;
@@ -188,15 +216,23 @@ export function QuickNavigation() {
                   }}
                 />
               </div>
+              {includeTasks && (
+                <div className={styles.scopes}>
+                  <div role="group" aria-label="Search in">{tabs.map(chip)}</div>
+                  {scope !== "Projects" && (
+                    <div role="group" aria-label="Quick filters">{quick.map(chip)}</div>
+                  )}
+                </div>
+              )}
               <div className={styles.summary}>
                 <span>
-                  Your projects
-                  {includeTasks &&
-                    (project ? " and this project's tasks" : " and your tasks")}
+                  {!includeTasks || scope === "Projects" ? "Your projects" :
+                    (scope === "All" ? "Your projects and " : "") +
+                    (project ? "this project's tasks" : "your tasks")}
                 </span>
                 {!loading && !!count && (
                   <span role="status">
-                    {count > 12 ? "12 of " : ""}
+                    {count > limit ? limit + " of " : ""}
                     {count} {count === 1 ? "result" : "results"}
                   </span>
                 )}
@@ -208,11 +244,10 @@ export function QuickNavigation() {
                 !error && (
                   <div className={styles.empty} role="status">
                     <h3>
-                      {search.trim() ? "No matches" : "No work to search yet"}
+                      {search.trim() || scope !== "All" ? "No matches" : "No work to search yet"}
                     </h3>
-                    {search.trim() && (
-                      <p>Try a shorter name or a project code.</p>
-                    )}
+                    {search.trim() && <p>Try a shorter name or a project code.</p>}
+                    {scope !== "All" && <button className={styles.more} onClick={() => resetList("All")}>Clear filter</button>}
                   </div>
                 )
               ) : (
@@ -228,6 +263,7 @@ export function QuickNavigation() {
                           <h3>{item.task ? "Tasks" : "Projects"}</h3>
                         )}
                         <button
+                          data-kind={item.task ? "task" : "project"}
                           className={styles.result}
                           data-current={active === index}
                           onFocus={() => setActive(index)}
@@ -245,6 +281,9 @@ export function QuickNavigation() {
                       </div>
                     );
                   })}
+                  {count > limit && <button className={styles.more} onClick={() => setLimit((n) => n + 12)}>
+                    Show more results
+                  </button>}
                 </div>
               )}
             </div>

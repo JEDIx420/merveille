@@ -1,17 +1,19 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { ExperienceProvider } from "@/components/experience/provider";
+import { StudioAppProvider } from "@/components/studio-app";
 import { SessionProvider } from "@/components/session";
 export const metadata: Metadata = {
   title: "Merveille Designs | Project workspace",
   description: "Merveille Designs architectural project and client portal",
-  icons: { icon: "/favicon.png" },
+  icons: { icon: "/favicon.png", apple: "/app/mark-180.png" },
+  appleWebApp: { capable: true, title: "Merveille", statusBarStyle: "default" },
 };
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#191919",
+  themeColor: "#19191b",
 };
 export default function RootLayout({
   children,
@@ -21,6 +23,8 @@ export default function RootLayout({
   return (
     <html lang="en" data-theme="dark" suppressHydrationWarning>
       <head>
+        {/* Cloudflare Access requires the session cookie on the manifest request. */}
+        <link rel="manifest" href="/studio.webmanifest" crossOrigin="use-credentials" />
         <link rel="preload" href="/fonts/InterVariable.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <script
           dangerouslySetInnerHTML={{
@@ -30,7 +34,9 @@ export default function RootLayout({
       </head>
       <body>
         <SessionProvider>
-          <ExperienceProvider>{children}</ExperienceProvider>
+          <ExperienceProvider>
+            <StudioAppProvider>{children}</StudioAppProvider>
+          </ExperienceProvider>
         </SessionProvider>
       </body>
     </html>

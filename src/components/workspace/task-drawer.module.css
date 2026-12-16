@@ -49,18 +49,58 @@
 .decisions { flex-wrap: wrap; padding-top: 4px; }
 .decisions:empty { display: none; }
 
+.tools .complete,
+.tools .comment,
+.facts dt svg {
+  display: none;
+}
+
 @media (max-width: 700px) {
+  .panel.panel[open] {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    border: 0;
+    background: var(--ui-canvas);
+    overscroll-behavior: contain;
+  }
   .panel.panel[open] > header {
-    padding: 10px 14px;
-    gap: 12px;
+    background: var(--ui-canvas);
+    /* The shared dialog reserves the status bar. Mask content scrolling
+       behind that inset without adding another row of padding. */
+    box-shadow: 0 calc(-1 * env(safe-area-inset-top)) var(--ui-canvas);
+    border-bottom: 0;
+    align-items: flex-start;
+    padding: 14px 16px 10px;
+    gap: 8px;
+  }
+  /* Free the vertical space when the title wraps over several lines or
+     the visual viewport shrinks around the software keyboard. */
+  .panel.longTitle[open] > header,
+  :global(html[data-keyboard]) .panel[open] > header {
+    position: static;
   }
   .panel.panel[open] > header h2 {
-    font-size: var(--type-section-title);
-    line-height: 1.35;
+    font-size: clamp(22px, 6.15vw, 26px);
+    line-height: 1.18;
+    letter-spacing: -.035em;
     overflow-wrap: anywhere;
+    text-wrap: balance;
+    padding-top: 6px;
+    margin: 0;
+    font-weight: 660;
   }
-  .panel.panel[open] > :last-child {
-    padding-bottom: 24px;
+  .panel.panel[open] > header > button {
+    background: var(--ui-surface-subtle);
+    color: var(--ui-text);
+    font-weight: 550;
+    border: 0;
+    border-radius: 999px;
+    font-size: 14px;
+    padding: 6px 14px;
+  }
+  .panel.panel[open] > header + div {
+    padding: 0 16px 32px;
   }
   .panel.panel[open] :is(button, summary) {
     min-height: 44px;
@@ -68,10 +108,158 @@
   .panel.panel[open] :is(input:not([type="checkbox"]), textarea) {
     font-size: 16px;
   }
+  .panel .content.content {
+    font-size: 15px;
+    gap: 16px;
+  }
+  .content > section {
+    margin-top: 0;
+    padding-top: 18px;
+  }
+  .content > section h3,
+  .content > details > summary {
+    font-size: 16px;
+    line-height: 1.35;
+    letter-spacing: -.015em;
+    font-weight: 610;
+    color: var(--ui-text);
+  }
+  .content > details {
+    padding-top: 9px;
+    border-top: 1px solid var(--ui-divider);
+  }
+  .tools.tools {
+    gap: 8px;
+  }
+  .tools > :is(span, button:not([data-icon], .comment, .complete)) {
+    flex-basis: 100%;
+  }
+  .tools .project {
+    display: grid;
+    grid-template-columns: auto minmax(0, auto) auto;
+    justify-content: start;
+    align-items: first baseline;
+    gap: 4px 7px;
+    padding-bottom: 6px;
+    font-size: 14px;
+    line-height: 1.35;
+  }
+  .project svg {
+    align-self: start;
+    margin-top: 1px;
+    color: var(--studio-teal);
+  }
+  .project > span:first-of-type {
+    display: none;
+  }
+  .tools .project strong {
+    font-weight: 520;
+    color: var(--ui-text-secondary);
+  }
+  .content .tools .complete,
+  .content .tools .comment,
+  .content .tools > button[data-icon] {
+    display: inline-flex;
+    justify-content: center;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 580;
+    letter-spacing: -.01em;
+    padding: 6px;
+    gap: 6px;
+    border: 0;
+    background: var(--ui-surface-subtle);
+    color: var(--ui-text);
+  }
+  .tools .complete, .tools .comment { flex: auto; }
+  .content .tools .complete {
+    background: var(--ui-action);
+    color: var(--ui-on-action);
+  }
+  .content .tools > button[data-icon] {
+    flex: 0 0 44px;
+  }
+  .tools > button[data-icon] span {
+    display: none;
+  }
+  .tools > button[data-icon] svg {
+    width: 21px;
+    height: 21px;
+  }
+  .content .tools button:active {
+    opacity: .78;
+  }
+  .panel .content .facts.facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 19px 14px;
+    padding-block: 18px;
+    border-block: 1px solid var(--ui-divider);
+    line-height: 1.35;
+  }
+  .facts dt {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--ui-text-muted);
+  }
+  .facts dt svg {
+    display: block;
+    color: var(--studio-teal);
+  }
+  .facts dt[data-level="HIGH"] svg {
+    color: var(--ui-warning);
+  }
+  .facts dt[data-level="URGENT"] svg {
+    color: var(--ui-danger);
+  }
+  .facts dd {
+    margin: 3px 0 0 22px;
+    font-size: 15px;
+    font-weight: 540;
+    line-height: 1.35;
+  }
+  .content > p {
+    color: var(--ui-text-secondary);
+    line-height: 1.55;
+  }
+  .content > section > form:has([aria-label="Prerequisite task"]) > span {
+    min-width: min(238px, 100%);
+  }
+  .content > div > button[aria-label="Labels"] {
+    padding-inline: 12px;
+    border: 1px solid var(--ui-divider);
+    border-radius: 14px;
+    font-size: 14px;
+  }
   .panel .request.request {
     padding: 12px;
   }
   .decisions > button {
     flex: 1 1 auto;
   }
+  .action, .content textarea {
+    scroll-margin-block: 12px;
+  }
+  .action:focus-visible {
+    outline: 2px solid var(--ui-focus);
+    outline-offset: 6px;
+    border-radius: 10px;
+  }
+  .content textarea {
+    border-radius: 15px;
+    padding: 12px;
+    line-height: 1.5;
+  }
+}
+@media (max-width: 355px) {
+  .content .tools .complete,
+  .content .tools .comment {
+    font-size: 13px;
+    gap: 4px;
+    padding-inline: 4px;
+  }
+  .content .tools { gap: 5px; }
+  .facts dd { margin-left: 0; }
 }

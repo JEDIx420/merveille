@@ -1,0 +1,175 @@
+.back,
+.plan,
+.code {
+  display: none;
+}
+
+/* Keep the same project pigment as the library, with dark lettering on the
+   color swatch in either appearance. Dialogs and pickers are portaled. */
+@media (max-width: 700px) {
+  .project .identity.identity:has(.title) {
+    --ink: #201d25;
+    --left-inset: max(var(--ui-gutter), env(safe-area-inset-left));
+    --right-inset: max(var(--ui-gutter), env(safe-area-inset-right));
+    position: relative;
+    isolation: isolate;
+    background: #c2e6dd;
+    background: light-dark(color-mix(in srgb, var(--project-wash) 82%, var(--project-ink)), var(--project-ink));
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin: -14px calc(-1 * var(--right-inset)) 0 calc(-1 * var(--left-inset));
+    padding: 6px var(--right-inset) 17px var(--left-inset);
+  }
+  .plan {
+    display: block;
+    position: absolute;
+    z-index: -1;
+    bottom: 0;
+    right: 0;
+    width: min(50%, 185px);
+    color: var(--ink);
+    opacity: .13;
+    pointer-events: none;
+  }
+  .back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-start;
+    margin-inline: -5px auto;
+    min-width: 44px;
+    min-height: 44px;
+    color: inherit;
+    font-size: 14px;
+    font-weight: 560;
+    text-decoration: none;
+  }
+  .back svg {
+    transform: rotate(90deg);
+  }
+  .identity .title {
+    flex-basis: 100%;
+    order: 1;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .title > span[data-project-tone] {
+    background: transparent;
+    width: 27px;
+    height: 30px;
+    color: inherit;
+  }
+  .title > span[data-project-tone] svg {
+    width: 30px;
+    height: 30px;
+    stroke-width: 1.8;
+  }
+  .identity .title h2 {
+    color: inherit;
+    font-size: clamp(22px, 6.15vw, 26px);
+    line-height: 1.16;
+    letter-spacing: -.035em;
+    font-weight: 660;
+    text-wrap: balance;
+  }
+  .title h2 span {
+    display: none;
+  }
+  .title .stage.stage {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 9px;
+    line-height: 1.38;
+    margin-top: 6px;
+    color: color-mix(in srgb, var(--ink) 85%, transparent);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .stage .code:not(:empty) {
+    display: inline;
+    padding: 0;
+    font-size: inherit;
+    font-weight: 650;
+  }
+  .stage span:last-child {
+    color: var(--ink);
+    border-color: transparent;
+    background: rgb(255 255 255 / 35%);
+    border-radius: 5px;
+    font-size: 12px;
+  }
+  .project .identity:has(.title) .picker {
+    width: var(--picker-width, 134px);
+    margin-inline: 0;
+  }
+  .identity:has(.title) .picker > span {
+    color: inherit;
+    width: 100%;
+  }
+  .identity:has(.title) .picker > span:first-child {
+    width: auto;
+    inset-inline: 8px 26px;
+    font-size: 13px;
+  }
+  .identity:has(.title) .picker svg,
+  .identity:has(.title) [data-tour="client-share"] svg {
+    color: inherit;
+  }
+  .project .identity:has(.title) :is([data-tour="client-share"], [data-studio-select]) {
+    min-height: 44px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 570;
+    color: inherit;
+    border: 0 !important;
+    /* 44px interactive area around a visually lighter tool. */
+    background: linear-gradient(rgb(255 255 255 / 42%) 0 0) content-box !important;
+    padding: 4px 0 !important;
+  }
+  .identity:has(.title) [data-tour="client-share"] {
+    min-width: 145px;
+  }
+  .identity:has(.title) :is(button, a):focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: -1px;
+  }
+  .identity:has(.title) :is(button, a):active {
+    opacity: .75;
+  }
+  .project .sections {
+    margin-top: 3px;
+    align-items: stretch;
+  }
+  .project .sections a {
+    font-size: 14px;
+    font-weight: 510;
+    line-height: 1.25;
+    border-bottom-width: 3px;
+  }
+  .project .sections a[aria-current] {
+    font-weight: 650;
+  }
+  .sections button[data-tour="project-more"] {
+    gap: 4px;
+    font-size: 14px;
+    border-radius: 12px;
+    padding-inline: 7px 0;
+  }
+}
+@media (max-width: 420px) {
+  .identity:has(.title):has([data-tour="client-share"]) {
+    --picker-width: 85px;
+  }
+  .identity:has(.title):has([data-tour="client-share"]) .longLabel {
+    display: none;
+  }
+}
+@media (max-width: 364px) {
+  .identity:has(.picker):has([data-tour="client-share"]) .back span {
+    display: none;
+  }
+}

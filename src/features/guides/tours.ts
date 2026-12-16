@@ -22,17 +22,17 @@ const tasks: Step[] = [
   [
     "task-views",
     "Choose your working view",
-    "List shows people and dates together. Board groups work by state. Calendar shows when dated work falls. Switching views keeps the same tasks.",
+    "On a phone, tap the current view near the bottom. Choose List for people and dates, Board for status or Calendar for the schedule.",
   ],
   [
     "task-filters",
     "Find today’s priorities",
-    "Start with Today or Overdue. Return to All to include undated work. A requested date only becomes a deadline once the project manager confirms it.",
+    "Open Filters on your phone. Start with Today or Overdue. Return to All to include undated work. A requested date only becomes a deadline once the project manager confirms it.",
   ],
   [
     "task-tools",
     "Keep a useful setup",
-    "Search by task name. Narrow results with Filters, click a column heading to sort, or group by project from Display. Pin a saved view for quick access.",
+    "Use Manage view on your phone or Display on a computer to sort and group tasks. Choose Saved views to keep a useful setup.",
   ],
   [
     "task-list",
@@ -65,7 +65,7 @@ export const chapters: Record<string, Chapter> = {
       [
         "quick-access",
         "Your shortcuts",
-        "Tap Home, Inbox, My Tasks or Projects at the bottom of the screen. Choose Create to start a task or see what else you can add.",
+        "Use the bottom bar to open Home, My Tasks, Inbox, Projects or Search. Choose Create at the top to add work.",
       ],
       [
         "mobile-navigation",
@@ -149,7 +149,7 @@ export const chapters: Record<string, Chapter> = {
       [
         "portfolio-summary",
         "Spot gaps across projects",
-        "Choose Overdue, Next 7 days or No deadline. Combine the summary with a stage, then open a project to review the tasks behind the dates.",
+        "On a phone, expand Team portfolio. Choose Overdue, Next 7 days or No deadline. Combine the summary with a stage, then open a project to review the tasks behind the dates.",
       ],
       [
         '[aria-label="Search projects"]',

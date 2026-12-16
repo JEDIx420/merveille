@@ -1606,3 +1606,556 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Place phone commands within thumb reach, above the app navigation. */
+.phoneActions {
+  position: fixed;
+  bottom: calc(var(--mobile-dock-height) + 9px);
+  inset-inline: 0;
+  margin-inline: auto;
+  z-index: 18;
+  width: fit-content;
+  display: flex;
+  gap: 10px;
+}
+.phoneActions::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  left: calc(50% - 50vw);
+  width: 100vw;
+  top: -25px;
+  bottom: -14px;
+  background: linear-gradient(to bottom, transparent, var(--ui-canvas) 79%);
+}
+.phoneActions button,
+.phoneHeading .add {
+  display: flex;
+  position: relative;
+  justify-content: center;
+  align-items: center;
+  min-height: 46px;
+  min-width: 46px;
+  border-radius: 32px;
+  gap: 8px;
+  padding: 0;
+  background: var(--ui-rail);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-divider);
+  box-shadow:
+    0 4px 12px #0002,
+    0 1px 3px #0002,
+    inset 0 1px #ffffff0d;
+}
+.phoneActions [data-tour="task-views"] {
+  font-size: 16px;
+  font-weight: 560;
+  min-width: 116px;
+  padding: 0 18px;
+}
+.phoneActions .add {
+  background: var(--ui-action);
+  color: var(--ui-on-action);
+}
+.phoneActions [data-active="true"] {
+  background: var(--studio-teal-bg);
+  color: var(--studio-teal);
+}
+.phoneActions small {
+  position: absolute;
+  right: -2px;
+  top: -4px;
+  background: var(--ui-action);
+  color: var(--ui-on-action);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 0 5px;
+  border-radius: 15px;
+}
+.phoneActions .add span,
+:global(html[data-keyboard]) .phoneActions {
+  display: none;
+}
+.phoneHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.phoneHeading .heading {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.phoneHeading .heading h1 {
+  font-size: 29px;
+  line-height: 35px;
+  letter-spacing: -0.95px;
+  font-weight: 670;
+}
+.phoneHeading .add {
+  margin-left: auto;
+  padding-inline: 14px;
+  font-size: 14px;
+  box-shadow: none;
+}
+.phoneHeading .summary {
+  display: flex;
+  font-size: 13px;
+}
+.phoneHeading .summary svg {
+  display: block;
+  height: 16px;
+  width: 16px;
+}
+.surface[data-phone="true"] {
+  padding-bottom: 64px;
+}
+:global(html):has(.phoneSheet[open]) {
+  overflow: hidden;
+}
+.phoneSheet {
+  position: fixed;
+  inset: var(--visual-top, 0px) 0 auto;
+  margin: auto auto 0;
+  bottom: calc(100dvh - var(--visual-height, 100dvh) - var(--visual-top, 0px));
+  max-height: calc(
+    var(--visual-height, 100dvh) - env(safe-area-inset-top) - 20px
+  );
+  width: min(500px, 100%);
+  max-width: calc(100% - 12px);
+  padding: 0;
+  border: 1px solid var(--ui-divider);
+  border-bottom: 0;
+  border-radius: 28px 28px 0 0;
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  overscroll-behavior: contain;
+  box-shadow: var(--ui-shadow-menu);
+}
+.phoneSheet::backdrop {
+  background: #090b0b80;
+}
+.phoneSheet header {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 60px 1fr 60px;
+  gap: 4px;
+  background: var(--ui-surface);
+  position: sticky;
+  top: 0;
+  padding: 16px 12px 6px;
+  z-index: 2;
+}
+.phoneSheet header::before {
+  content: "";
+  height: 4px;
+  width: 46px;
+  border-radius: 4px;
+  background: var(--ui-control-border);
+  position: absolute;
+  top: 7px;
+  left: calc(50% - 23px);
+}
+.phoneSheet header h2 {
+  text-align: center;
+  font-size: 17px;
+  margin: 0;
+}
+.phoneSheet header button {
+  min-height: 44px;
+  color: var(--studio-teal);
+  font-size: 15px;
+}
+.phoneSheet header button:last-child {
+  font-weight: 600;
+}
+.phoneBody {
+  padding: 0 18px max(24px, env(safe-area-inset-bottom));
+}
+.phoneBody > label:not(.phoneFind),
+.phoneBody .phoneScope,
+.phoneBody .selectToggle,
+.sheetAction {
+  min-height: 52px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 16px;
+  font-weight: 460;
+  color: var(--ui-text);
+  padding: 0;
+  width: 100%;
+  border-bottom: 1px solid var(--ui-divider);
+  border-radius: 0;
+  text-align: left;
+}
+.phoneBody .selectToggle {
+  display: flex;
+  justify-content: flex-start;
+}
+.phoneBody .scope > span,
+.phoneBody > label > span,
+.phoneBody .scope {
+  max-width: 64%;
+  margin-left: auto;
+}
+.phoneBody .scope > span {
+  max-width: 100%;
+}
+.phoneBody .scope > span > svg,
+.phoneBody > label > span > svg {
+  right: 0;
+}
+.phoneSheet .phoneBody [data-studio-select] {
+  border: none !important;
+  background: transparent !important;
+  color: var(--ui-text-muted);
+  justify-content: flex-end;
+  font-size: 15px;
+  padding-inline: 0 26px !important;
+}
+.phoneSheet .phoneBody .scope [data-studio-select] {
+  max-width: 100%;
+}
+.sheetAction > span {
+  margin-left: auto;
+  color: var(--ui-text-muted);
+}
+.sheetAction svg,
+.phoneBody .selectToggle svg {
+  color: var(--ui-text-muted);
+}
+.track {
+  position: relative;
+  width: 47px;
+  height: 28px;
+  border-radius: 22px;
+  background: var(--ui-control-border);
+}
+.track::before {
+  content: "";
+  width: 22px;
+  height: 22px;
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 4px #0002;
+}
+[aria-checked="true"] > .track {
+  background: var(--studio-teal);
+}
+[aria-checked="true"] > .track::before {
+  transform: translateX(19px);
+}
+.phoneBody .views {
+  margin-bottom: 10px;
+  padding: 4px;
+  background: var(--ui-surface-subtle);
+  border-radius: 16px;
+}
+.phoneBody .views button {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  color: var(--ui-text-muted);
+  min-height: 44px;
+  padding: 0;
+  font-weight: 550;
+  font-size: 14px;
+  border-radius: 13px;
+}
+.phoneBody .views button span {
+  display: inline;
+}
+.phoneBody .views button[aria-selected="true"] {
+  background: var(--ui-surface-raised);
+  color: var(--ui-text);
+}
+.phoneFind {
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+.phoneFind svg {
+  position: absolute;
+  left: 16px;
+  color: var(--ui-text-muted);
+}
+.phoneFind span {
+  display: none;
+}
+.phoneFind input[type="search"] {
+  border-radius: 40px;
+  background: var(--ui-rail);
+  border: 1px solid var(--ui-divider);
+  font-size: 16px;
+  padding-inline-start: 42px;
+}
+.phoneFilterOptions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 14px 0;
+}
+.phoneFilterOptions button {
+  font-size: 14px;
+  font-weight: 500;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  border-radius: 22px;
+  border: 1px solid var(--ui-divider);
+}
+.phoneFilterOptions button[aria-pressed="true"] {
+  background: var(--studio-teal-bg);
+  color: var(--studio-teal);
+}
+.phoneBody .filterFooter {
+  border: 0;
+}
+@media (max-width: 350px) {
+  .phoneBody {
+    padding-inline: 12px;
+  }
+  .surface .row .assignee .identity > span[aria-hidden] {
+    display: none;
+  }
+  .phoneBody .views svg {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :global(html[data-motion="full"]) .phoneSheet[open] {
+    animation: riseSheet 0.32s cubic-bezier(0.18, 0.78, 0.22, 1);
+  }
+  :global(html[data-motion="full"]) .phoneBody {
+    animation: showOptions 0.2s ease;
+  }
+  :global(html[data-motion="full"]) .track::before,
+  :global(html[data-motion="full"]) .phoneActions button {
+    transition: transform 0.18s cubic-bezier(0.2, 0.72, 0.3, 1);
+  }
+  :global(html[data-motion="full"]) .phoneActions button:active {
+    transform: scale(0.92);
+  }
+}
+@keyframes riseSheet {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes showOptions {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 700px) {
+  .surface .list {
+    border: 0;
+  }
+  .surface .list .group {
+    min-height: 52px;
+    border: 0;
+    padding: 0 0 0 4px;
+    background: transparent;
+    gap: 13px;
+    font-size: 17px;
+    letter-spacing: -0.3px;
+    font-weight: 600;
+  }
+  .surface .group > svg {
+    width: 18px;
+    height: 18px;
+  }
+  .surface .group > span {
+    margin-left: auto;
+    font-size: 15px;
+    font-weight: 500;
+    background: transparent;
+    color: var(--ui-text-muted);
+  }
+  .surface .group > small {
+    display: none;
+  }
+  .list section + section {
+    padding-top: 6px;
+  }
+  .surface .list .row {
+    --edit-size: 0px;
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) auto minmax(48px, auto) var(
+        --edit-size
+      );
+    align-items: center;
+    margin-left: -10px;
+    min-height: 56px;
+    gap: 0 3px;
+    padding-block: 6px 2px;
+    border: 0;
+    scroll-margin-block: calc(var(--mobile-bar-height) + 14px)
+      calc(var(--mobile-dock-height) + 72px);
+  }
+  .surface .list .row[data-editable="true"]:not(:has(.selectTask)) {
+    --edit-size: 44px;
+  }
+  .surface .list .row + .row {
+    position: relative;
+  }
+  .surface .list .row + .row::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 46px;
+    border-top: 1px solid color-mix(in srgb, var(--ui-divider) 68%, transparent);
+  }
+  .surface .list .row .titleCell {
+    display: contents;
+  }
+  .surface .row .complete {
+    grid-column: 1;
+    align-self: start;
+  }
+  .surface .row[data-status="COMPLETED"] .complete {
+    opacity: 1;
+  }
+  .surface .row[data-status="COMPLETED"] .complete svg {
+    fill: var(--ui-success);
+    stroke: var(--ui-canvas);
+  }
+  .surface .row .complete svg {
+    width: 23px;
+    height: 23px;
+    stroke-width: 1.75;
+  }
+  .surface .list .row .titleCell .taskTitle {
+    grid-column: 2/4;
+    grid-row: 1;
+    font-size: 16px;
+    font-weight: 530;
+    letter-spacing: -0.25px;
+    line-height: 1.35;
+    gap: 1px;
+    min-height: 44px;
+    margin-left: -2px;
+    padding-right: 3px;
+  }
+  .surface .row .tags {
+    font-size: 14px;
+    letter-spacing: -0.1px;
+  }
+  .surface .row .tags .priority {
+    display: none;
+  }
+  .surface .list .row .titleCell > button:last-child:not(.taskTitle) {
+    grid-column: 5;
+    grid-row: 2;
+    width: 44px;
+    padding: 0;
+  }
+  .surface .list .row .due {
+    grid-column: 4 / -1;
+    grid-row: 1;
+    font-size: 13px;
+    text-align: right;
+    max-width: 92px;
+    justify-self: end;
+  }
+  .surface .list .row .due > button {
+    text-align: right;
+  }
+  .row .due time {
+    display: inline-block;
+    background: var(--ui-surface-subtle);
+    padding: 3px 7px;
+    border-radius: 6px;
+    font-weight: 510;
+  }
+  .surface .list .row .assignee {
+    grid-row: 2;
+    grid-column: 2;
+    padding: 0;
+    color: var(--ui-text-muted);
+    font-size: 13px;
+  }
+  .row .identity {
+    line-height: 1.2;
+    gap: 6px;
+  }
+  .row .identity > span[aria-hidden] {
+    flex: none;
+  }
+  .surface .list .row .priorityColumn {
+    grid-row: 2;
+    grid-column: 3;
+    display: flex;
+    padding-right: 8px;
+    justify-content: flex-end;
+  }
+  .row .priorityColumn .priority {
+    background: transparent;
+    font-size: 12px;
+    padding: 0;
+  }
+  .row .priorityColumn .priority[data-priority="MEDIUM"] {
+    color: var(--ui-text-muted);
+  }
+  .surface .row .status {
+    grid-row: 2;
+    grid-column: 4;
+    text-align: right;
+  }
+  .surface .list .row .status > span {
+    display: inline-flex;
+    font-size: 12px;
+    background: transparent;
+    padding: 0;
+  }
+  .row[data-status="PENDING_ASSIGNMENT"] .status {
+    grid-column: 3/5;
+    max-width: 136px;
+    color: var(--ui-warning);
+  }
+  .surface .list .row[data-status="PENDING_ASSIGNMENT"] .priorityColumn {
+    display: none;
+  }
+  .row[data-status="PENDING_ASSIGNMENT"] .tags .priority {
+    display: inline-flex;
+  }
+  .surface[data-density="COMPACT"]
+    .list
+    .row:not([data-status="PENDING_ASSIGNMENT"])
+    :is(.assignee, .priorityColumn, .status) {
+    display: none;
+  }
+  .surface[data-density="COMPACT"]
+    .list
+    .row:not([data-status="PENDING_ASSIGNMENT"]) {
+    grid-template-columns: 44px minmax(0, 1fr) 0 auto var(--edit-size);
+    padding-block: 4px;
+  }
+  .surface[data-density="COMPACT"]
+    .list
+    .row:not([data-status="PENDING_ASSIGNMENT"])
+    .due {
+    grid-column: 4;
+  }
+  .surface[data-density="COMPACT"]
+    .list
+    .row:not([data-status="PENDING_ASSIGNMENT"])
+    .titleCell
+    > button:last-child:not(.taskTitle) {
+    grid-row: 1;
+  }
+}

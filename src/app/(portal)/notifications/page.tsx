@@ -28,6 +28,7 @@ import { hasCapability } from "@/server/auth/principal";
 import type { InboxNotification as Notice } from "@/shared/inbox";
 import {
   ClearDesk,
+  StudioPost,
   InboxFilters,
   labels,
   orderUpdates,
@@ -389,7 +390,7 @@ export default function Inbox() {
                   name="inbox-search"
                   autoComplete="off"
                   aria-label="Search Inbox"
-                  placeholder="Search Inbox"
+                  placeholder="Search"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
@@ -423,13 +424,13 @@ export default function Inbox() {
       <div role="group" className={styles.tabs} aria-label="Inbox views">
         {(
           [
-            ["UNREAD", "Unread", loading || loadError ? null : unread],
-            ["ACTION", "Needs action", null],
-            ["ALL", "All activity", null],
-            ["SAVED", "Saved", null],
-            ["ANNOUNCEMENTS", "Announcements", announcementCount || null],
+            ["UNREAD", "Unread", loading || loadError ? null : unread, "Unread"],
+            ["ACTION", "Needs action", null, "Action"],
+            ["ALL", "All activity", null, "All"],
+            ["SAVED", "Saved", null, "Saved"],
+            ["ANNOUNCEMENTS", "Announcements", announcementCount || null, "News"],
           ] as const
-        ).map(([key, label, total]) => (
+        ).map(([key, label, total, short]) => (
           <button
             type="button"
             key={key}
@@ -447,8 +448,13 @@ export default function Inbox() {
           >
             {key === "SAVED" && <Bookmark size={15} aria-hidden />}
             {key === "ANNOUNCEMENTS" && <Megaphone size={15} aria-hidden />}
-            {label}
-            {total !== null && <span>{total}</span>}
+            <span className={styles.fullLabel}>{label}</span>
+            <span className={styles.shortLabel}>{short}</span>
+            {total !== null && (
+              <span className={styles.total} data-empty={total === 0}>
+                {total}
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -651,6 +657,7 @@ export default function Inbox() {
         !error && (
           <section className={styles.empty}>
             <ClearDesk />
+            <StudioPost />
             <h2>
               {filtered
                 ? "No matching updates"

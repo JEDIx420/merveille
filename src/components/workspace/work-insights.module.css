@@ -81,16 +81,41 @@
   .taskTitle,.allTasks,.headerActions a,.headerActions button,.brief .calm a { min-height:44px; }
   .page > header { gap:4px; }
   .headerActions { width:100%; justify-content:space-between; }
-  .brief { padding:8px 14px; }
+  .brief { padding:9px 16px 12px; border:none; border-radius:0 0 22px 22px; }
   .briefHeading { gap:0 4px; }
-  .briefHeading h2 { font-size:var(--type-body); }
-  .briefHeading a { gap:2px; }
-  .brief .task { margin:0; padding:4px 0; }
+  .briefHeading h2 { font-size:17px; font-weight:620; letter-spacing:-.025em; }
+  .briefHeading a { gap:4px; color:var(--studio-teal); font-size:14px; }
+  .brief .task { margin:0; padding:4px 0 0; grid-template-columns:20px minmax(0, 1fr); gap:10px; }
+  .brief .signal { width:19px; height:19px; margin-top:12px; }
+  .brief .taskTitle { font-size:16px; letter-spacing:-.02em; }
+  .brief .rowHead { font-size:14px; }
+  .brief .nextStep { font-size:14px; line-height:1.45; margin-top:6px; }
+  .brief .task .taskAction[data-decision] { min-width:0; max-width:100%; font-size:14px; border-radius:26px; padding-inline:16px; }
+  .brief .task .taskAction svg { flex:none; }
+  .brief .task .taskAction[data-decision="true"] { background:var(--ui-action); color:var(--ui-on-action); }
   .brief .rowHead > span { flex-basis:100%; }
   .brief .metadata { gap:1px 8px; }
   .brief .calm { margin:0; }
-  .briefLinks { gap:0 12px; }
-  .briefLinks a { color:var(--studio-teal); }
+  .briefLinks { gap:0 12px; margin-bottom:-6px; }
+  /* The task action and a lone summary link can share one touch row. */
+  @supports (grid-template-columns: subgrid) {
+    .brief:has(.briefLinks > a:only-child) {
+      display:grid;
+      grid-template-columns:20px minmax(0,1fr) minmax(0,38%);
+      column-gap:10px;
+    }
+    .brief:has(.briefLinks > a:only-child) .briefHeading { grid-column:1/-1; }
+    .brief:has(.briefLinks > a:only-child) .task {
+      grid-area:2 / 1 / 4 / -1;
+      grid-template-columns:subgrid;
+      grid-template-rows:subgrid;
+      row-gap:0;
+    }
+    .brief:has(.briefLinks > a:only-child) .taskMain { grid-column:2/-1; padding-bottom:12px; }
+    .brief:has(.briefLinks > a:only-child) .taskAction { grid-column:1/3; }
+    .briefLinks:has(> a:only-child) { grid-area:3 / 3; justify-content:end; margin:0; }
+  }
+  .briefLinks a { color:var(--studio-teal); font-size:13px; }
   .task { display:grid; grid-template-columns:16px minmax(0,1fr); gap:8px; align-items:start; padding:8px 0 14px; }
   .taskAction { grid-column:2; justify-self:start; padding:6px 12px; background:var(--studio-teal-bg); color:var(--studio-teal); font-size:var(--type-small); font-weight:550; }
   .taskTitle { font-weight:600; }
@@ -99,7 +124,9 @@
 }
 @media(max-width:365px) {
   .briefHeading a { font-size:var(--type-caption); }
-  .briefHeading h2 { font-size:var(--type-small); }
+  .briefHeading h2 { font-size:15px; }
+  .brief .task .taskAction[data-decision] { font-size:13px; padding-inline:12px; }
+  .briefLinks a { font-size:12px; }
 }
 
 .signal { align-self:flex-start; margin-top:3px; color:var(--studio-teal); }

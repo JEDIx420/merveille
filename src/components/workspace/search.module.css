@@ -113,3 +113,97 @@
   opacity: 1;
   color: var(--studio-accent);
 }
+
+.scopes, .scopes > div {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.scopes { flex-direction: column; }
+.scopes button, .more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 24px;
+  border: 1px solid var(--ui-divider);
+  font-size: var(--type-small);
+  font-weight: 520;
+  min-height: 36px;
+  padding: 4px 12px;
+  letter-spacing: -.02em;
+}
+.scopes > div:last-child:not(:first-child) button {
+  color: var(--ui-text-secondary);
+  font-size: var(--type-caption);
+  border-radius: 12px;
+  padding-inline: 10px;
+}
+.more { color: var(--studio-teal); width: 100%; margin-block: 12px; }
+.scopes button:hover, .more:hover { background: var(--ui-surface-subtle); }
+.scopes > div button[aria-pressed="true"],
+.scopes > div:last-child:not(:first-child) button[aria-pressed="true"] {
+  background: var(--studio-teal-bg);
+  color: var(--studio-teal);
+  border-color: transparent;
+}
+@media (max-width: 700px) {
+  dialog.searchSheet[open] {
+    display: flex;
+    flex-direction: column;
+    background: var(--ui-canvas);
+    border: none;
+    width: 100%;
+    height: var(--visual-height,100dvh);
+  }
+  .searchSheet > header {
+    flex-shrink: 0;
+    background: transparent;
+    border: none;
+    padding-block: 8px 4px;
+  }
+  .searchSheet > header h2 {
+    font-size: 25px;
+    font-weight: 620;
+    letter-spacing: -.045em;
+  }
+  .searchSheet > header button { border-radius: 24px; background: transparent; border-color: transparent; color: var(--studio-teal); }
+  .searchSheet > div {
+    flex: 1;
+    min-height: 0;
+    padding: 10px var(--ui-gutter);
+  }
+  .panel { grid-template-rows: auto auto auto minmax(96px, 1fr); height: 100%; }
+  .panel:not(:has(.scopes)) { grid-template-rows: auto auto minmax(96px, 1fr); }
+  .panel:has([role="alert"]) { grid-template-rows: auto; height: auto; }
+  .field input { min-height: 48px; border-radius: 28px; background: var(--ui-surface); border-color: var(--ui-divider); }
+  .scopes button, .more { min-height: 44px; }
+  .scopes > div:first-child button { flex: 1; padding-inline: 5px; }
+  .scopes > div:last-child:not(:first-child) { margin-top: 4px; }
+  .summary span:first-child::first-letter { text-transform: uppercase; }
+  .list { min-height: 96px; max-height: none; padding: 0; }
+  .list h3 { font-size: 16px; color: var(--ui-text); font-weight: 600; margin: 10px 0; }
+  .result { padding: 10px 6px; font-size: 16px; font-weight: 500; border-radius: 14px; }
+  .result small { font-size: 13px; font-weight: 400; }
+  .result > span:first-child { width: 36px; height: 36px; border-radius: 12px; background: var(--studio-teal-bg); color: var(--studio-teal); }
+  .result[data-kind="project"] > span:first-child { background: var(--studio-lavender-bg); color: var(--studio-lavender); }
+  .result[data-current="true"]:not(:focus-visible) { background: transparent; }
+  .result[data-current="true"]:not(:focus-visible) > svg { visibility: hidden; }
+  .result:active { background: var(--ui-surface-subtle); }
+  :global(html[data-keyboard]) .searchSheet { padding-block: 0; }
+  :global(html[data-keyboard]) .searchSheet > header { position: absolute; right: 5px; z-index: 2; }
+  :global(html[data-keyboard]) .searchSheet > header h2 { display: none; }
+  :global(html[data-keyboard]) .field { margin-right: 80px; }
+  :global(html[data-keyboard]) .summary { display: none; }
+  :global(html[data-keyboard]) .panel { display: flex; flex-direction: column; gap: 7px; }
+  :global(html[data-keyboard]) .scopes { flex-direction: row; flex-wrap: nowrap; overflow-x: auto; flex-shrink: 0; scrollbar-width: thin; }
+  :global(html[data-keyboard]) .scopes > div { flex-wrap: nowrap; flex: none; margin: 0; }
+  :global(html[data-keyboard]) .scopes button { padding-inline: 12px; }
+}
+@media (max-width: 700px) {
+  :global(html:not([data-keyboard])) .scopes > div:last-child:not(:first-child) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .scopes > div:last-child:not(:first-child) button { justify-content: flex-start; gap: 6px; }
+}

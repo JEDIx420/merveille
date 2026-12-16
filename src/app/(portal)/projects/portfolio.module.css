@@ -363,7 +363,7 @@ button.category:hover,
     margin: 0;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    border-radius: 12px;
+    border-radius: 26px;
   }
   .modes button {
     justify-content: center;
@@ -371,7 +371,7 @@ button.category:hover,
     padding-inline: 4px;
     gap: 6px;
     font-size: var(--type-body);
-    border-radius: 9px;
+    border-radius: 22px;
     color: var(--ui-text-secondary);
   }
   .toolbar .modes button[aria-pressed="true"] {
@@ -494,4 +494,38 @@ button.category:hover,
   0% { transform: scale(0.82) rotate(-14deg); }
   55% { transform: scale(1.16) rotate(6deg); }
   100% { transform: scale(1); }
+}
+@media (max-width: 700px) {
+  .projects > header { align-items: center; }
+  .projects > header h1 { line-height: 1.15; font-weight: 625; letter-spacing: -.045em; }
+  .projects > header a {
+    border-radius: 24px;
+    border: 1px solid var(--ui-divider);
+    background: var(--ui-surface);
+    color: var(--ui-text);
+    font-size: 14px;
+  }
+  .projects .toolbar > label input[type="search"],
+  .projects .toolbar > button {
+    background: var(--ui-surface);
+    border-color: var(--ui-divider);
+    border-radius: 24px;
+  }
+  .projects .toolbar > button { padding-inline: 14px; }
+  .projects .card:not([data-view="LIST"]) {
+    padding: 16px;
+    border-color: transparent;
+    border-radius: 22px;
+  }
+  .projects .card .identity > [data-project-tone] {
+    background: light-dark(var(--project-wash), var(--project-ink));
+    color: light-dark(var(--project-ink), var(--project-wash));
+    width: 43px;
+    height: 43px;
+    border-radius: 13px;
+  }
+  .card .openProject h2 { font-size: 17px; letter-spacing: -.03em; }
+  .card .shareActions > :is(button, a), .card .badges button.category { border-radius: 22px; padding-inline: 13px; }
+  .card .badges span[data-status] { border-radius: 18px; padding: 5px 10px; text-transform: capitalize; }
+  .card .shareActions { border-top: 1px solid var(--ui-divider); padding-top: 12px; margin-top: 3px; }
 }

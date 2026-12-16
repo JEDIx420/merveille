@@ -32,6 +32,10 @@ let active;
 const button = (p, name) => p.getByRole("button", { name, exact: true });
 const heading = (p, name) => p.getByRole("heading", { name, exact: true });
 async function pageFor(actor, width = 1440) {
+  // Keep background acknowledgement of earlier fixture events out of this
+  // no-write journey. All requests made from the page are still checked.
+  const appearance = { theme: width < 700 ? "light" : "dark", celebrations: "off" };
+  assert.equal((await api(actor, "/api/preferences/appearance", appearance, "PUT")).status, 200);
   const context = await browser.newContext({
     viewport: { width, height: 844 },
     colorScheme: width < 700 ? "light" : "dark",

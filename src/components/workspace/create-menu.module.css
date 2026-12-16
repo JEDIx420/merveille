@@ -72,23 +72,39 @@ button.trigger {
   button.trigger,
   button.trigger[data-state="open"],
   button.trigger:hover {
-    height: 100%;
-    min-height: 44px;
+    height: 44px;
+    min-width: 44px;
     padding: 0;
-    color: var(--studio-teal);
+    gap: 0;
+    border-radius: 24px;
     background: transparent;
-    border-radius: 50%;
+    color: var(--ui-text);
   }
-  .trigger svg:last-child {
-    display: none;
-  }
+  .trigger svg:last-child, .trigger span { display: none; }
   button.trigger svg:first-child {
-    padding: 3px;
-    height: 26px;
-    width: 40px;
-    border-radius: 10px;
+    padding: 6px;
+    height: 33px;
+    width: 33px;
+    border-radius: 50%;
     background: var(--ui-action);
     color: var(--ui-on-action);
+    stroke-width: 2.25;
+  }
+  .menu { border-radius: 22px; padding: 8px; }
+  .menu a { padding: 14px 10px; border-radius: 16px; }
+  @media (min-width: 368px) and (max-width: 448px), (min-width: 489px) {
+    button.trigger, button.trigger[data-state="open"], button.trigger:hover {
+      background: var(--ui-action);
+      border-block: 5px solid transparent;
+      background-clip: padding-box;
+      gap: 2px;
+      font-size: 13px;
+      font-weight: 600;
+      padding-inline: 10px 12px;
+      color: var(--ui-on-action);
+    }
+    .trigger span { display: inline; }
+    button.trigger svg:first-child { width: 17px; height: 17px; padding: 0; }
   }
   button.trigger[data-state="open"] svg:first-child { background: var(--ui-action-hover); }
   button.trigger[data-state="open"] svg:first-child path { transform: rotate(45deg); }

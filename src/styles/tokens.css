@@ -118,32 +118,37 @@
 /* Phone and tablet workspace. Keep semantic states independent of navigation. */
 @media (max-width: 1023px) {
   :root {
-    --mobile-bar-height: calc(56px + env(safe-area-inset-top));
-    --mobile-dock-height: calc(62px + env(safe-area-inset-bottom));
+    --type-page-title: 29px;
+    --type-section-title: 19px;
+    --type-body: 15px;
+    --type-small: 14px;
+    --type-caption: 13px;
+    --mobile-bar-height: calc(48px + env(safe-area-inset-top));
+    --mobile-dock-height: calc(78px + env(safe-area-inset-bottom));
     --ui-control-height: 44px;
   }
   :root[data-theme="dark"] {
-    --ui-canvas: #161a1a;
-    --ui-rail: #1e2323;
-    --ui-surface: #212727;
-    --ui-surface-raised: #2b3232;
-    --ui-surface-subtle: #303939;
-    --ui-text-secondary: #d3ddda;
-    --ui-text-muted: #acbdb9;
-    --ui-divider: #394442;
-    --ui-control-border: #617570;
-    --ui-action: #a1dfcd;
+    --ui-canvas: #19191b;
+    --ui-rail: #212123;
+    --ui-surface: #232326;
+    --ui-surface-raised: #2c2c30;
+    --ui-surface-subtle: #333337;
+    --ui-text-secondary: #dadadd;
+    --ui-text-muted: #afafb7;
+    --ui-divider: #38383c;
+    --ui-control-border: #696971;
+    --ui-action: #98e5cf;
     --ui-action-hover: #bcebdc;
     --ui-on-action: #102a24;
     --studio-accent: #94cced;
   }
   :root[data-theme="light"] {
-    --ui-canvas: #f5f8f7;
+    --ui-canvas: #f7f7f9;
     --ui-surface: #fff;
     --ui-rail: #fff;
-    --ui-surface-subtle: #edf3f1;
-    --ui-text-muted: #52645f;
-    --ui-divider: #dce6e2;
+    --ui-surface-subtle: #efeff3;
+    --ui-text-muted: #5e6068;
+    --ui-divider: #e0e1e6;
     --ui-action: #176354;
     --ui-action-hover: #144b40;
     --ui-on-action: #fff;

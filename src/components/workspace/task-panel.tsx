@@ -26,6 +26,10 @@ import {
   Link2,
   FolderOpen,
   ArrowLeft,
+  CalendarDays,
+  Flag,
+  MessageCircle,
+  UserRound,
 } from "lucide-react";
 import { TaskComposer } from "./task-composer";
 import { StudioSelect, ToolPopover } from "./view-controls";
@@ -189,6 +193,8 @@ function TaskPanel({
     date: string;
   } | null>(null);
   const [actionDirty, setActionDirty] = useState(false);
+  const actionForm = useRef<HTMLFormElement>(null);
+  const commentBox = useRef<HTMLTextAreaElement>(null);
   const { principal, readWorkspace } = useSession();
   const feedback = useFeedback();
   const { celebrateTask } = useAppearance();
@@ -388,12 +394,13 @@ function TaskPanel({
     );
   }
   async function selectAction(next: string) {
-    if (action === next || busy) return;
+    if (busy) return false;
+    if (action === next) return true;
     if (
       (actionDirty || text.trim()) &&
       !(await feedback.confirm("Discard unsaved changes to this action?"))
     )
-      return;
+      return false;
     setText("");
     setAction(next);
     setActionDirty(false);
@@ -402,6 +409,19 @@ function TaskPanel({
       setDate(t.proposed_due_date || t.effective_due_date || "");
     } else
       setDate(next === "CHANGE_DEADLINE" ? t.effective_due_date || "" : "");
+    return true;
+  }
+  const complete = personal ? "COMPLETED" : "COMPLETE";
+  const canComplete = !pending && !["COMPLETED", "CANCELLED"].includes(t?.status)
+    && options.some(([id]) => id === complete);
+  async function reviewCompletion() {
+    if (!canComplete || !(await selectAction(complete))) return;
+    // Keep the canonical form, optional note and revision check. Only Save
+    // change submits the selected transition.
+    requestAnimationFrame(() => {
+      actionForm.current?.focus({ preventScroll: true });
+      actionForm.current?.scrollIntoView({ block: "center" });
+    });
   }
   async function saveAction(e: React.FormEvent) {
     e.preventDefault();
@@ -477,7 +497,11 @@ function TaskPanel({
   }
   return (
     <Dialog title={t?.title || "Task details"} onClose={requestClose} side
-      className={drawer.panel + (leaving ? " " + drawer.exiting : "")}>
+      className={[
+        drawer.panel,
+        leaving && drawer.exiting,
+        t?.title?.length > 48 && drawer.longTitle,
+      ].filter(Boolean).join(" ")}>
       {!data ? (
         error ? (
           <ErrorState
@@ -491,8 +515,8 @@ function TaskPanel({
           <LoadingState label="Opening task…" variant="detail" />
         )
       ) : (
-        <div className={`${styles.detail} ${flow.inspector}`}>
-          <div className={flow.context}>
+        <div className={`${styles.detail} ${flow.inspector} ${drawer.content}`}>
+          <div className={`${flow.context} ${drawer.tools}`}>
             {t.parent_task_id && (
               <button
                 className={styles.parentBack}
@@ -504,7 +528,7 @@ function TaskPanel({
               </button>
             )}
             {!personal && t.project_name && (
-              <span className={flow.location}>
+              <span className={`${flow.location} ${drawer.project}`}>
                 <FolderOpen size={16} aria-hidden="true" />
                 <span>Project</span>
                 <strong>{t.project_name}</strong>
@@ -534,6 +558,26 @@ function TaskPanel({
                   </Button>
                 )}
               </span>
+            )}
+            {canComplete && (
+              <button type="button" className={drawer.complete} disabled={busy} onClick={reviewCompletion}>
+                <CircleCheck size={18} aria-hidden />
+                Mark complete
+              </button>
+            )}
+            {writable && (
+              <button
+                type="button"
+                className={drawer.comment}
+                disabled={busy}
+                onClick={() => {
+                  commentBox.current?.focus({ preventScroll: true });
+                  commentBox.current?.scrollIntoView({block: "center"});
+                }}
+              >
+                <MessageCircle size={17} aria-hidden />
+                Comment
+              </button>
             )}
             {(personal
               ? t.status !== "PROMOTED"
@@ -715,19 +759,22 @@ function TaskPanel({
               {allowed.withdrawRequest && openChildren && <small>Finish or cancel open subtasks before withdrawing this request.</small>}
             </section>
           ) : (
-            <dl className={`${styles.facts} ${flow.meta}`}>
+            <dl className={`${styles.facts} ${flow.meta} ${drawer.facts}`}>
               {!personal && (
                 <div>
-                  <dt>Assignee</dt>
+                  <dt><UserRound size={16} aria-hidden />Assignee</dt>
                   <dd>{t.assignee_name || "No owner"}</dd>
                 </div>
               )}
               <div>
-                <dt>Due date</dt>
+                <dt><CalendarDays size={16} aria-hidden />Due date</dt>
                 <dd>{due ? formatBusinessDate(due) : "No date"}</dd>
               </div>
               <div>
-                <dt>Status</dt>
+                <dt>
+                  {t.status === "COMPLETED" ? <CircleCheck size={16} aria-hidden /> : <Circle size={15} aria-hidden />}
+                  Status
+                </dt>
                 <dd>
                   {t.status === "TODO"
                     ? "To do"
@@ -738,7 +785,7 @@ function TaskPanel({
                 </dd>
               </div>
               <div>
-                <dt>Priority</dt>
+                <dt data-level={t.priority}><Flag size={15} aria-hidden />Priority</dt>
                 <dd>{t.priority?.toLowerCase() || "medium"}</dd>
               </div>
             </dl>
@@ -767,7 +814,7 @@ function TaskPanel({
             </div>
           )}
           {options.length > 0 && (!pending || allowed.assign || action) && (
-            <form onSubmit={saveAction} className={styles.stack}>
+            <form onSubmit={saveAction} ref={actionForm} tabIndex={-1} className={`${styles.stack} ${drawer.action}`}>
               {(!pending || allowed.assign) && <Field label="Move to or update">
                 <StudioSelect
                   disabled={busy}
@@ -1123,6 +1170,7 @@ function TaskPanel({
                   }}
                 >
                   <textarea
+                    ref={commentBox}
                     aria-label="Comment"
                     placeholder="Write a comment…"
                     disabled={busy}

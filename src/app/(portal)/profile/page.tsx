@@ -1,4 +1,5 @@
 "use client";
+import { InstallStudio } from "@/components/studio-app";
 import { StudioSelect } from "@/components/workspace/view-controls";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -22,6 +23,7 @@ export default function Profile() {
         title="Profile & preferences"
         description="Your name and the way you like to work."
       />
+      <InstallStudio />
       <form
         className={ui.form}
         onSubmit={async (e) => {

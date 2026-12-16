@@ -48,7 +48,9 @@ import {
   Badge,
 } from "./ui";
 import styles from "./shell.module.css";
-import { Avatar, ProjectMark } from "./workspace/studio-controls";
+import { Avatar, ProjectMark, projectTone } from "./workspace/studio-controls";
+import cover from "./project-cover.module.css";
+import { InstallStudio } from "./studio-app";
 import { CreateMenu } from "./workspace/create-menu";
 import { ClientShare } from "./workspace/client-share";
 import { QuickNavigation } from "./workspace/quick-navigation";
@@ -261,13 +263,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
   // Derive shortcuts from the same scoped destinations as the full menu.
-  const shortcuts = internal ? primary.slice(0, 4) : primary;
+  const shortcuts = internal ? [primary[0], primary[2], primary[1], primary[3]] : primary;
   const dockLink = (item: SidebarLink) => {
     const [href, label, Icon] = item;
     return (
       <Link key={href} href={href} aria-current={isCurrent(item) ? "page" : undefined}
         aria-label={label} prefetch={false}>
-        <Icon size={21} aria-hidden />
+        <Icon size={23} aria-hidden />
         {href === "/projects" ? "Projects" : label}
       </Link>
     );
@@ -362,6 +364,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <BookOpen size={17} aria-hidden="true" />
               Help & guides
             </Link>
+            <InstallStudio className={styles.installLink} />
             <div className={styles.account}>
               <Link
                 href="/profile"
@@ -401,13 +404,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <span>Merveille</span>
               </Link>
               <div className={styles.mobileActions}>
-                <button
-                  aria-label="Search workspace"
-                  onClick={() => window.dispatchEvent(new Event("workspace:search"))}
-                >
-                  <Search size={18} aria-hidden />
-                  Search
-                </button>
                 <AppearanceControl compact />
                 {tour}
                 <button
@@ -419,6 +415,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <MessageCircleQuestion size={18} aria-hidden />
                   Ask help
                 </button>
+                <CreateMenu internal={internal} />
               </div>
             </header>
             <header className={styles.topbar}>
@@ -462,9 +459,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             </main>
             <nav aria-label="Quick access" className={styles.dock} data-tour="quick-access">
-              {shortcuts.slice(0, 2).map(dockLink)}
-              <CreateMenu internal={internal} />
-              {shortcuts.slice(2).map(dockLink)}
+              {shortcuts.map(dockLink)}
+              <button type="button" aria-label="Search workspace" aria-haspopup="dialog"
+                onClick={() => window.dispatchEvent(new Event("workspace:search"))}>
+                <Search size={23} aria-hidden /> Search
+              </button>
             </nav>
           </div>
         </div>
@@ -613,33 +612,45 @@ export function ProjectShell({
     "automations",
   ];
   if (clientView) primary.push("selections");
+  const tone = projectTone(projectId, projects.find((p) => p.id === projectId)?.category?.color);
   return (
     <ProjectContext.Provider value={project}>
-      <section className={styles.project}>
-        <div className={styles.projectIdentity}>
+      <section className={`${styles.project} ${cover.project}`}>
+        <div className={`${styles.projectIdentity} ${cover.identity}`} data-project-tone={tone}>
           {clientView && path.endsWith("/overview") ? (
             <Link className={styles.backToLibrary} href="/projects">
               <ChevronDown size={15} aria-hidden />
               My Projects
             </Link>
           ) : (
-            <div className={styles.projectTitle}>
-              <ProjectMark name={projectId} tone={projects.find((p) => p.id === projectId)?.category?.color} />
-              <div>
-                <h2>
-                  <span className={styles.projectCode}>{project.code}</span>{" "}
-                  {project.name}
-                </h2>
-                <div className={styles.stage}>
-                  {project.stage?.replaceAll("_", " ")}{" "}
-                  <Badge>{project.status}</Badge>
+            <>
+              <Link className={cover.back} href="/projects" aria-label="Back to projects">
+                <ChevronDown size={22} aria-hidden />
+                <span>Projects</span>
+              </Link>
+              <div className={`${styles.projectTitle} ${cover.title}`}>
+                <ProjectMark name={projectId} tone={tone} />
+                <div>
+                  <h2>
+                    <span className={styles.projectCode}>{project.code}</span>{" "}
+                    {project.name}
+                  </h2>
+                  <div className={`${styles.stage} ${cover.stage}`}>
+                    <span className={cover.code}>{project.code}</span>
+                    {project.stage?.replaceAll("_", " ")}{" "}
+                    <Badge>{project.status}</Badge>
+                  </div>
                 </div>
               </div>
-            </div>
+              <svg aria-hidden="true" viewBox="0 0 180 98" className={cover.plan} fill="none" stroke="currentColor">
+                <path d="M0 85 152 9l72 36M46 98 173 34l58 29M90 98l111-56M55 34l124 62M35 57l130 65M146 2v66l-76 38" strokeWidth=".7" />
+                <path d="M36 96V72l53-27 45 23v24l-46 23zM89 45v24L36 96m53-27 45 23M36 72l52 26 46-30m-46 30v17M123 62V37l37-19 50 25v23l-37 20-39-19M123 37l49 25 38-19m-38 19 1 24m-13-68v25l-25 13" strokeWidth="1.4" />
+              </svg>
+            </>
           )}
           {projects.length > 1 && (
-            <label className={styles.projectSelect}>
-              <span className={styles.switchLabel} aria-hidden="true">Switch project</span>
+            <label className={`${styles.projectSelect} ${cover.picker}`}>
+              <span className={styles.switchLabel} aria-hidden="true">Switch<span className={cover.longLabel}>&nbsp;project</span></span>
               <StudioSelect
                 aria-label="Switch project"
                 title={project.name}
@@ -664,7 +675,7 @@ export function ProjectShell({
             Project work is read-only.
           </div>
         )}
-        <nav className={styles.projectNav} aria-label="Project sections">
+        <nav className={`${styles.projectNav} ${cover.sections}`} aria-label="Project sections">
           <div className={styles.projectTabs} ref={tabs}>
             {sections
               .filter(([slug]) => primary.includes(slug))

@@ -158,12 +158,14 @@ export function StudioTaskControls({
     </div>
   );
 }
-export function ProjectMark({ name, tone }: { name: string; tone?: CategoryColor }) {
+export function projectTone(name: string, tone?: CategoryColor) {
   // Keep the original four defaults stable for projects without a personal category.
   const defaults = ["lavender", "sky", "teal", "coral"] as const;
-  const color = tone ?? defaults[Array.from(name).reduce((n, c) => n + c.charCodeAt(0), 0) % defaults.length];
+  return tone ?? defaults[Array.from(name).reduce((n, c) => n + c.charCodeAt(0), 0) % defaults.length];
+}
+export function ProjectMark({ name, tone }: { name: string; tone?: CategoryColor }) {
   return (
-    <span className={styles.projectMark} data-project-tone={color} aria-hidden="true">
+    <span className={styles.projectMark} data-project-tone={projectTone(name, tone)} aria-hidden="true">
       <svg
         viewBox="0 0 24 24"
         width="22"
