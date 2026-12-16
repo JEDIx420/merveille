@@ -48,3 +48,30 @@
 .request p[role="status"] { color: var(--studio-teal); }
 .decisions { flex-wrap: wrap; padding-top: 4px; }
 .decisions:empty { display: none; }
+
+@media (max-width: 700px) {
+  .panel.panel[open] > header {
+    padding: 10px 14px;
+    gap: 12px;
+  }
+  .panel.panel[open] > header h2 {
+    font-size: var(--type-section-title);
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  .panel.panel[open] > :last-child {
+    padding-bottom: 24px;
+  }
+  .panel.panel[open] :is(button, summary) {
+    min-height: 44px;
+  }
+  .panel.panel[open] :is(input:not([type="checkbox"]), textarea) {
+    font-size: 16px;
+  }
+  .panel .request.request {
+    padding: 12px;
+  }
+  .decisions > button {
+    flex: 1 1 auto;
+  }
+}

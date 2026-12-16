@@ -63,6 +63,16 @@ export const chapters: Record<string, Chapter> = {
     guide: "first-day",
     steps: [
       [
+        "quick-access",
+        "Your shortcuts",
+        "Tap Home, Inbox, My Tasks or Projects at the bottom of the screen. Choose Create to start a task or see what else you can add.",
+      ],
+      [
+        "mobile-navigation",
+        "Find the rest of the workspace",
+        "Open the menu beside the logo for Work insights, Automations and your profile. Workspace tools lists the other areas you can use.",
+      ],
+      [
         "brief",
         "Decide what to do first",
         "Check the next action on each item. Open a task to see who can move it forward and whether a date is confirmed.",
@@ -75,7 +85,7 @@ export const chapters: Record<string, Chapter> = {
       [
         'main [data-tour="announce"]',
         "Reach the team",
-        "Open Announcements to read studio news. If you can draft, New team announcement opens with Team only selected. You can save without choosing a project.",
+        "Open Announcements to read studio news. If you can draft, Announce on your phone or New team announcement on desktop opens with Team only selected. You can save without choosing a project.",
       ],
       [
         "task-add",

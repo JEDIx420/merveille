@@ -205,6 +205,7 @@
 .tip {
   margin: 14px 0;
 }
+.position,
 .mobilePicker {
   display: none;
 }
@@ -254,18 +255,34 @@
   .rail {
     display: none;
   }
+  .position {
+    display: inline;
+  }
   .mobilePicker {
-    display: flex;
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    gap: 6px;
     margin-bottom: 10px;
+  }
+  .mobilePicker > button {
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--ui-divider);
+    border-radius: 9px;
+    background: var(--ui-surface);
+    color: var(--studio-teal);
+    min-height: 44px;
+  }
+  .mobilePicker > button:disabled {
+    color: var(--ui-text-muted);
   }
   .mobilePicker > span {
     width: 100%;
+    min-width: 0;
   }
 }
 @media (max-width: 700px) {
-  .popover button {
-    min-height: 44px;
-  }
+
   .popover [data-studio-select] {
     font-size: var(--type-input-mobile);
   }
@@ -521,6 +538,10 @@
   .search {
     flex: 1;
   }
+  .filters:has(> :only-child) {
+    flex: 0 0 auto;
+  }
+  .tokens button,
   .filterButton,
   .read,
   .open,
@@ -531,15 +552,22 @@
   }
 
   .tabs {
-    gap: 4px;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 5px;
     box-shadow: none;
     padding-bottom: 10px;
     border-bottom: 1px solid var(--ui-divider);
   }
+  .tabs button:last-child {
+    grid-column: span 4;
+  }
   .tabs button {
+    grid-column: span 2;
+    background: var(--ui-surface);
+    color: var(--ui-text-secondary);
     font-size: var(--type-small);
-    padding: 0 9px;
+    padding: 4px;
     min-height: 44px;
     border-radius: 8px;
     gap: 5px;
@@ -548,7 +576,8 @@
     display: none;
   }
   .tabs button[aria-pressed="true"] {
-    background: var(--ui-surface-subtle);
+    background: var(--studio-teal-bg);
+    color: var(--studio-teal);
   }
   .tabs button[aria-pressed="true"] span {
     background: var(--ui-surface);
@@ -560,16 +589,28 @@
     width: 172px;
   }
 }
+@container inbox (max-width: 480px) {
+  .item { padding: 14px; }
+  .actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .actions > * { justify-content: center; padding-inline: 6px; }
+  .open {
+    grid-column: 1/-1;
+    background: var(--studio-teal);
+  }
+  .read, .bookmark { border: 1px solid var(--ui-divider); }
+  .timestamp { margin-top: 14px; }
+  .empty :is(a,button) { background: var(--studio-teal-bg); }
+}
 @container inbox (max-width: 328px) {
-  .tabs button {
-    padding: 0 6px;
-  }
-  .tabs button svg,
-  .filterButton span {
-    display: none;
-  }
-  .filterButton {
-    min-width: 44px;
-    justify-content: center;
-  }
+  .tabs button { font-size: var(--type-caption); gap: 3px; }
+  .filterButton { padding-inline: 8px; }
+  .filters { gap: 4px; }
+}
+@media (max-width: 700px), (pointer: coarse) {
+  .popover button { min-height: 44px; }
 }

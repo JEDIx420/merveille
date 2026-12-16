@@ -177,6 +177,8 @@ function TaskSurface({
   const [labelFilter, setLabelFilter] = useState("");
   const [error, setError] = useState(""),
     [loading, setLoading] = useState(true);
+  const agendaHeading = useRef<HTMLDivElement>(null);
+  const [agendaDate, setAgendaDate] = useState("");
   const [cursor, setCursor] = useState(
       () => businessDateISO().slice(0, 7) + "-01",
     ),
@@ -546,7 +548,20 @@ function TaskSurface({
     d.setUTCDate(d.getUTCDate() + i);
     return d.toISOString().slice(0, 10);
   });
+  const scheduled = new Map<string, Item[]>();
+  if (view === "CALENDAR" && !compact) {
+    for (const task of visible) {
+      const date = taskPresentation(task).date;
+      if (!date) continue;
+      const entries = scheduled.get(date);
+      if (entries) entries.push(task);
+      else scheduled.set(date, [task]);
+    }
+  }
+  const selectedDate =
+    scheduled.has(agendaDate) && days.includes(agendaDate) ? agendaDate : "";
   function advance(n: number) {
+    setAgendaDate("");
     const d = new Date(cursor + "T00:00:00Z");
     if (span === "WEEK") d.setUTCDate(d.getUTCDate() + n * 7);
     else {
@@ -954,8 +969,15 @@ function TaskSurface({
                   title={search || "Search tasks (/)"}
                 >
                   <Search size={16} aria-hidden="true" />
+                  <span className={flow.mobileCaption} aria-hidden="true">
+                    Search
+                  </span>
                   <input
                     ref={searchInput}
+                    enterKeyHint="search"
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") event.currentTarget.blur();
+                    }}
                     aria-keyshortcuts="/"
                     autoComplete="off"
                     name="task-search"
@@ -969,6 +991,7 @@ function TaskSurface({
                 </label>
                 <ToolPopover
                   icon={<ListFilter size={16} aria-hidden="true" />}
+                  shortLabel="Filters"
                   label={`Filters${activeFilters.length ? ` (${activeFilters.length})` : ""}`}
                 >
                   {members.length > 0 && !projectId && (
@@ -1066,6 +1089,7 @@ function TaskSurface({
                   </div>
                 </ToolPopover>
                 <ToolPopover
+                  shortLabel="Display"
                   label="Display"
                   icon={<SlidersHorizontal size={16} aria-hidden="true" />}
                 >
@@ -1129,6 +1153,7 @@ function TaskSurface({
                   )}
                 </ToolPopover>
                 <ToolPopover
+                  shortLabel="Saved"
                   label="Saved views"
                   icon={<Bookmark size={16} aria-hidden="true" />}
                   open={savedMenu}
@@ -1271,6 +1296,9 @@ function TaskSurface({
                       onClick={() => setSelecting(true)}
                     >
                       <SquareCheck size={16} aria-hidden="true" />
+                      <span className={flow.mobileCaption} aria-hidden="true">
+                        Select
+                      </span>
                     </button>
                   )}
               </div>
@@ -1434,7 +1462,7 @@ function TaskSurface({
           <LoadingState label="Loading tasks…" />
         ) : view === "CALENDAR" && !compact ? (
           <>
-            <div className={styles.toolbar}>
+            <div className={`${styles.toolbar} ${styles.period}`}>
               <div className={styles.inline}>
                 <Button
                   secondary
@@ -1457,7 +1485,13 @@ function TaskSurface({
                 >
                   ›
                 </Button>
-                <Button secondary onClick={() => setCursor(today)}>
+                <Button
+                  secondary
+                  onClick={() => {
+                    setAgendaDate("");
+                    setCursor(today);
+                  }}
+                >
                   Today
                 </Button>
               </div>
@@ -1465,6 +1499,7 @@ function TaskSurface({
                 aria-label="Calendar range"
                 value={span}
                 onChange={(e) => {
+                  setAgendaDate("");
                   setSpan(e.target.value);
                   setCursor(today);
                 }}
@@ -1492,43 +1527,79 @@ function TaskSurface({
                     ].join(" ")}
                   >
                     <strong>{Number(d.slice(-2))}</strong>
-                    {visible
-                      .filter((t) => taskPresentation(t).date === d)
-                      .map((t) => (
-                        <button
-                          key={t.id}
-                          title={
-                            taskPresentation(t).dateRequested
-                              ? "Requested date · awaiting manager confirmation"
-                              : t.title
+                    {scheduled.has(d) && (
+                      <button
+                        className={styles.datePicker}
+                        aria-label={`${formatBusinessDate(d)}, ${scheduled.get(d)?.length} task${scheduled.get(d)?.length === 1 ? "" : "s"}`}
+                        aria-pressed={selectedDate === d}
+                        onClick={() => {
+                          if (selectedDate === d) {
+                            setAgendaDate("");
+                            return;
                           }
-                          onClick={() => open(t)}
-                        >
-                          {t.title}
-                          {taskPresentation(t).dateRequested && (
-                            <small className={flow.hint}>Requested</small>
-                          )}
-                        </button>
-                      ))}
+                          setAgendaDate(d);
+                          requestAnimationFrame(() => {
+                            agendaHeading.current?.scrollIntoView({
+                              block: "center",
+                              behavior: reduce ? "instant" : "smooth",
+                            });
+                          });
+                        }}
+                      >
+                        {Number(d.slice(-2))}
+                        <span>{scheduled.get(d)?.length}</span>
+                      </button>
+                    )}
+                    {scheduled.get(d)?.map((t) => (
+                      <button
+                        key={t.id}
+                        title={
+                          taskPresentation(t).dateRequested
+                            ? "Requested date · awaiting manager confirmation"
+                            : t.title
+                        }
+                        onClick={() => open(t)}
+                      >
+                        {t.title}
+                        {taskPresentation(t).dateRequested && (
+                          <small className={flow.hint}>Requested</small>
+                        )}
+                      </button>
+                    ))}
                   </div>
                 ))}
               </div>
             </div>
             <div className={flow.agenda} aria-label="Agenda">
-              {days.map((d) =>
-                visible
-                  .filter((t) => taskPresentation(t).date === d)
-                  .map((t) => (
-                    <button key={t.id} onClick={() => open(t)}>
-                      <span>
-                        {formatBusinessDate(d)}
-                        {taskPresentation(t).dateRequested && (
-                          <small className={flow.hint}>Requested</small>
-                        )}
-                      </span>
-                      <span>{t.title}</span>
-                    </button>
-                  )),
+              <div
+                ref={agendaHeading}
+                className={flow.agendaHeading}
+                aria-live="polite"
+              >
+                <strong>
+                  {selectedDate ? formatBusinessDate(selectedDate) : "Agenda"}
+                </strong>
+                {selectedDate && (
+                  <button onClick={() => setAgendaDate("")}>All dates</button>
+                )}
+              </div>
+              {!days.some((d) => scheduled.has(d)) && (
+                <span className={flow.hint}>
+                  No tasks scheduled for this period.
+                </span>
+              )}
+              {(selectedDate ? [selectedDate] : days).map((d) =>
+                scheduled.get(d)?.map((t) => (
+                  <button key={t.id} onClick={() => open(t)}>
+                    <span>
+                      {formatBusinessDate(d)}
+                      {taskPresentation(t).dateRequested && (
+                        <small className={flow.hint}>Requested</small>
+                      )}
+                    </span>
+                    <span>{t.title}</span>
+                  </button>
+                )),
               )}
             </div>
             {filtered.some((t) => !taskPresentation(t).date) && (
@@ -1773,29 +1844,31 @@ function TaskSurface({
                             )}
                             <div className={flow.titleCell}>
                               {!compact && !readOnly && selecting && (
-                                <input
-                                  className={flow.selection}
-                                  type="checkbox"
-                                  aria-label={`Select task ${t.title}`}
-                                  title={`Select ${t.title}`}
-                                  checked={selected.includes(t.scope + t.id)}
-                                  disabled={
-                                    bulkBusy ||
-                                    (selected.length >= 20 &&
-                                      !selected.includes(t.scope + t.id))
-                                  }
-                                  onChange={(e) =>
-                                    setSelected((c) =>
-                                      e.target.checked
-                                        ? c.length < 20
-                                          ? [...c, t.scope + t.id]
-                                          : c
-                                        : c.filter(
-                                            (id) => id !== t.scope + t.id,
-                                          ),
-                                    )
-                                  }
-                                />
+                                <label className={flow.selectTask}>
+                                  <input
+                                    className={flow.selection}
+                                    type="checkbox"
+                                    aria-label={`Select task ${t.title}`}
+                                    title={`Select ${t.title}`}
+                                    checked={selected.includes(t.scope + t.id)}
+                                    disabled={
+                                      bulkBusy ||
+                                      (selected.length >= 20 &&
+                                        !selected.includes(t.scope + t.id))
+                                    }
+                                    onChange={(e) =>
+                                      setSelected((c) =>
+                                        e.target.checked
+                                          ? c.length < 20
+                                            ? [...c, t.scope + t.id]
+                                            : c
+                                          : c.filter(
+                                              (id) => id !== t.scope + t.id,
+                                            ),
+                                      )
+                                    }
+                                  />
+                                </label>
                               )}
                               <button
                                 className={flow.taskTitle}
@@ -1836,7 +1909,7 @@ function TaskSurface({
                                       )}
                                     </span>
                                   )}
-                                  {t.priority && t.priority !== "MEDIUM" && (
+                                  {t.priority && (
                                     <span
                                       className={flow.priority}
                                       data-priority={t.priority}

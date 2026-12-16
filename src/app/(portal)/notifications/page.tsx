@@ -7,6 +7,8 @@ import {
   CalendarDays,
   Check,
   CheckCheck,
+  ChevronLeft,
+  ChevronRight,
   Clock3,
   FileCheck2,
   ArrowRight,
@@ -305,7 +307,8 @@ export default function Inbox() {
     .sort((a, b) => orderUpdates(a, b, order));
   const unread = items.filter((n) => !n.is_read).length;
   const unreadShown = visible.filter((n) => !n.is_read).slice(0, 20);
-  const current = visible.find((n) => n.id === selected) || visible[0];
+  const currentIndex = Math.max(0, visible.findIndex((n) => n.id === selected));
+  const current = visible[currentIndex];
   const filtered = !!needle || !!project || !!urgency;
 
   useEffect(() => {
@@ -500,6 +503,9 @@ export default function Inbox() {
         <>
           <div className={styles.listHeading}>
             <span aria-live="polite">
+              {visible.length > 1 && (
+                <span className={styles.position}>{currentIndex + 1} of </span>
+              )}
               {visible.length} {visible.length === 1 ? "item" : "items"}
             </span>
             {!!unreadShown.length && (
@@ -584,6 +590,14 @@ export default function Inbox() {
             >
               {visible.length > 1 && (
                 <div className={styles.mobilePicker}>
+                  <button
+                    type="button"
+                    aria-label="Previous update"
+                    disabled={busy || currentIndex === 0}
+                    onClick={() => setSelected(visible[currentIndex - 1].id)}
+                  >
+                    <ChevronLeft size={18} aria-hidden />
+                  </button>
                   <StudioSelect
                     aria-label="Choose an update"
                     value={current.id}
@@ -597,6 +611,14 @@ export default function Inbox() {
                       </option>
                     ))}
                   </StudioSelect>
+                  <button
+                    type="button"
+                    aria-label="Next update"
+                    disabled={busy || currentIndex === visible.length - 1}
+                    onClick={() => setSelected(visible[currentIndex + 1].id)}
+                  >
+                    <ChevronRight size={18} aria-hidden />
+                  </button>
                 </div>
               )}
               <NotificationDetails

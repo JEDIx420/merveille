@@ -260,6 +260,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </Link>
     );
   }
+  // Derive shortcuts from the same scoped destinations as the full menu.
+  const shortcuts = internal ? primary.slice(0, 4) : primary;
+  const dockLink = (item: SidebarLink) => {
+    const [href, label, Icon] = item;
+    return (
+      <Link key={href} href={href} aria-current={isCurrent(item) ? "page" : undefined}
+        aria-label={label} prefetch={false}>
+        <Icon size={21} aria-hidden />
+        {href === "/projects" ? "Projects" : label}
+      </Link>
+    );
+  };
   const tour = (
     <button
       type="button"
@@ -284,6 +296,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className={styles.scrim}
               onClick={() => setOpen(false)}
               aria-label="Close navigation"
+              tabIndex={-1}
             />
           )}
           <aside
@@ -291,6 +304,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             id="studio-navigation"
             className={[styles.sidebar, open ? styles.open : ""].join(" ")}
             aria-label="Workspace navigation"
+            onClick={(e) => {
+              if (open && (e.target as Element).closest("a")) setOpen(false);
+            }}
           >
             <div className={styles.brandRow}>
               <Link
@@ -364,22 +380,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </aside>
           <div className={styles.body} inert={open}>
-            <div className={styles.mobileBar}>
+            <header className={styles.mobileBar} data-mobile-bar>
+              <button
+                ref={menu}
+                className={styles.menuButton}
+                aria-label="Open navigation"
+                data-tour="mobile-navigation"
+                aria-controls="studio-navigation"
+                aria-expanded={open}
+                onClick={() => setOpen(true)}
+              >
+                <Menu size={21} aria-hidden />
+              </button>
               <Link
                 className={styles.mobileBrand}
                 aria-label="Merveille Designs"
                 href={internal ? "/overview" : "/projects"}
               >
-                <img
-                  src={BRAND_CONFIG.logoPath}
-                  width={34}
-                  height={34}
-                  alt=""
-                />
-                <span>Merveille Designs</span>
+                <img src={BRAND_CONFIG.logoPath} width={34} height={34} alt="" />
+                <span>Merveille</span>
               </Link>
               <div className={styles.mobileActions}>
-                <CreateMenu internal={internal} />
+                <button
+                  aria-label="Search workspace"
+                  onClick={() => window.dispatchEvent(new Event("workspace:search"))}
+                >
+                  <Search size={18} aria-hidden />
+                  Search
+                </button>
+                <AppearanceControl compact />
                 {tour}
                 <button
                   type="button"
@@ -387,35 +416,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   data-tour="ask"
                   onClick={() => setGuide("ask")}
                 >
-                  <MessageCircleQuestion size={19} aria-hidden />
-                </button>
-                <button
-                  aria-label="Search workspace"
-                  onClick={() =>
-                    window.dispatchEvent(new Event("workspace:search"))
-                  }
-                >
-                  <Search size={19} aria-hidden="true" />
-                </button>
-                <AppearanceControl />
-                <Link
-                  href="/notifications"
-                  className="btn-secondary"
-                  aria-label="Notifications"
-                >
-                  <Inbox size={20} aria-hidden="true" />
-                </Link>
-                <button
-                  ref={menu}
-                  className="btn-secondary"
-                  onClick={() => setOpen(!open)}
-                  aria-expanded={open}
-                  aria-label={open ? "Close navigation" : "Open navigation"}
-                >
-                  {open ? <X size={20} /> : <Menu size={20} />}
+                  <MessageCircleQuestion size={18} aria-hidden />
+                  Ask help
                 </button>
               </div>
-            </div>
+            </header>
             <header className={styles.topbar}>
               <button
                 type="button"
@@ -456,6 +461,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {children}
               </div>
             </main>
+            <nav aria-label="Quick access" className={styles.dock} data-tour="quick-access">
+              {shortcuts.slice(0, 2).map(dockLink)}
+              <CreateMenu internal={internal} />
+              {shortcuts.slice(2).map(dockLink)}
+            </nav>
           </div>
         </div>
         {guide && (
@@ -629,7 +639,7 @@ export function ProjectShell({
           )}
           {projects.length > 1 && (
             <label className={styles.projectSelect}>
-              <span className="sr-only">Switch project</span>
+              <span className={styles.switchLabel} aria-hidden="true">Switch project</span>
               <StudioSelect
                 aria-label="Switch project"
                 title={project.name}

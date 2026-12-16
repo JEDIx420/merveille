@@ -176,6 +176,18 @@
   }
 }
 @media (max-width: 540px) {
+  .actions {
+    gap: 6px 12px;
+  }
+  .actions a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .panel header a,
+  .panel button {
+    min-height: 44px;
+  }
   .panel {
     padding-inline: 12px;
   }

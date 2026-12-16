@@ -72,22 +72,29 @@ button.trigger {
   button.trigger,
   button.trigger[data-state="open"],
   button.trigger:hover {
-    height: 44px;
+    height: 100%;
     min-height: 44px;
+    padding: 0;
+    color: var(--studio-teal);
     background: transparent;
     border-radius: 50%;
   }
-  .trigger span,
   .trigger svg:last-child {
     display: none;
   }
   button.trigger svg:first-child {
-    padding: 6px;
-    height: 32px;
-    width: 32px;
-    border-radius: 50%;
+    padding: 3px;
+    height: 26px;
+    width: 40px;
+    border-radius: 10px;
     background: var(--ui-action);
     color: var(--ui-on-action);
+  }
+  button.trigger[data-state="open"] svg:first-child { background: var(--ui-action-hover); }
+  button.trigger[data-state="open"] svg:first-child path { transform: rotate(45deg); }
+  button.trigger svg:first-child path { transform-origin: 12px 12px; }
+  @media (prefers-reduced-motion: no-preference) {
+    button.trigger svg:first-child path { transition: transform 180ms ease; }
   }
 }
 @media (prefers-reduced-motion: no-preference) {

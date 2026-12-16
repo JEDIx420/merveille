@@ -47,6 +47,7 @@ export function TaskComposer({
   const [expanded, setExpanded] = useState(false);
   const dateField = useRef<HTMLInputElement>(null);
   const addAnother = useRef<HTMLButtonElement>(null);
+  const receiptLine = useRef<HTMLParagraphElement>(null);
   const optionsButton = useRef<HTMLButtonElement>(null);
   const detailsId = useId();
   function closeOptions() {
@@ -268,10 +269,20 @@ export function TaskComposer({
       setExpanded(false);
       // Rapid entry keeps only the chosen project. Standard creation retains
       // the last person for users assigning consecutive work to one teammate.
-      if (again) {
-        setAssignee("");
-        requestAnimationFrame(() => input.current?.focus());
-      }
+      if (again) setAssignee("");
+      requestAnimationFrame(() => {
+        if (again) input.current?.focus();
+        const line = receiptLine.current;
+        if (!line) return;
+        // Submitting a tall form can leave its confirmation above the sticky
+        // header, or below the visible area when the keyboard stays open.
+        const { top, bottom } = line.getBoundingClientRect();
+        const origin = window.visualViewport?.offsetTop || 0;
+        const height = window.visualViewport?.height || window.innerHeight;
+        if (top < origin + 72 || bottom > origin + height - 80) {
+          line.scrollIntoView({ block: "start", behavior: "instant" });
+        }
+      });
       setTitle("");
       setPersonChanged(false);
       setPriority("MEDIUM");
@@ -320,7 +331,7 @@ export function TaskComposer({
       aria-label={parentTaskId ? "Create subtask" : "Create task"}
     >
       {receipt && (
-        <p role="status" className={styles.receipt}>
+        <p ref={receiptLine} role="status" className={styles.receipt}>
           {launch && <PaperFlight fold={launch} />}
           <CircleCheck size={15} aria-hidden="true" />
           {receipt}

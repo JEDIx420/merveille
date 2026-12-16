@@ -251,6 +251,7 @@
   padding: 0;
   color: var(--ui-text-muted);
 }
+.dock,
 .mobileBar,
 .mobileSearch,
 .scrim,
@@ -500,7 +501,10 @@
   .sidebar {
     position: fixed;
     inset: 0 auto 0 0;
-    width: min(300px, 92vw);
+    width: min(330px, 90vw);
+    padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+    overscroll-behavior: contain;
+    padding-inline-start: max(10px, env(safe-area-inset-left));
     visibility: hidden;
     transform: translateX(-100%);
     transition:
@@ -519,54 +523,121 @@
     z-index: 25;
     background: var(--ui-overlay);
   }
+  .content {
+    padding-bottom: calc(28px + var(--mobile-dock-height));
+    padding-left: max(var(--ui-gutter), env(safe-area-inset-left));
+    padding-right: max(var(--ui-gutter), env(safe-area-inset-right));
+  }
   .mobileBar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    padding: 5px 10px 5px var(--ui-gutter);
-    gap: 4px;
+    min-height: var(--mobile-bar-height);
+    padding: env(safe-area-inset-top) max(10px, env(safe-area-inset-right)) 0 max(4px, env(safe-area-inset-left));
+    background: var(--ui-canvas);
     border-bottom: 1px solid var(--ui-divider);
   }
-  .mobileBrand img {
-    width: 30px;
-    height: 30px;
-  }
-  .mobileBrand {
-    font-size: var(--type-body);
-    gap: 7px;
-    line-height: 16px;
-  }
-  .mobileSearch,
+  .menuButton,
   .closeDrawer {
-    display: flex;
-  }
-  .mobileActions {
-    gap: 0;
-  }
-  .mobileActions > :is(a, button),
-  .closeDrawer,
-  .mobileActions > details > summary {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    padding: 0;
+    flex: none;
     width: 44px;
     height: 44px;
+    padding: 0;
+    display: grid;
+    place-items: center;
     color: var(--ui-text-secondary);
-    background: transparent;
-    border: 0;
   }
-  .mobileActions > .tour {
+  .mobileSearch { display: flex; }
+  .mobileBrand {
+    gap: 8px;
+    min-height: 44px;
+    font-size: 16px;
+    letter-spacing: -.5px;
+    min-width: 0;
+  }
+  .mobileBrand img { width: 32px; height: 32px; flex: none; }
+  .mobileActions {
+    margin-inline-start: auto;
+    gap: clamp(0px, 1vw, 12px);
+  }
+  .mobileActions > button,
+  .mobileActions > details > summary {
+    display: flex;
     flex-direction: column;
-    gap: 2px;
-    line-height: 1;
+    justify-content: center;
+    align-items: center;
+    min-width: 44px;
+    min-height: 48px;
+    padding: 0 3px;
+    gap: 4px;
+    line-height: 14px;
+    white-space: nowrap;
     font-size: var(--type-caption);
-    font-weight: 530;
-    border-radius: 9px;
+    font-weight: 500;
+    color: var(--ui-text-secondary);
   }
-  .mobileActions > details > summary span {
-    display: none;
+  .mobileActions > details > summary span { display: inline; }
+  .mobileActions > button svg, .mobileActions > details > summary svg { width: 18px; height: 18px; }
+  .mobileActions [data-tour="ask"] svg { color: var(--studio-teal); }
+  .mobileActions > details[open] > summary,
+  .mobileActions > button:active,
+  .menuButton:active { background: var(--ui-surface-subtle); }
+  .dock {
+    position: fixed;
+    z-index: 19;
+    inset: auto 0 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-evenly;
+    height: var(--mobile-dock-height);
+    padding: 0 max(4px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px, env(safe-area-inset-left));
+    background: var(--ui-rail);
+    border-top: 1px solid var(--ui-divider);
+    box-shadow: 0 -6px 20px #10182808;
   }
+  .dock > a,
+  .dock > button {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 152px;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 0;
+    font-size: var(--type-caption);
+    letter-spacing: -0.02em;
+    line-height: 15px;
+    font-weight: 500;
+    color: var(--ui-text-secondary);
+    text-decoration: none;
+    white-space: nowrap;
+    position: relative;
+  }
+  .dock a[aria-current] {
+    color: var(--studio-teal);
+    font-weight: 650;
+  }
+  .dock a[aria-current]::before {
+    position: absolute;
+    content: "";
+    top: -1px;
+    width: 36px;
+    height: 3px;
+    background: currentColor;
+    border-radius: 0 0 4px 4px;
+  }
+  .dock a[aria-current] svg { stroke-width: 2.3; }
+  .dock a:active { background: var(--ui-surface-subtle); }
+  .dock > :focus-visible { outline-offset: -3px; }
+  .sidebar .account a:last-child { min-width: 44px; }
+  .sidebar a[aria-current] { background: var(--studio-teal-bg); color: var(--studio-teal); }
+  :global(html[data-keyboard]) .dock { display: none; }
+  :global(body):has(.sidebar.open) { overflow: hidden; }
   .sidebar :is(.nav a, .helpLink, button, summary, .favorites a, .account a) {
     min-height: 44px;
   }
@@ -611,7 +682,8 @@
     padding: 20px;
   }
 }
-@media (max-width: 540px) {
+@media (max-width: 374px) {
+  .mobileBrand { min-width: 44px; justify-content: center; }
   .mobileBrand span {
     display: none;
   }
@@ -660,50 +732,108 @@
 .backToLibrary:hover {
   color: var(--ui-link);
 }
+.switchLabel {
+  display: none;
+}
 @media (max-width: 700px) {
   .project .projectIdentity {
+    gap: 8px;
     flex-wrap: nowrap;
   }
-  .project .projectIdentity:has([data-tour="client-share"]) {
-    gap: 8px;
+  /* Keep both actions named, even alongside a long project name. */
+  .projectIdentity:has(.projectSelect):has([data-tour="client-share"]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .projectIdentity:has([data-tour="client-share"]) .projectTitle {
-    flex: 1 1 auto;
+  .projectTitle {
+    grid-column: 1/-1;
+    min-height: 44px;
   }
-  .project .projectSelect {
-    width: 44px;
+  .projectTitle .stage {
+    gap: 6px;
+    margin-top: 3px;
+    line-height: 1.45;
+  }
+  .projectIdentity .projectSelect {
+    position: relative;
+    width: min(45%, 154px);
+    min-width: 0;
     flex: none;
   }
+  .projectIdentity:has([data-tour="client-share"]) .projectSelect {
+    width: 100%;
+  }
+  .project .projectSelect [data-studio-select] {
+    min-height: 44px;
+    border-radius: 9px;
+  }
+  .projectSelect [data-studio-select] > span {
+    visibility: hidden;
+  }
+  .switchLabel {
+    display: flex;
+    position: absolute;
+    inset: 0 24px 0 5px;
+    justify-content: center;
+    align-items: center;
+    pointer-events: none;
+    font-size: var(--type-small);
+    color: var(--ui-text);
+    font-weight: 550;
+    z-index: 1;
+  }
   .projectSelect > span:last-child svg {
-    right: 14px;
+    right: 9px;
     width: 16px;
   }
-  .project .projectSelect [data-studio-select]:not([multiple]) {
-    width: 44px;
-    min-height: 44px !important;
-    padding: 0 !important;
-    color: transparent;
-    font-size: var(--type-input-mobile);
+  .projectNav,
+  .projectNav .projectTabs {
+    min-height: 44px;
   }
-  .project .projectSelect option {
+  .projectTabs a[aria-current="page"] {
+    border-color: var(--studio-teal);
+    color: var(--studio-teal);
+  }
+  .projectNav .more {
+    padding-inline: 8px;
     color: var(--ui-text);
   }
-}
-
-@media (max-width: 520px) {
-  .projectIdentity:has([data-tour="client-share"]) .projectTitle > span:first-child {
-    display: none;
+  .moreList {
+    width: min(320px, calc(100vw - 24px));
+  }
+  .moreList a {
+    min-height: 46px;
+    font-size: var(--type-body);
+  }
+  .moreList a[aria-current] {
+    color: var(--studio-teal);
+    background: var(--studio-teal-bg);
   }
 }
-@media (max-width: 380px) {
-  /* The navigation drawer retains Inbox on compact phones. */
-  .mobileActions > a[href="/notifications"] { display: none; }
-}
 @media (max-width: 350px) {
-  .mobileBar { padding-inline: 6px; }
+  .mobileActions { gap: 0; }
+  .mobileBar { padding-inline: 2px 6px; }
 }
+@media (max-width: 1023px) and (prefers-reduced-motion: no-preference) {
+  .dock a[aria-current] svg { animation: selectTab 240ms cubic-bezier(.18,.8,.24,1); }
+  .dock a[aria-current]::before { animation: underline 230ms ease-out; }
+  .scrim { animation: shade 180ms ease-out; }
+  .route { animation: arrive 190ms ease-out; }
+}
+@keyframes selectTab {
+  from { transform: translateY(3px) scale(.9); }
+  65% { transform: translateY(-1px) scale(1.06); }
+}
+@keyframes underline { from { transform: scaleX(.3); opacity: 0; } }
+@keyframes shade { from { opacity: 0; } }
 @media (min-width: 1024px) and (max-width: 1150px) {
   .topbar, .desktopActions { gap: 4px; }
   .topbar > * { min-width: 0; }
   .desktopActions { flex-shrink: 0; }
+}
+
+@media (min-width: 540px) and (max-width: 1023px) and (max-height: 500px) {
+  .mobileBar { position: relative; }
+  .dock > a, .dock > button { flex-direction: row; gap: 8px; }
+  .dock > a svg { width: 19px; height: 19px; }
 }

@@ -378,9 +378,26 @@
   }
   .dateControls button {
     min-width: 44px;
+    background: var(--ui-surface);
+  }
+  .grouping [data-studio-select],
+  .name button,
+  .show,
+  .empty button,
+  .blank a {
+    min-height: 44px;
+  }
+  .matrix {
+    max-height: max(432px, 50svh);
+  }
+  .heading h2 {
+    scroll-margin-top: 72px;
   }
   .dateControls strong {
-    margin: 0 auto;
+    flex: 1;
+    min-width: 0;
+    text-align: center;
+    margin: 0;
     font-size: var(--type-small);
   }
   .dateControls,
@@ -411,10 +428,26 @@
     scroll-margin-top: 115px;
   }
   .queues {
-    gap: 2px;
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    align-items: stretch;
+    gap: 6px;
   }
   .queues button {
-    padding-inline: 8px;
+    padding-inline: 9px;
+    background: var(--ui-surface);
+    text-align: left;
+  }
+  .queues button:nth-child(3) {
+    grid-column: 1/-1;
+  }
+  .queues b {
+    margin-left: auto;
+    font-weight: 600;
+  }
+  .queues button[aria-pressed="true"] {
+    color: var(--studio-teal);
+    background: var(--studio-teal-bg);
   }
   .empty {
     flex-direction: column;
@@ -424,8 +457,10 @@
   .empty svg {
     width: 104px;
   }
-  .actions {
-    gap: 4px;
+  .actions button:last-child {
+    font-weight: 550;
+    background: var(--studio-teal-bg);
+    color: var(--studio-teal);
   }
 }
 @media (max-width: 540px) {
@@ -435,12 +470,19 @@
     gap: 6px;
   }
   .task > svg {
-    margin-top: 3px;
+    margin-top: 14px;
+  }
+  .compare .primary {
+    width: 100%;
   }
   .owner {
     grid-column: 2;
   }
   .actions {
     grid-column: 1/-1;
+    display: grid;
+    grid-template-columns: auto minmax(0,1fr);
+    align-items: stretch;
+    margin-top: 4px;
   }
 }

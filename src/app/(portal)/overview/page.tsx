@@ -115,10 +115,11 @@ export default function Home() {
         <Link
           data-tour="announce"
           className={styles.announce}
+          aria-label={canPrepare ? "New team announcement" : "Announcements"}
           href={canPrepare ? "/notifications?action=team-announcement" : "/notifications?action=announcements"}
         >
           <Megaphone size={16} aria-hidden />
-          {canPrepare ? "New team announcement" : "Announcements"}
+          {canPrepare ? <><span className={styles.longLabel}>New team announcement</span><span className={styles.shortLabel}>Announce</span></> : "Announcements"}
         </Link>
       </header>
       {error && <ErrorState message={error} retry={reload} />}
@@ -245,6 +246,7 @@ function StudioElevation() {
           <stop offset="1" stopColor="var(--dusk)" />
         </linearGradient>
       </defs>
+      <circle className={styles.sun} cx="274" cy="30" r="20" stroke="none" />
       <path
         opacity=".45"
         d="M0 65H370M26 69h308M62 7v65m88-70v70m75-67v67m61-47v47M41 32h284M108 11h186M96 39h216M36 14h61m-44-3v7m-3-2 6-5m101 0 6-5m-3-3v10"

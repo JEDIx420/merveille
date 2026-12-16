@@ -383,6 +383,7 @@ export function StudioSelect({
 }
 export function ToolPopover({
   label,
+  shortLabel,
   children,
   icon,
   open,
@@ -390,6 +391,7 @@ export function ToolPopover({
   description,
 }: {
   icon?: ReactNode;
+  shortLabel?: string;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   description?: string;
@@ -413,6 +415,7 @@ export function ToolPopover({
         aria-label={label}
         title={icon ? label : undefined}
         data-icon={!!icon}
+        data-short={shortLabel}
       >
         {icon}
         <span>{label}</span>

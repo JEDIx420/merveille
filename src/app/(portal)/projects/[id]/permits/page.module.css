@@ -45,7 +45,7 @@
 }
 .block10 {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 450px), 1fr));
   gap: 2rem;
 }
 .block11 {
@@ -387,4 +387,33 @@
   border: none;
   border-radius: 4px;
   cursor: pointer;
+}
+
+@media (max-width: 700px) {
+  .block1,
+  .block2 {
+    padding: 0;
+    overflow-wrap: anywhere;
+  }
+  .block3 {
+    margin-bottom: 16px;
+  }
+  .block4 {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .block10 {
+    gap: 16px;
+  }
+  .block7,
+  .block11 {
+    min-width: 0;
+    padding: 14px;
+  }
+  .block12,
+  .block67 {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
 }

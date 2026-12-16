@@ -120,3 +120,22 @@
 @keyframes planDraw {from {stroke-dashoffset:170;} to {stroke-dashoffset:0;}}
 @keyframes sheetIn {from {transform:translateY(10px) rotate(-10deg);opacity:0;}to{transform:none;opacity:1;}}
 @keyframes sealIn {from {transform:scale(1.2) rotate(15deg);opacity:0;}to{transform:none;opacity:1;}}
+
+@media (max-width: 1023px) {
+  .menu:not([open]) > .popover,
+  .previews:not([open]) > div { display: none; }
+  .popover {
+    max-height: calc(100dvh - var(--mobile-bar-height) - var(--mobile-dock-height) - 18px);
+    padding: 14px;
+    gap: 12px;
+    overscroll-behavior: contain;
+  }
+  .popover fieldset { min-width: 0; padding: 9px; }
+  .popover :is(.flightDemo, .previews button, .level label) { min-height: 44px; }
+  :global(body) > .celebration {
+    bottom: calc(var(--mobile-dock-height) + 12px);
+  }
+}
+@media (max-width: 600px) {
+  .popover { top: calc(var(--mobile-bar-height) + 8px); }
+}

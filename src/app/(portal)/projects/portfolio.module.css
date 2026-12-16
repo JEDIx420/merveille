@@ -337,3 +337,161 @@ button.category:hover,
     outline-offset: -3px;
   }
 }
+
+@media (max-width: 700px) {
+  .projects {
+    gap: 12px;
+  }
+  .projects .toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .toolbar > label {
+    min-width: 0;
+    max-width: none;
+  }
+  .toolbar > label input[type="search"] {
+    font-size: var(--type-input-mobile);
+    min-height: 44px;
+  }
+  .toolbar > button {
+    min-height: 46px;
+  }
+  .toolbar .modes {
+    grid-column: 1 / -1;
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-radius: 12px;
+  }
+  .modes button {
+    justify-content: center;
+    min-height: 44px;
+    padding-inline: 4px;
+    gap: 6px;
+    font-size: var(--type-body);
+    border-radius: 9px;
+    color: var(--ui-text-secondary);
+  }
+  .toolbar .modes button[aria-pressed="true"] {
+    color: var(--studio-teal);
+    background: var(--studio-teal-bg);
+  }
+  .projects .active {
+    justify-content: space-between;
+    margin-block: -6px;
+  }
+  .active button {
+    flex-shrink: 0;
+    min-height: 44px;
+  }
+  .occupied > .stage > header {
+    min-height: 40px;
+    padding: 0 2px 8px;
+  }
+  .stage .count {
+    padding-inline: 8px;
+    background: var(--ui-surface-subtle);
+    border-radius: 7px;
+    line-height: 22px;
+    color: var(--ui-text-secondary);
+  }
+  .card .identity {
+    align-items: center;
+    gap: 10px;
+  }
+  .card .openProject h2 {
+    font-size: var(--type-card-title);
+    line-height: 1.35;
+    margin-top: 2px;
+  }
+  .card .identity button[aria-pressed] {
+    border-radius: 50%;
+    margin-inline-end: -6px;
+  }
+  .card .identity button[aria-pressed="true"] {
+    background: var(--ui-warning-bg);
+  }
+  .card .badges {
+    gap: 6px;
+  }
+  .badges span[data-status="ACTIVE"] {
+    background: var(--ui-success-bg);
+  }
+  .badges span[data-status="DRAFT"] {
+    color: var(--studio-lavender);
+    background: var(--studio-lavender-bg);
+  }
+  .card .badges button.category {
+    min-height: 44px;
+    font-size: var(--type-small);
+  }
+  .projects .card .manager {
+    flex-direction: row;
+    font-size: var(--type-small);
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .manager > span:last-child {
+    min-width: 0;
+  }
+  .handoff a {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ui-link);
+    font-size: var(--type-body);
+    min-height: 44px;
+    width: fit-content;
+    max-width: 100%;
+  }
+  .card .shareActions {
+    display: flex;
+    gap: 6px;
+  }
+  .card .shareActions > button {
+    flex: 1 1 auto;
+    padding-inline: 6px;
+    background: var(--studio-teal-bg);
+    color: var(--studio-teal);
+    border-color: transparent;
+  }
+  .card .shareActions > a {
+    min-height: 44px;
+    font-size: var(--type-small);
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .projects .card[data-view="LIST"] {
+    gap: 7px;
+    background: transparent;
+  }
+  .card[data-view="LIST"] .openProject h2 {
+    font-size: var(--type-body);
+  }
+  .card[data-view="LIST"] .badges {
+    gap: 4px;
+  }
+  .card[data-view="LIST"] .identity > span {
+    width: 36px;
+    height: 36px;
+  }
+  .card .openProject:active::after {
+    background: color-mix(in srgb, var(--studio-teal) 8%, transparent);
+    box-shadow: inset 0 0 0 1px var(--studio-teal);
+  }
+}
+@media (max-width: 700px) and (prefers-reduced-motion: no-preference) {
+  .modes button {
+    transition: background 150ms ease, color 150ms ease;
+  }
+  .card .identity button[aria-pressed="true"] svg {
+    animation: starred 270ms ease-out;
+  }
+}
+@keyframes starred {
+  0% { transform: scale(0.82) rotate(-14deg); }
+  55% { transform: scale(1.16) rotate(6deg); }
+  100% { transform: scale(1); }
+}

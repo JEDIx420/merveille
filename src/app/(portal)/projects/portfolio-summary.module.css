@@ -113,21 +113,39 @@
 }
 @container (max-width:500px) {
   .buttons {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 4px;
   }
   .buttons button {
-    padding: 6px;
-    gap: 5px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto 1fr;
+    justify-content: center;
+    align-items: center;
+    gap: 3px 6px;
+    min-height: 56px;
+    padding: 5px 2px;
+    text-align: center;
     font-size: var(--type-caption);
+    line-height: 1.25;
+  }
+  .buttons button:enabled:not([aria-pressed="true"]) {
+    background: var(--ui-canvas);
+    border-color: var(--ui-divider);
+  }
+  .buttons strong {
+    grid-area: 1 / 2;
+    margin: 0;
+    text-align: left;
+  }
+  .buttons svg {
+    justify-self: end;
+  }
+  .buttons span {
+    grid-area: 2 / 1 / 3 / -1;
+    overflow-wrap: normal;
   }
   .heading {
     gap: 4px;
-  }
-}
-@container (max-width:305px) {
-  .buttons svg {
-    display: none;
   }
 }
 @media (max-width: 600px) {

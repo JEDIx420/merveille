@@ -52,6 +52,8 @@ export function PaperFlight({ fold }: { fold: Fold }) {
     const wake = svg.querySelector<SVGGElement>("[data-ripple]");
     const line = svg.querySelector<SVGPathElement>("path[data-route]")!;
     const length = line.getTotalLength();
+    // Preserve the silhouette and glints when the route scales down on phones.
+    const magnification = svg.getBoundingClientRect().width < 480 ? 1.23 : 1;
     const glints = Array.from(
       svg.querySelectorAll<SVGPathElement>("[data-glint]"),
       (star, i) => {
@@ -62,19 +64,30 @@ export function PaperFlight({ fold }: { fold: Fold }) {
     );
     // On a scrolled phone the receipt may touch the top edge. Keep the
     // flight in view without moving the editor, focus or scroll position.
+    const viewport = window.visualViewport;
+    const header = document.querySelector("[data-mobile-bar]");
+    const dock = document.querySelector('[data-tour="quick-access"]');
     const placePlane = () => {
       const anchor = svg.parentElement;
       if (!anchor) return;
       const { top, bottom } = anchor.getBoundingClientRect();
-      svg.style.bottom =
-        top < svg.getBoundingClientRect().height + 8 && bottom < innerHeight / 2
-          ? "auto"
-          : "";
-      svg.style.top = svg.style.bottom === "auto" ? "100%" : "";
+      const height = svg.getBoundingClientRect().height;
+      const origin = viewport?.offsetTop ?? 0;
+      const ceiling = Math.max(origin, header?.getBoundingClientRect().bottom ?? 0) + 8;
+      const floor = Math.min(
+        origin + (viewport?.height ?? innerHeight),
+        dock?.getBoundingClientRect().top || innerHeight,
+      ) - 8;
+      const above = top - height + 12;
+      const preferred = above >= ceiling ? above : bottom;
+      const y = Math.max(ceiling, Math.min(floor - height, preferred));
+      svg.style.bottom = "auto";
+      svg.style.top = (y - top) + "px";
     };
     if (plane) {
       placePlane();
       window.addEventListener("scroll", placePlane, true);
+      viewport?.addEventListener("resize", placePlane);
       window.addEventListener("resize", placePlane);
     }
     const start = performance.now();
@@ -82,6 +95,7 @@ export function PaperFlight({ fold }: { fold: Fold }) {
     function stop() {
       cancelAnimationFrame(frame);
       window.removeEventListener("scroll", placePlane, true);
+      viewport?.removeEventListener("resize", placePlane);
       window.removeEventListener("resize", placePlane);
       svg.style.visibility = "hidden";
       document.removeEventListener("visibilitychange", stop);
@@ -98,7 +112,7 @@ export function PaperFlight({ fold }: { fold: Fold }) {
       const phase = p * Math.PI * 4 + t * Math.PI * 1.6;
       const lift = Math.cos(phase);
       const envelope = Math.sin(t * Math.PI);
-      const size = 0.38 + 0.75 * envelope;
+      const size = (0.38 + 0.75 * envelope) * magnification;
       let bob = 0;
       let turn = pitch * 45;
       if (fold === "butterfly") {
@@ -141,7 +155,7 @@ export function PaperFlight({ fold }: { fold: Fold }) {
       line.setAttribute("stroke-dasharray", `0 ${begin} ${end - begin} 1`);
       for (const { star, at, x, y } of glints) {
         const scale = Math.sin(Math.PI * clamp((p - at - 0.065) / 0.23));
-        star.setAttribute("transform", `translate(${x} ${y}) scale(${scale})`);
+        star.setAttribute("transform", `translate(${x} ${y}) scale(${scale * magnification})`);
       }
       svg.style.opacity = String(clamp(t * 8) * clamp((1 - t) * 6));
       frame = requestAnimationFrame(draw);

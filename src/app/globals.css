@@ -476,3 +476,18 @@ dialog { overscroll-behavior:contain; }
   mask-image: linear-gradient(to right, transparent, black var(--fade-left), black calc(100% - var(--fade-right)), transparent);
 }
 [data-scroll-strip]:has(:focus-visible) { mask-image: none; }
+
+@media (max-width: 1023px) {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  html:has(#studio-navigation) {
+    scroll-padding-block: calc(var(--mobile-bar-height) + 8px) calc(var(--mobile-dock-height) + 12px);
+  }
+  #main-content :where(h1,h2,h3,h4) { scroll-margin-top: 0; }
+  :where(a,button,summary,[role="button"]) { touch-action: manipulation; }
+}
+@media (min-width: 540px) and (max-width: 1023px) and (max-height: 500px) {
+  html:has(#studio-navigation) { scroll-padding-top: 8px; }
+}

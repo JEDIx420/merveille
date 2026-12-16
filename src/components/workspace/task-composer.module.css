@@ -268,6 +268,7 @@
 }
 .receipt {
   position: relative;
+  scroll-margin-top: min(22dvh, 150px);
   font-size: var(--type-small);
   color: var(--ui-success);
   margin: 0 0 4px;
@@ -325,8 +326,13 @@
   }
 }
 @container compose (max-width: 360px) {
+  .titleLine {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
   .visibility {
-    display: none;
+    flex-basis: 100%;
+    padding-left: 28px;
   }
   .shortcuts button {
     padding-inline: 6px;
@@ -355,6 +361,7 @@
   .composer {
     padding: 10px 12px;
   }
+  .composer .titleLine .title,
   .composer .row :is(input, [data-studio-select]),
   .composer .options :is(textarea, [data-studio-select]) {
     font-size: var(--type-input-mobile);

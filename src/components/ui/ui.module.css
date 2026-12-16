@@ -557,3 +557,17 @@
     transform:none !important;
   }
 }
+
+@media (max-width: 1023px) {
+  .dialogHeader { padding: 12px 16px; }
+  .sideDialog, .dialog {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    scroll-padding-block: 72px 16px;
+  }
+  :global(html[data-keyboard]) .dialog[open] {
+    top: var(--visual-top);
+    bottom: auto;
+    max-height: var(--visual-height);
+    margin-block: 0;
+  }
+}

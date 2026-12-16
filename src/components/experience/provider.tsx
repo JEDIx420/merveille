@@ -17,6 +17,7 @@ import {
   nextPreview,
   type CompletionFold,
 } from "./fold-sequence";
+import { useMobileViewport } from "../mobile-viewport";
 import { PaperFlight } from "./paper-flight";
 const CACHE = "merveille-appearance";
 function valid(v: any): v is Appearance {
@@ -25,6 +26,10 @@ function valid(v: any): v is Appearance {
     ["dark", "light", "system"].includes(v.theme) &&
     ["full", "reduced", "off"].includes(v.celebrations)
   );
+}
+function syncBrowserColor() {
+  const canvas = getComputedStyle(document.documentElement).getPropertyValue("--ui-canvas").trim();
+  if (canvas) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", canvas);
 }
 function apply(v: Appearance) {
   const theme =
@@ -35,9 +40,7 @@ function apply(v: Appearance) {
       : v.theme;
   document.documentElement.dataset.theme = theme;
   document.documentElement.dataset.motion = v.celebrations;
-  document
-    .querySelector('meta[name="theme-color"]')
-    ?.setAttribute("content", theme === "dark" ? "#191919" : "#ffffff");
+  syncBrowserColor();
   try {
     localStorage.setItem(CACHE, JSON.stringify(v));
   } catch {}
@@ -73,6 +76,7 @@ export function ExperienceProvider({
 }) {
   const { principal } = useSession(),
     path = usePathname();
+  useMobileViewport();
   const [appearance, setAppearance] = useState<Appearance>(DEFAULT_APPEARANCE),
     [notice, setNotice] = useState("");
   const [effect, setEffect] = useState<{
@@ -105,9 +109,12 @@ export function ExperienceProvider({
       const v = JSON.parse(localStorage.getItem(CACHE) || "null");
       if (valid(v)) update(v);
     } catch {}
+    syncBrowserColor();
     const media = matchMedia("(prefers-color-scheme: dark)");
     const change = () => apply(prefs.current);
     media.addEventListener("change", change);
+    const mobile = matchMedia("(max-width: 1023px)");
+    mobile.addEventListener("change", syncBrowserColor);
     const reduce = () => {
       if (matchMedia("(prefers-reduced-motion: reduce)").matches)
         setEffect(null);
@@ -129,6 +136,7 @@ export function ExperienceProvider({
                   ? "dark"
                   : "light"
                 : v.theme;
+            syncBrowserColor();
           }
         } catch {}
       }
@@ -136,6 +144,7 @@ export function ExperienceProvider({
     window.addEventListener("storage", storage);
     return () => {
       media.removeEventListener("change", change);
+      mobile.removeEventListener("change", syncBrowserColor);
       motion.removeEventListener("change", reduce);
       window.removeEventListener("storage", storage);
     };
@@ -156,11 +165,14 @@ export function ExperienceProvider({
     })
       .then((r) => (r.ok ? r.json() : null))
       .then((v) => {
-        if (valid(v) && version === saveVersion.current) update(v);
+        if (!c.signal.aborted && valid(v) && version === saveVersion.current) update(v);
+      })
+      .catch(() => {}) // Retain the cached appearance on an interrupted connection.
+      .finally(() => {
+        if (c.signal.aborted) return;
         prefsReady.current = true;
         window.dispatchEvent(new Event("merveille:refresh-celebrations"));
-      })
-      .catch(() => {});
+      });
     return () => {
       session.current++;
       prefsReady.current = false;

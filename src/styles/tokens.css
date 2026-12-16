@@ -114,3 +114,41 @@
   --studio-coral: #f5b7ab;
   --studio-coral-bg: #472f2d;
 }
+
+/* Phone and tablet workspace. Keep semantic states independent of navigation. */
+@media (max-width: 1023px) {
+  :root {
+    --mobile-bar-height: calc(56px + env(safe-area-inset-top));
+    --mobile-dock-height: calc(62px + env(safe-area-inset-bottom));
+    --ui-control-height: 44px;
+  }
+  :root[data-theme="dark"] {
+    --ui-canvas: #161a1a;
+    --ui-rail: #1e2323;
+    --ui-surface: #212727;
+    --ui-surface-raised: #2b3232;
+    --ui-surface-subtle: #303939;
+    --ui-text-secondary: #d3ddda;
+    --ui-text-muted: #acbdb9;
+    --ui-divider: #394442;
+    --ui-control-border: #617570;
+    --ui-action: #a1dfcd;
+    --ui-action-hover: #bcebdc;
+    --ui-on-action: #102a24;
+    --studio-accent: #94cced;
+  }
+  :root[data-theme="light"] {
+    --ui-canvas: #f5f8f7;
+    --ui-surface: #fff;
+    --ui-rail: #fff;
+    --ui-surface-subtle: #edf3f1;
+    --ui-text-muted: #52645f;
+    --ui-divider: #dce6e2;
+    --ui-action: #176354;
+    --ui-action-hover: #144b40;
+    --ui-on-action: #fff;
+  }
+}
+@media (min-width: 540px) and (max-width: 1023px) and (max-height: 500px) {
+  :root { --mobile-dock-height: calc(48px + env(safe-area-inset-bottom)); }
+}

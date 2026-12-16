@@ -185,7 +185,7 @@ function InsightRow({
           )}
       </div>
       <button className={styles.taskAction} data-decision={!!insight.target} onClick={open}>
-        <span className={insight.target ? undefined : compact ? styles.srOnly : styles.actionText}>
+        <span className={compact && !insight.target ? styles.srOnly : undefined}>
           {insight.action}
         </span>
         <ChevronRight size={15} aria-hidden="true" />

@@ -327,3 +327,29 @@
 .card header > :is(button, span, svg) {
   flex: none;
 }
+
+@media (max-width: 1023px) {
+  .chat {
+    padding-bottom: env(safe-area-inset-bottom);
+    container: help-panel / size;
+  }
+  .chat .next { width: 44px; height: 44px; }
+  .chat form > div { padding: 3px 4px; }
+  :global(html[data-keyboard]) .drawer {
+    top: var(--visual-top);
+    bottom: auto;
+    height: var(--visual-height);
+    max-height: var(--visual-height);
+  }
+  :global(html[data-keyboard]) .chat { padding-bottom: 0; }
+  @container help-panel (max-height: 440px) {
+    .chat header, .chat nav { padding: 2px 10px; }
+    .chat form { padding: 6px 12px; }
+    .chat form small, .welcome svg { display: none; }
+    .chat .welcome { padding-block: 4px; }
+    .chat .welcome h2 { font-size: var(--type-card-title); margin-top: 0; }
+  }
+  @container help-panel (max-height: 240px) {
+    .chat nav { display: none; }
+  }
+}

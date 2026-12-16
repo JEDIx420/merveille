@@ -477,18 +477,48 @@
 }
 @media (max-width: 650px) {
   .library {
-    gap: 18px;
+    gap: 14px;
+    padding-block: 4px 16px;
+  }
+  .library header {
+    gap: 4px;
+  }
+  .library .search {
+    width: 100%;
+    max-width: none;
+  }
+  .library .search input {
+    min-width: 0;
+    font-size: var(--type-input-mobile);
+  }
+  .tile .star {
+    width: 44px;
+    height: 44px;
+    top: 10px;
+    right: 10px;
+  }
+  .cover .front > span,
+  .cover .front h2 {
+    max-width: calc(100% - 46px);
+  }
+  .cover strong {
+    margin-top: 4px;
+    padding: 8px 14px;
+    min-height: 44px;
+    border-radius: 10px;
+    background: #b6e4d5;
+    color: #162e2e;
   }
   .front,
   .cover .front {
-    padding: 22px 20px clamp(112px, 31vw, 155px);
+    padding: 22px 20px clamp(98px, 28vw, 140px);
     min-height: 0;
   }
   .front:before {
     background:
       linear-gradient(180deg, #162e2e 20%, transparent 50%),
       url(/courtyard-elevation.svg) no-repeat bottom right / auto
-        clamp(116px, 32vw, 160px);
+        clamp(98px, 28vw, 140px);
   }
   .front p {
     font-size: 13px;
@@ -506,17 +536,43 @@
   .split a,
   .split button,
   .inline,
+  .project summary,
+  .project .download,
+  .viewer a,
   .library a:not(.cover) {
-    min-height: 42px;
+    min-height: 44px;
+  }
+  .sheet > a:last-child,
+  .pager button {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    color: var(--studio-teal);
+    background: var(--studio-teal-bg);
+  }
+  .project .row:active {
+    background: var(--studio-teal-bg);
   }
   .photos {
     gap: 6px;
   }
   .caption {
-    padding: 14px 18px;
+    display: grid;
+    gap: 4px;
+    padding: 14px 20px;
   }
   .viewer img {
     max-height: 48vh;
+  }
+}
+@media (hover: none) {
+  .cover:hover,
+  .cover:hover .front:before,
+  .photos button:hover img {
+    transform: none;
+  }
+  .cover:active {
+    transform: scale(.985);
   }
 }
 @media (prefers-reduced-motion: reduce) {

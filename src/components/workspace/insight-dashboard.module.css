@@ -223,7 +223,7 @@
     justify-items: center;
   }
   .breakdown > div:first-child {
-    width: 106px;
+    width: min(100%, 106px);
   }
   .legend {
     width: 100%;
@@ -257,7 +257,8 @@
 }
 @container (max-width:449px) {
   .drawing {
-    display: none;
+    width: 100px;
+    opacity: .11;
   }
 }
 @container (max-width:300px) {
@@ -282,4 +283,21 @@
   .head {
     gap: 0;
   }
+}
+@media (max-width: 700px) {
+  .navigation button {
+    color: var(--studio-teal);
+    background: var(--ui-surface);
+    border: 1px solid var(--ui-divider);
+    border-radius: 10px;
+  }
+  .navigation { gap: 6px; }
+  .legend button:disabled { min-height: 30px; }
+  .breakdown { margin-top: 3px; }
+  .step { gap: 12px; margin-top: 8px; }
+  .action { gap: 6px 10px; }
+}
+@container (max-width:300px) {
+  .head h2 { font-size: var(--type-small); gap: 4px; }
+  .navigation { gap: 3px; }
 }

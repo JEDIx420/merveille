@@ -264,6 +264,7 @@ export function WeekPlanner({
     () => weekPlan(filtered, today, start, group, viewer),
     [filtered, today, start, group, viewer],
   );
+  const taskHeading = useRef<HTMLHeadingElement>(null);
   const buckets = plan.queues;
   const queuesOrder = Object.keys(queues) as Queue[];
   const fallback = queuesOrder.find((q) => buckets[q].length) || "week";
@@ -384,9 +385,22 @@ export function WeekPlanner({
                         .map((t) => t.title)
                         .join("\n")}
                       data-load={Math.min(2, cell.length)}
-                      onClick={() =>
-                        select(row === r && slot === index ? { queue: "week" } : { key: r.key, day: index })
-                      }
+                      onClick={() => {
+                        const reset = row === r && slot === index;
+                        select(reset ? { queue: "week" } : { key: r.key, day: index });
+                        if (!reset && window.matchMedia("(max-width: 740px)").matches) {
+                          requestAnimationFrame(() => {
+                            taskHeading.current?.focus({ preventScroll: true });
+                            const animate =
+                              document.documentElement.dataset.motion === "full" &&
+                              window.matchMedia("(prefers-reduced-motion: no-preference)").matches;
+                            taskHeading.current?.scrollIntoView({
+                              block: "start",
+                              behavior: animate ? "smooth" : "instant",
+                            });
+                          });
+                        }
+                      }}
                     >
                       {cell.length}
                     </button>
@@ -432,7 +446,7 @@ export function WeekPlanner({
           ))}
         </div>
         <div className={s.heading}>
-          <h2 aria-live="polite">
+          <h2 aria-live="polite" ref={taskHeading} tabIndex={-1}>
             {label}
             <small>{items.length}</small>
           </h2>

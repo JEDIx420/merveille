@@ -138,10 +138,26 @@
 }
 
 @media (max-width: 700px) {
-  .trigger[data-compact="false"] { padding-inline: 9px; }
-  .trigger[data-compact="false"] > span span { display: none; }
+  .trigger[data-compact="false"] {
+    padding: 6px 8px;
+    min-width: 0;
+    gap: 5px;
+    background: var(--studio-teal-bg);
+    color: var(--studio-teal);
+    border-color: color-mix(in srgb, var(--studio-teal) 24%, transparent);
+  }
+  .trigger svg { color: var(--studio-teal); flex-shrink: 0; }
+  .people a,
+  .more a {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+    min-height: 44px;
+  }
+  .trigger:active {
+    background: var(--ui-surface-subtle);
+  }
 }
-@media (max-width: 365px) {
-  .trigger[data-compact="false"] { width: 44px; }
-  .trigger[data-compact="false"] > span { display: none; }
+@media (max-width: 355px) {
+  .trigger[data-compact="false"] { padding-inline: 4px; }
 }

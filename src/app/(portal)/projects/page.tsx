@@ -185,9 +185,11 @@ function ProjectPortfolio() {
     return (
       <article
         key={p.id}
-        data-tour="project-card" className={`${portfolio.card} ${view === "LIST" ? styles.portfolioRow : styles.portfolioCard}`}
+        data-tour="project-card"
+        data-view={view}
+        className={`${portfolio.card} ${view === "LIST" ? styles.portfolioRow : styles.portfolioCard}`}
       >
-        <div className={styles.projectIdentity}>
+        <div className={`${styles.projectIdentity} ${portfolio.identity}`}>
           <ProjectMark name={p.id} tone={p.category?.color} />
           <div className={styles.projectHeading}>
             <span className={styles.muted}>{p.code}</span>
@@ -213,7 +215,7 @@ function ProjectPortfolio() {
             />
           </button>
         </div>
-        <div className={styles.projectBadges}>
+        <div className={`${styles.projectBadges} ${portfolio.badges}`}>
           {internal(p) && (!p.is_archived ? (
             <button
               className={portfolio.category}
@@ -261,7 +263,7 @@ function ProjectPortfolio() {
             </span>
           </div>
         ) : (
-          <div className={styles.projectManager}>
+          <div className={`${styles.projectManager} ${portfolio.manager}`}>
             <span className={styles.muted}>Manager</span>
             <span>{p.manager_name || "No manager yet"}</span>
           </div>
@@ -373,7 +375,7 @@ function ProjectPortfolio() {
       {!loading && showTeam && (
         <PortfolioSummary summary={summary} totals={quick==="ALL" ? summary : portfolioOverview(filtered,internal,today)} active={quick} select={setQuickFilter} />
       )}
-      <div className={styles.portfolioToolbar} data-tour="project-tools">
+      <div className={`${styles.portfolioToolbar} ${portfolio.toolbar}`} data-tour="project-tools">
         <label className={styles.searchControl}>
           <Search size={16} aria-hidden="true" />
           <input
@@ -450,7 +452,7 @@ function ProjectPortfolio() {
             Include archived
           </label>
         </ToolPopover>
-        <div className={styles.viewSwitcher} aria-label="Project views">
+        <div className={`${styles.viewSwitcher} ${portfolio.modes}`} aria-label="Project views">
           {[
             ["BOARD", "Board", Columns3],
             ["LIST", "List", List],
@@ -468,7 +470,7 @@ function ProjectPortfolio() {
         </div>
       </div>
       {(filterCount > 0 || search.trim() || quick !== "ALL") && (
-        <div className={styles.activeFilters}>
+        <div className={`${styles.activeFilters} ${portfolio.active}`}>
           <span aria-live="polite">
             {status !== "ALL"
               ? status === "DRAFT"

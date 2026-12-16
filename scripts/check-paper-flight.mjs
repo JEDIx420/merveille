@@ -131,6 +131,12 @@ async function journey(width, theme, level = "full", reduce = false) {
     } else {
       await toast.getByText("Task completed", { exact: true }).waitFor();
       assert.deepEqual(claims, ["first"]);
+      if (width < 1024) {
+        const bar = await page.getByRole("navigation", {name: "Quick access"}).boundingBox();
+        const confirmation = await toast.boundingBox();
+        assert.ok(bar && confirmation && confirmation.y + confirmation.height < bar.y,
+          "Completion confirmation must leave mobile navigation accessible");
+      }
       if (animate) {
         await checkFlight("jade");
         await button("Complete Material board").click();

@@ -579,13 +579,24 @@ try {
           () => document.documentElement.scrollWidth <= innerWidth + 1,
         ),
       );
-      const cardLayout = await page.locator("article").evaluateAll((cards) =>
-        cards.map(card => {
+      const cardLayout = await page.locator("article").evaluateAll((cards) => {
+        // The dock covers part of the viewport. Bring each card into the
+        // reading area before hit-testing, including those below the fold.
+        const initial = scrollY;
+        const layout = cards.map((card) => {
+          card.scrollIntoView({ block: "center", behavior: "instant" });
           const { x, top, bottom } = card.getBoundingClientRect();
           const target = document.elementFromPoint(x + 9, top + 9);
-          return { top, bottom, linked: top + 9 >= innerHeight || !!target?.closest('a[href*="/projects/"]') };
-        }),
-      );
+          const titleLink = card.querySelector('a[href*="/projects/"]:has(h2)');
+          return {
+            top: top + scrollY,
+            bottom: bottom + scrollY,
+            linked: !!titleLink && target?.closest("a") === titleLink,
+          };
+        });
+        window.scrollTo({ top: initial, behavior: "instant" });
+        return layout;
+      });
       await check(`whole project cards open from their padding at ${width}`,
         cardLayout.length === 6 && cardLayout.every(r => r.linked));
       await check(`neighboring project cards share a baseline at ${width}`,

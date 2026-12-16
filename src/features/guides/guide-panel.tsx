@@ -301,7 +301,8 @@ function Questions({ user, path, onTour, onClose }: Props) {
     { question: string; answer: ReturnType<typeof answerQuestion> }[]
   >([]);
   const input = useRef<HTMLInputElement>(null),
-    log = useRef<HTMLDivElement>(null);
+    log = useRef<HTMLDivElement>(null),
+    latestAnswer = useRef<HTMLDivElement>(null);
   const prompts = !isInternal(user)
     ? [
         "Where are my drawings?",
@@ -321,10 +322,16 @@ function Questions({ user, path, onTour, onClose }: Props) {
       { question: query, answer: answerQuestion(query) },
     ]);
     setQuestion("");
-    input.current?.focus({ preventScroll: true });
+    if (!matchMedia("(pointer: coarse)").matches)
+      input.current?.focus({ preventScroll: true });
   }
-  useEffect(() => {
-    if (log.current) log.current.scrollTop = log.current.scrollHeight;
+  useLayoutEffect(() => {
+    const area = log.current;
+    const answer = latestAnswer.current;
+    if (!area || !answer) return;
+    // In a short keyboard viewport the last line can be a full screen past
+    // the beginning of the reply. Scroll just the conversation, not the page.
+    area.scrollTop += answer.getBoundingClientRect().top - area.getBoundingClientRect().top - 8;
   }, [thread]);
   return (
     <div className={s.chat}>
@@ -379,7 +386,7 @@ function Questions({ user, path, onTour, onClose }: Props) {
           {thread.map(({ question: q, answer: a }, i) => (
             <div key={i} className={s.exchange}>
               <p>{q}</p>
-              <div>
+              <div ref={i === thread.length - 1 ? latestAnswer : undefined}>
                 {a ? (
                   <>
                     <p>{a.text}</p>
@@ -413,7 +420,7 @@ function Questions({ user, path, onTour, onClose }: Props) {
       >
         <div>
           <input
-            autoFocus
+            enterKeyHint="send"
             autoComplete="off"
             ref={input}
             aria-label="Ask a question"
@@ -443,7 +450,9 @@ export default function GuidePanel(props: Props) {
     const dialog = ref.current!;
     const trigger = document.activeElement as HTMLElement;
     dialog.showModal();
-    if (props.mode === "ask") dialog.querySelector("input")?.focus();
+    // Leave the suggested questions in view until a touch user starts typing.
+    if (props.mode === "ask" && !matchMedia("(pointer: coarse)").matches)
+      dialog.querySelector("input")?.focus();
     return () => {
       dialog.close();
       if (trigger?.isConnected) trigger.focus({ preventScroll: true });
