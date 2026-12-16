@@ -1,6 +1,10 @@
+# Studio invitations and client access · 16 December 2026
+
+[Protected Studio](https://studio-merveille-web-staging.rhelo-bible.workers.dev/people) runs `47fd10c`. Administrators can open People & access directly, check sign-in readiness and share an invitation privately. A real Outlook login, acceptance, one-project client view and eight project sections were checked. See the [verification record](docs/next-phase/evidence/studio-invitations.md) for scope, permission repairs and outstanding checks. The original UAT deployment is unchanged.
+
 # Studio requests, sharing and project stages · 16 December 2026
 
-[Protected Studio](https://studio-merveille-web-staging.rhelo-bible.workers.dev/projects) runs `f4e5541`. Requesters can follow up or withdraw eligible requests. Client sharing is visible on project cards and in the header. Managers can adapt project stages and plan tasks by stage. The [verification record](docs/next-phase/evidence/studio-planning.md) separates local tests, hosted review and outstanding team acceptance. The team UAT version is unchanged.
+[Protected Studio](https://studio-merveille-web-staging.rhelo-bible.workers.dev/projects) previously ran `f4e5541`. Requesters can follow up or withdraw eligible requests. Client sharing is visible on project cards and in the header. Managers can adapt project stages and plan tasks by stage. The [verification record](docs/next-phase/evidence/studio-planning.md) separates local tests, hosted review and outstanding team acceptance. The team UAT version is unchanged.
 
 # Studio controls and company handoff · 16 December 2026
 

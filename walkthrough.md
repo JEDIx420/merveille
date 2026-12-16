@@ -1,3 +1,10 @@
+# Check a Studio invitation · 16 December 2026
+
+1. Open [People & access](https://studio-merveille-web-staging.rhelo-bible.workers.dev/people) from the main administrator sidebar. For a new client representative, start from the intended project and choose Share with client. Check the address and project before creating the link.
+2. Wait for Ready to share. If needed, use Retry sign-in setup. Copy the link or select Show private link, then share it privately. A revoked link stays disabled. Reissue only for an authorized recipient.
+3. The recipient opens the private invitation, enters the invited email and requests a Cloudflare code. If another person is signed in, use a separate browser profile. Enter the latest code, accept the invitation and open the workspace. Future visits can start from [My Projects](https://studio-merveille-web-staging.rhelo-bible.workers.dev/projects).
+4. Confirm the intended projects and the Accepted status. See the [verification record](docs/next-phase/evidence/studio-invitations.md) for the live test and recovery guidance.
+
 # Review Studio project planning · 16 December 2026
 
 1. Open [Work insights](https://studio-merveille-web-staging.rhelo-bible.workers.dev/insights). For a pending request you created, choose Follow up and check the manager and date. Close without sending. A project manager sees Review assignment. A confirmed task can be completed by the assignee or manager when prerequisites allow.

@@ -12,7 +12,7 @@
     "docs/remediation/manifest.json",
     "docs/implementation/manifest.json"
   ],
-  "status": "Studio request actions, client sharing, custom stages and categories verified locally and reviewed on the protected preview. Original UAT unchanged. Live Google sign-in, company provisioning, data move, Free capacity measurements and team acceptance pending.",
+  "status": "Studio invitations repaired. One authorized Outlook code, client acceptance and eight project sections verified on the protected preview. UAT allocation unchanged. Other mailbox, live Google sign-in, company setup, migration, Free capacity measurements and team acceptance pending.",
   "constraints": {
     "cloudflarePlan": "free",
     "paidFallback": false,
@@ -451,6 +451,23 @@
     "geminiEnabled": false,
     "evidence": [
       "docs/next-phase/evidence/studio-planning.md"
+    ]
+  },
+  "studioInvitationRepair": {
+    "date": "2026-12-16",
+    "branch": "codex/studio-workspace",
+    "sourceCommit": "47fd10c",
+    "previewDeployment": "d7e4c131-3cd6-4d7e-8bac-166775b7a5cd",
+    "preview": "https://studio-merveille-web-staging.rhelo-bible.workers.dev",
+    "originalUatUnchanged": true,
+    "implementation": "passed",
+    "localVerification": "TypeScript, 422 tests in 62 files, 19 workerd groups, 26 compiled groups on the invitation build and 10 rerun on the client follow-up.",
+    "hostedVerification": "One authorized Outlook code requested, received and verified. Single-project client representative invitation accepted. Admin and client sessions checked separately. Eight client sections and 20 signed-out Access redirects checked on the final preview.",
+    "teamAcceptance": "not-run",
+    "scheduledSharedExecutionEnabled": false,
+    "geminiEnabled": false,
+    "evidence": [
+      "docs/next-phase/evidence/studio-invitations.md"
     ]
   }
 }
