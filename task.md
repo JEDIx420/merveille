@@ -1,6 +1,10 @@
+# Studio on mobile · 16 December 2026
+
+[Protected Studio](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview) runs `ddb6982`. Mobile navigation now follows the signed-in person's permissions. The task list, calendar, project views, Inbox, Work insights, help and celebrations have touch layouts. [Verification](docs/next-phase/evidence/studio-mobile.md) includes Chromium and WebKit emulation, a hosted Chrome client check and the remaining physical device checks. The separate team UAT deployment is unchanged.
+
 # Studio invitations and client access · 16 December 2026
 
-[Protected Studio](https://studio-merveille-web-staging.rhelo-bible.workers.dev/people) runs `47fd10c`. Administrators can open People & access directly, check sign-in readiness and share an invitation privately. A real Outlook login, acceptance, one-project client view and eight project sections were checked. See the [verification record](docs/next-phase/evidence/studio-invitations.md) for scope, permission repairs and outstanding checks. The original UAT deployment is unchanged.
+[Protected Studio](https://studio-merveille-web-staging.rhelo-bible.workers.dev/people) previously ran `47fd10c`. Administrators can open People & access directly, check sign-in readiness and share an invitation privately. A real Outlook login, acceptance, one-project client view and eight project sections were checked. See the [verification record](docs/next-phase/evidence/studio-invitations.md) for scope, permission repairs and outstanding checks. The original UAT deployment is unchanged.
 
 # Studio requests, sharing and project stages · 16 December 2026
 

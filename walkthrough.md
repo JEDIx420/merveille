@@ -1,3 +1,13 @@
+# Review Studio on a phone · 16 December 2026
+
+1. Open [Studio](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview). Team members can use Home, Inbox, Create, My Tasks and Projects along the bottom. Open the menu beside the logo for the full workspace, including Work insights and profile settings. Administrators also see People & access there.
+2. In My Tasks, check the owner, date, priority and status on a row. Tap the task name to open details. Try Filters, Display and Saved, then switch to Calendar. Tap a day with scheduled tasks, open a task from the agenda and use All dates to return.
+3. Open a project and use More to find sections that do not fit across the screen. When available, Share with client opens the invitation panel. Close it without inviting anyone during a review.
+4. Clients can start at [Projects](https://studio-merveille-web-staging.rhelo-bible.workers.dev/projects) and reach Inbox and Archive from the bottom bar. Consultants also have Reviews. Check only the projects and sections your account is authorized to see.
+5. Try Theme, then Tour. Tap Next and Back, open Read guide or end the tour. In Ask help, enter a question with the phone keyboard open and check that the send button and the start of the answer stay visible. Rotate the phone and repeat.
+
+See the [mobile verification record](docs/next-phase/evidence/studio-mobile.md) for the browser and device coverage.
+
 # Check a Studio invitation · 16 December 2026
 
 1. Open [People & access](https://studio-merveille-web-staging.rhelo-bible.workers.dev/people) from the main administrator sidebar. For a new client representative, start from the intended project and choose Share with client. Check the address and project before creating the link.

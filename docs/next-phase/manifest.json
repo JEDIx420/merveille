@@ -12,7 +12,7 @@
     "docs/remediation/manifest.json",
     "docs/implementation/manifest.json"
   ],
-  "status": "Studio invitations repaired. One authorized Outlook code, client acceptance and eight project sections verified on the protected preview. UAT allocation unchanged. Other mailbox, live Google sign-in, company setup, migration, Free capacity measurements and team acceptance pending.",
+  "status": "Mobile Studio is live on the protected preview. Chromium and WebKit touch emulation and a signed-in Chrome client review passed. Team UAT allocation unchanged. Physical device checks, other mailbox, live Google sign-in, company setup, migration, Free capacity measurements and team acceptance pending.",
   "constraints": {
     "cloudflarePlan": "free",
     "paidFallback": false,
@@ -468,6 +468,24 @@
     "geminiEnabled": false,
     "evidence": [
       "docs/next-phase/evidence/studio-invitations.md"
+    ]
+  },
+  "studioMobile": {
+    "date": "2026-12-16",
+    "branch": "codex/studio-workspace",
+    "sourceCommit": "ddb6982",
+    "previewDeployment": "63145f9d-04c2-46bc-b5b5-05442a269a84",
+    "preview": "https://studio-merveille-web-staging.rhelo-bible.workers.dev",
+    "originalUatUnchanged": true,
+    "implementation": "passed",
+    "localVerification": "TypeScript, 422 tests in 62 files, 19 workerd groups, 26 existing compiled groups, then targeted reruns. Chromium and WebKit with fictional data covered 180 mobile screen checks, five roles, landscape, tour and keyboard simulation.",
+    "hostedVerification": "20 signed-out Access redirects. Existing client session in Chrome at 390 and 320 pixels, including project navigation, More and tour progression. No project writes.",
+    "physicalDeviceVerification": "not-run",
+    "teamAcceptance": "not-run",
+    "scheduledSharedExecutionEnabled": false,
+    "geminiEnabled": false,
+    "evidence": [
+      "docs/next-phase/evidence/studio-mobile.md"
     ]
   }
 }
