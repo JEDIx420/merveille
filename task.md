@@ -1,6 +1,10 @@
+# Studio requests, sharing and project stages · 16 December 2026
+
+[Protected Studio](https://studio-merveille-web-staging.rhelo-bible.workers.dev/projects) runs `f4e5541`. Requesters can follow up or withdraw eligible requests. Client sharing is visible on project cards and in the header. Managers can adapt project stages and plan tasks by stage. The [verification record](docs/next-phase/evidence/studio-planning.md) separates local tests, hosted review and outstanding team acceptance. The team UAT version is unchanged.
+
 # Studio controls and company handoff · 16 December 2026
 
-[Protected Studio](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview) now runs `7b09ea4`. [Evidence](docs/next-phase/evidence/company-handoff.md) separates the deployed UI, isolated tests and [company handoff](docs/operations/company-install.md). The existing UAT allocation is unchanged. Real Google sign-in, transfers, quota measurements, backup operations and team acceptance remain open.
+[Protected Studio](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview) previously ran `7b09ea4`. [Evidence](docs/next-phase/evidence/company-handoff.md) separates the deployed UI, isolated tests and [company handoff](docs/operations/company-install.md). The existing UAT allocation is unchanged. Real Google sign-in, transfers, quota measurements, backup operations and team acceptance remain open.
 
 # Studio creation, Inbox and weekly planning · 16 December 2026
 

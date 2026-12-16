@@ -1,3 +1,10 @@
+# Review Studio project planning · 16 December 2026
+
+1. Open [Work insights](https://studio-merveille-web-staging.rhelo-bible.workers.dev/insights). For a pending request you created, choose Follow up and check the manager and date. Close without sending. A project manager sees Review assignment. A confirmed task can be completed by the assignee or manager when prerequisites allow.
+2. In [Projects](https://studio-merveille-web-staging.rhelo-bible.workers.dev/projects), try Add category. Preview a color, close the editor and select the card to enter Tasks. Open Share with client to check who has access. Close without creating an invitation.
+3. In Add project choose Customize stages. Try Start from scratch and expand Suggested stages. Close to discard. On an existing project the manager finds Edit stages in Overview. Open Timeline → By stage to find tasks in each stage and any under No stage. Stage names can be visible to clients. Keep internal details in tasks.
+4. Use Tour or Ask help for guidance. See the [test record](docs/next-phase/evidence/studio-planning.md) for the isolated workflows and hosted review.
+
 # Review the Studio update · 16 December 2026
 
 Open [Home](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview). Compare the two top cards and Priority. Try ✓ Tour, Next, Back and the exit. Open My Tasks and try its separate tour through Finish. Open Add task, inspect Project and Due date, then press Escape without saving. Use Appearance to preview celebrations. Operators can start with [company installation](docs/operations/company-install.md) and [verification](docs/next-phase/evidence/company-handoff.md).

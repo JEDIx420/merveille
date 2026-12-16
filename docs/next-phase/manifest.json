@@ -12,7 +12,7 @@
     "docs/remediation/manifest.json",
     "docs/implementation/manifest.json"
   ],
-  "status": "Studio tours, custom controls, Home alignment and motion verified on the protected preview. Company setup and transfer rehearsed locally. Live Google sign-in, destination provisioning, data move and team acceptance pending.",
+  "status": "Studio request actions, client sharing, custom stages and categories verified locally and reviewed on the protected preview. Original UAT unchanged. Live Google sign-in, company provisioning, data move, Free capacity measurements and team acceptance pending.",
   "constraints": {
     "cloudflarePlan": "free",
     "paidFallback": false,
@@ -434,6 +434,23 @@
     "geminiEnabled": false,
     "evidence": [
       "docs/next-phase/evidence/company-handoff.md"
+    ]
+  },
+  "studioProjectPlanning": {
+    "date": "2026-12-16",
+    "branch": "codex/studio-workspace",
+    "sourceCommit": "f4e5541",
+    "previewDeployment": "d043d84f-5405-4848-aa8a-dae47c1e0554",
+    "preview": "https://studio-merveille-web-staging.rhelo-bible.workers.dev",
+    "originalUatUnchanged": true,
+    "implementation": "passed",
+    "localVerification": "TypeScript, 417 tests in 62 files, 19 workerd groups, 23 compiled groups. Isolated fixtures and mocked browser scenarios.",
+    "hostedVerification": "20 Access redirects and signed-in administrator Chrome review of the request drawer, sharing, colors, task and stage views, and custom stage setup. No workflow writes.",
+    "teamAcceptance": "not-run",
+    "scheduledSharedExecutionEnabled": false,
+    "geminiEnabled": false,
+    "evidence": [
+      "docs/next-phase/evidence/studio-planning.md"
     ]
   }
 }
