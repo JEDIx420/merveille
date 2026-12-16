@@ -1,3 +1,7 @@
+# Studio creation, Inbox and weekly planning · 16 December 2026
+
+Published source `1f7200d` to the [protected Studio review](https://studio-merveille-web-staging.rhelo-bible.workers.dev/notifications). Create, Inbox filters and bookmarks, announcement preview, pinned task views, project navigation, weekly planning and completion motion passed local checks and a signed-in administrator walkthrough. Team acceptance, Free-plan capacity under production load and populated recovery remain open. The original UAT allocation is unchanged. [Comparison and test evidence](docs/next-phase/evidence/precision.md)
+
 # Guided Studio workspace · 16 December 2026
 
 Published source `24e6441` to the [protected Studio preview](https://studio-merveille-web-staging.rhelo-bible.workers.dev/help). The [comparison and verification](docs/next-phase/evidence/guide-workspace.md) covers guided tours, device-local Help, team-only drafts, task and project menus, deadline filters, Work insights, completion feedback and six private routines. The existing team deployment stayed at 100%. Separate invited-role acceptance, production capacity and populated recovery remain open.

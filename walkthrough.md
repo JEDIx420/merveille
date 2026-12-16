@@ -1,3 +1,7 @@
+# Studio creation, Inbox and weekly planning · 16 December 2026
+
+Open [Inbox](https://studio-merveille-web-staging.rhelo-bible.workers.dev/notifications) and try Create → Team announcement. Review the audience before saving. In [My Tasks](https://studio-merveille-web-staging.rhelo-bible.workers.dev/waiting), group by project and save a view to pin it. In [Week planner](https://studio-merveille-web-staging.rhelo-bible.workers.dev/insights?view=PLANNER), choose a request and try another date. Use Appearance → Preview task completion for the flight effect. [Comparison and test evidence](docs/next-phase/evidence/precision.md)
+
 # Guided Studio workspace · 16 December 2026
 
 Open [Help & guides](https://studio-merveille-web-staging.rhelo-bible.workers.dev/help) and launch My Tasks. Try Next, Back and Escape. In Ask help, ask “How do I post without a project?” and follow the article. In Automations choose Studio examples → Site Handover → Use template to see the editable list. Saving and running are separate actions. See the [walkthrough and screenshots](docs/next-phase/evidence/guide-workspace.md) for the other changes and verification limits.

@@ -12,7 +12,7 @@
     "docs/remediation/manifest.json",
     "docs/implementation/manifest.json"
   ],
-  "status": "Studio tours, local Help answers, project planning and private routines verified locally and in the protected Studio preview. Original UAT unchanged. Team acceptance, production Free capacity and recovery remain open.",
+  "status": "Studio Create, Inbox triage, weekly plans, task views and motion verified locally and in the protected Studio preview. Original UAT unchanged. Team acceptance, production Free capacity and recovery remain open.",
   "constraints": {
     "cloudflarePlan": "free",
     "paidFallback": false,
@@ -395,6 +395,25 @@
     "evidence": [
       "docs/next-phase/evidence/guide-workspace.md",
       "docs/next-phase/evidence/guide-workspace/summary.json"
+    ]
+  },
+  "studioPlanningAndInbox": {
+    "date": "2026-12-16",
+    "branch": "codex/studio-workspace",
+    "sourceCommit": "1f7200d",
+    "previewDeployment": "b841a6e9-c974-422a-aabc-ef7094151919",
+    "preview": "https://studio-merveille-web-staging.rhelo-bible.workers.dev",
+    "originalUatUnchanged": true,
+    "implementation": "passed",
+    "localVerification": "TypeScript, 346 tests, 19 workerd groups, OpenNext, Wrangler dry run and 20 compiled groups passed.",
+    "hostedVerification": "20 Access redirects and an administrator Chrome walkthrough at 1470 × 801. No live task, assignment or announcement submitted.",
+    "teamAcceptance": "not-run",
+    "scheduledSharedExecutionEnabled": false,
+    "geminiEnabled": false,
+    "migration": "No schema changes",
+    "evidence": [
+      "docs/next-phase/evidence/precision.md",
+      "docs/next-phase/evidence/precision/summary.json"
     ]
   }
 }
