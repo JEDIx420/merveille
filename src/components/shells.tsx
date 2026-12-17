@@ -328,7 +328,10 @@ function Workspace({ children }: { children: React.ReactNode }) {
           {open && (
             <button
               className={styles.scrim}
-              onClick={() => setOpen(false)}
+              onClick={() => {
+                setOpen(false);
+                requestAnimationFrame(() => menu.current?.focus());
+              }}
               aria-label="Close navigation"
               tabIndex={-1}
             />

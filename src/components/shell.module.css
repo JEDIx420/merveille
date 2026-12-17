@@ -494,6 +494,7 @@
 }
 @media (max-width: 1023px) {
   .workspace {
+    --drawer-width: min(330px, 90vw);
     display: block;
   }
   .topbar {
@@ -502,25 +503,30 @@
   .sidebar {
     position: fixed;
     inset: 0 auto 0 0;
-    width: min(330px, 90vw);
+    width: var(--drawer-width);
     padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
     overscroll-behavior: contain;
     padding-inline-start: max(10px, env(safe-area-inset-left));
     visibility: hidden;
+    /* The moving panel must not intercept a quick tap on the dock. */
+    pointer-events: none;
     transform: translateX(-100%);
     transition:
       transform 190ms ease,
       visibility 190ms;
   }
   .open {
+    pointer-events: auto;
     visibility: visible;
     transform: none;
   }
   .scrim {
     display: block;
     position: fixed;
-    inset: 0;
-    width: 100%;
+    inset: 0 0 0 auto;
+    width: calc(100% - var(--drawer-width));
+    padding: 0;
+    box-shadow: -24px 0 0 var(--ui-overlay);
     z-index: 25;
     background: var(--ui-overlay);
   }

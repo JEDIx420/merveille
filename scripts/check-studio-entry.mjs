@@ -199,8 +199,19 @@ async function run(browserType, device, theme) {
           mimeType: "application/pdf",
           buffer: Buffer.from("%PDF-1.4"),
         });
-    await page.waitForLoadState("networkidle");
-    await page.goto("/projects");
+    // Project celebration reads run after the first idle period. Finish
+    // the read before replacing the document, including on slower phones.
+    const withCelebrationRead = async (action) => {
+      const [response] = await Promise.all([
+        page.waitForResponse(
+          (r) => new URL(r.url()).pathname === "/api/celebrations" && r.ok(),
+        ),
+        action(),
+      ]);
+      assert.equal(await response.finished(), null);
+    };
+    const visitProject = (url) => withCelebrationRead(() => page.goto(url));
+    await visitProject("/projects");
     const modes = page.locator('[aria-label="Project views"]');
     for (const mode of ["Board", "List", "Cards"]) {
       const tab = modes.getByRole("button", { name: mode, exact: true });
@@ -253,28 +264,31 @@ async function run(browserType, device, theme) {
     await button("Restore").tap();
     await page.getByText("Lead restored.").waitFor();
     await page.waitForLoadState("networkidle");
-    await page.goto(path + "overview");
+    await visitProject(path + "overview");
     await button("Archive project").tap();
     await page.locator("dialog textarea").fill("Test archive");
     await shot("archive");
-    await page.locator('dialog button[type="submit"]').tap();
+    // Closing a dialog schedules another read after the save.
+    await withCelebrationRead(() =>
+      page.locator('dialog button[type="submit"]').tap(),
+    );
     await button("Reopen project").waitFor();
     archived = false;
     await page.waitForLoadState("networkidle");
-    await page.goto(path + "permits");
+    await visitProject(path + "permits");
     await button("Edit entry").tap();
     await page.locator("#statusText").fill("Corrected entry");
     await upload();
     await button("Detach").waitFor();
     await shot("permit");
-    await button("Save correction").tap();
+    await withCelebrationRead(() => button("Save correction").tap());
     await page.locator("dialog[open]").waitFor({ state: "hidden" });
     assert.equal(records[0].replaces, observation.id);
     assert.deepEqual(records[0].files, [
       { fileId: "ready1", isClientShared: false },
     ]);
     await page.waitForLoadState("networkidle");
-    await page.goto(path + "drawings");
+    await visitProject(path + "drawings");
     await button("Open drawing Plan").evaluate((el) =>
       el.scrollIntoView({ block: "center" }),
     );
@@ -285,7 +299,7 @@ async function run(browserType, device, theme) {
     await shot("revision");
     assert.deepEqual(parts, [8, 8]);
     await page.waitForLoadState("networkidle");
-    await page.goto(path + "finance");
+    await visitProject(path + "finance");
     await button("Revise quotation").tap();
     assert.equal(
       await page.locator("dialog input").first().inputValue(),

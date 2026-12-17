@@ -76,6 +76,23 @@ async function check(engine) {
       assert.equal(drawer.includes("/people"), role === "ADMIN");
       await sidebar.locator('nav a[aria-current="page"]').tap();
       await sidebar.waitFor({ state: "hidden" });
+      // Both the exposed backdrop and the X must dismiss the drawer. A
+      // second tap while it slides away should land on the dock below.
+      for (const close of ["Close navigation", "Close menu"]) {
+        const destination = close === "Close navigation"
+          ? "/projects"
+          : staff ? "/overview" : "/notifications";
+        const target = shortcuts.locator('a[href="' + destination + '"]');
+        const box = await target.boundingBox();
+        assert.ok(box);
+        await button(page, "Open navigation").tap();
+        await button(page, close).tap();
+        await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+        await page.waitForURL(base + destination);
+        await shortcuts.locator('a[aria-current][href="' + destination + '"]').waitFor();
+        await sidebar.waitFor({ state: "hidden" });
+        assert.equal(new URL(page.url()).pathname, destination);
+      }
       await page.setViewportSize({ width: 1280, height: 800 });
       await sidebar.waitFor();
       assert.deepEqual(await hrefs(sidebar.locator("a")), drawer);
