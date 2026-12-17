@@ -1,11 +1,12 @@
 # Check the current phone build · 17 December 2026
 
-1. Open [Studio](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview?release=20261217-4) directly in Safari on iPhone or Chrome on Android. Use the email address on your invitation if asked to sign in.
-2. Tap ☰ and look above your account for **Studio · 2026.12.17.4**. If an older icon takes you to the separate team address, add Studio from this link using the steps below. Keep the old shortcut if you still need that environment.
+1. Open [Studio](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview?release=20261217-5) directly in Safari on iPhone or Chrome on Android. Use the email address on your invitation if asked to sign in.
+2. Tap ☰ and look above your account for **Studio · 2026.12.17.5**. If an older icon takes you to the separate team address, add Studio from this link using the steps below. Keep the old shortcut if you still need that environment.
 3. Switch between Home, My Tasks, Inbox, Projects and Search. In a project, try Overview and Tasks. Clients see only their permitted destinations.
 4. Keep the existing Studio app for normal updates. Close and reopen an older version once if needed. Studio checks again when you return, reconnect and every five minutes while open. A new build can load after eight idle seconds. If you see Reload, save your work first. Retry covers a connection failure. Continue securely returns you to your page after sign-in.
 5. If iPhone still shows a plain M and you want to replace it, open the link in Safari while signed in and use Share → Add to Home Screen. Check for the gold logo in the preview before you add it. Verify that the new shortcut opens Studio before removing the old one. You can keep the old icon if you prefer.
-6. For the team's workflow feedback, see [what to check in each area](docs/next-phase/evidence/studio-entry.md).
+6. Open Projects → Add project. Leave stages empty or choose Add stages → Add stage. The assigned manager can activate the project from Overview and add a plan later.
+7. On existing projects, Overview → Edit stages → Clear stages → Save stages clears an unused plan. Keep any stages with work, dates or history. See [the current Studio workflow](docs/next-phase/evidence/studio-direct.md). Older commercial instructions below apply only to earlier builds.
 
 # Add Studio to a phone · 16 December 2026
 
@@ -40,7 +41,7 @@ See [Studio PWA verification](docs/next-phase/evidence/studio-pwa.md) for browse
 
 1. Open [Work insights](https://studio-merveille-web-staging.rhelo-bible.workers.dev/insights). For a pending request you created, choose Follow up and check the manager and date. Close without sending. A project manager sees Review assignment. A confirmed task can be completed by the assignee or manager when prerequisites allow.
 2. In [Projects](https://studio-merveille-web-staging.rhelo-bible.workers.dev/projects), try Add category. Preview a color, close the editor and select the card to enter Tasks. Open Share with client to check who has access. Close without creating an invitation.
-3. In Add project choose Customize stages. Try Start from scratch and expand Suggested stages. Close to discard. On an existing project the manager finds Edit stages in Overview. Open Timeline → By stage to find tasks in each stage and any under No stage. Stage names can be visible to clients. Keep internal details in tasks.
+3. In Add project choose Add stages. Try adding your own or expand Suggested stages. Close to discard. On an existing project the manager finds Edit stages in Overview. Open Timeline → By stage to find tasks in each stage and any under No stage. Stage names can be visible to clients. Keep internal details in tasks.
 4. Use Tour or Ask help for guidance. See the [test record](docs/next-phase/evidence/studio-planning.md) for the isolated workflows and hosted review.
 
 # Review the Studio update · 16 December 2026

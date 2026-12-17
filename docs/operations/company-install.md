@@ -1,5 +1,7 @@
 # Install Merveille in Julia’s Cloudflare account
 
+**Studio 2026.12.17.5** · Start with the [reviewed Studio branch](https://github.com/JEDIx420/merveille/tree/codex/studio-workspace). Use `npm run build:company` below for optional stages, direct manager activation and local artwork. Regenerate the company configs so the notification Worker also omits invoice reminders. The preview uses its own icon host. Keep that host out of the company build. See [the transfer guide](company-transfer.md) before moving any records.
+
 **For the technical operator.** Use the reviewed application checkout and lockfile from the company’s private GitHub repository. Julia will use the portal in a browser after setup. Day one is for account setup and rehearsal. Day two is for a controlled cutover if the checks below pass. Keep the existing site available until the company verifies the replacement.
 
 **Choose the data path first.** A clean install starts with a fresh, empty company database. If the company needs existing records, agree on the migration, freeze window, file verification and recovery point before starting. Follow the [source and data transfer procedure](company-transfer.md). A Git clone transfers neither D1 rows nor R2 files. Never bootstrap an administrator on a restored database.
@@ -54,7 +56,7 @@ WEB=.private/company/web.wrangler.jsonc
 JOBS=.private/company/jobs.wrangler.jsonc
 npm run typecheck
 npm test
-npm run build:worker -- --config "$WEB"
+npm run build:company
 npx wrangler deploy --dry-run --config "$WEB"
 npx wrangler deploy --dry-run --config "$JOBS"
 npx wrangler d1 migrations apply DB --local --config "$WEB" --persist-to .private/company/rehearsal

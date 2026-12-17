@@ -180,6 +180,8 @@ export function companyConfigs(c) {
     "jobs.wrangler.jsonc": {
       ...common,
       name: n.jobs,
+      // Match the Studio web build so the company scanner skips invoice reminders.
+      define: { "process.env.NEXT_PUBLIC_STUDIO_DELIVERY": '"direct"' },
       main: "../../workers/jobs/index.ts",
       vars: admission,
       queues: {

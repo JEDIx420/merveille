@@ -1,5 +1,7 @@
 # Merveille Designs repository instructions
 
+**17 December 2026** · [Studio 2026.12.17.5](docs/next-phase/evidence/studio-direct.md) supersedes older commercial requirements for Studio. Preserve historical records. The assigned manager activates directly, and project stages are optional. Use `codex/studio-workspace` and the company installation guide for transfers.
+
 Latest accepted addition: [expressive studio workspace and bounded automation drafts](docs/design/studio-workspace.md). Keep its live-execution/provider gates separate from implementation and the existing team UAT deployment.
 
 Latest accepted amendment: [simple project workspace](docs/design/simple-workspace.md). It supersedes voice entry and conflicting daily navigation requirements below. Voice is retired, not a pending activation gate. Preserve the specialist/history workflows behind secondary navigation.

@@ -1,5 +1,7 @@
 # Merveille next phase — implementation work order
 
+**17 December 2026** · [Studio 2026.12.17.5](evidence/studio-direct.md) supersedes older commercial requirements for Studio. Preserve historical records. The assigned manager activates directly, and project stages are optional. Use `codex/studio-workspace` and the company installation guide for transfers.
+
 **16 December 2026** · Use the reviewed Studio release on `codex/studio-workspace`. See [release checks](../next-phase/evidence/company-handoff.md), [company setup](../operations/company-install.md) and [private repository and data transfer](../operations/company-transfer.md). Use the generated company configs for a new account. The original deployment targets belong to the existing installation.
 
 Latest accepted amendment: [simple project workspace](../design/simple-workspace.md). It supersedes voice entry and conflicting daily navigation requirements below. Voice is retired, not a pending activation gate. Preserve the specialist/history workflows behind secondary navigation.

@@ -70,6 +70,7 @@ describe("standalone company configs", () => {
       { binding: "PROJECT_FILES", bucket_name: "example-company-files" },
       { binding: "BACKUP_FILES", bucket_name: "example-company-backups" },
     ]);
+    expect(jobs.define["process.env.NEXT_PUBLIC_STUDIO_DELIVERY"]).toBe('"direct"');
     expect(jobs.workers_dev).toBe(false);
     expect(jobs).not.toHaveProperty("routes");
     expect(jobs.triggers.crons).toEqual(["*/15 * * * *"]);

@@ -1,6 +1,10 @@
+# Studio delivery · 17 December 2026
+
+[Studio 2026.12.17.5](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview?release=20261217-5) runs `3415c21` with optional stages and direct manager activation. Commercial workflows are retired in Studio. Existing records and the separate team deployment were preserved. See [checks and remaining gates](docs/next-phase/evidence/studio-direct.md), [company installation](docs/operations/company-install.md) and [data transfer](docs/operations/company-transfer.md).
+
 # Installed Studio and team workflows · 17 December 2026
 
-[Protected Studio](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview?release=20261217-4) runs `65a21f5`. Check the menu for **Studio · 2026.12.17.4**. The installed app can refresh safely when you return. This release includes the icon and project view fixes, quick navigation, enquiry retry, lead Trash, quotation revisions, permit and drawing uploads, and archive controls. The original team deployment is unchanged. See the [issue-by-issue review](docs/next-phase/evidence/studio-entry.md) and [phone steps](walkthrough.md). Physical installation, team acceptance, sustained capacity and populated recovery remain open.
+[Protected Studio](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview?release=20261217-4) previously ran `65a21f5`. Check the menu for **Studio · 2026.12.17.4**. The installed app can refresh safely when you return. This release includes the icon and project view fixes, quick navigation, enquiry retry, lead Trash, quotation revisions, permit and drawing uploads, and archive controls. The original team deployment is unchanged. See the [issue-by-issue review](docs/next-phase/evidence/studio-entry.md) and [phone steps](walkthrough.md). Physical installation, team acceptance, sustained capacity and populated recovery remain open.
 
 # Studio launch recovery · 17 December 2026
 

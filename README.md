@@ -1,5 +1,7 @@
 # Merveille Designs
 
+**17 December 2026** · [Studio 2026.12.17.5](docs/next-phase/evidence/studio-direct.md) supersedes older commercial requirements for Studio. Preserve historical records. The assigned manager activates directly, and project stages are optional. Use `codex/studio-workspace` and the company installation guide for transfers.
+
 **16 December 2026** · Use the reviewed Studio release on `codex/studio-workspace`. See [release checks](docs/next-phase/evidence/company-handoff.md), [company setup](docs/operations/company-install.md) and [private repository and data transfer](docs/operations/company-transfer.md). Use the generated company configs for a new account. The original deployment targets belong to the existing installation.
 
 <img src="assets/brand/merveille-designs-logo.png" alt="Merveille Designs existing company logo" width="80">

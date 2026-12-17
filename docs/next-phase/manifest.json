@@ -12,7 +12,7 @@
     "docs/remediation/manifest.json",
     "docs/implementation/manifest.json"
   ],
-  "status": "Studio automatic updates, mobile project views and team workflow fixes are live on the protected preview. Physical-device and multi-person acceptance remain open.",
+  "status": "Studio 2026.12.17.5 is live with optional project stages and direct manager activation. Commercial workflows are retired in Studio with history preserved. Physical-device and multi-person acceptance remain open.",
   "constraints": {
     "cloudflarePlan": "free",
     "paidFallback": false,
@@ -546,5 +546,28 @@
     "evidence": [
       "docs/next-phase/evidence/studio-entry.md"
     ]
+  },
+  "studioDirect": {
+    "date": "2026-12-17",
+    "branch": "codex/studio-workspace",
+    "sourceCommit": "3415c21",
+    "previewDeployment": "8d0f832e-db36-4095-bd56-50570731f207",
+    "preview": "https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview?release=20261217-5",
+    "release": "2026.12.17.5",
+    "originalUatUnchanged": true,
+    "implementation": "passed",
+    "onlineOnly": true,
+    "localVerification": "429 tests, 21 baseline and six direct workerd checks, 152 mobile route checks, three PWA runs, 26 launch and 58 loading checks, three browser delivery journeys",
+    "hostedVerification": "32 Access redirects, authenticated release and blank stages, unsaved custom stage, menu and old finance redirect",
+    "physicalDeviceVerification": "not-run",
+    "teamAcceptance": "not-run",
+    "scheduledSharedExecutionEnabled": false,
+    "geminiEnabled": false,
+    "evidence": [
+      "docs/next-phase/evidence/studio-direct.md"
+    ],
+    "commercialWorkflows": false,
+    "preserveHistory": true,
+    "defaultStages": []
   }
 }
