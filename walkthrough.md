@@ -1,9 +1,11 @@
 # Check the current phone build · 17 December 2026
 
-1. Open [Studio](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview?release=20261217-1) directly in Safari on iPhone or Chrome on Android. Use the email address on your invitation if asked to sign in.
-2. Tap ☰ and look above your account for **Studio · 2026.12.17.1**. If an older icon takes you to the separate team address, add Studio from this link using the steps below. Keep the old shortcut if you still need that environment.
+1. Open [Studio](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview?release=20261217-4) directly in Safari on iPhone or Chrome on Android. Use the email address on your invitation if asked to sign in.
+2. Tap ☰ and look above your account for **Studio · 2026.12.17.4**. If an older icon takes you to the separate team address, add Studio from this link using the steps below. Keep the old shortcut if you still need that environment.
 3. Switch between Home, My Tasks, Inbox, Projects and Search. In a project, try Overview and Tasks. Clients see only their permitted destinations.
-4. Leave Studio in the background for at least one minute and reopen it. A temporary connection failure offers Retry. If a new version is available, save edits before choosing Reload. If sign-in has expired, Continue securely returns you to your page.
+4. Keep the existing Studio app for normal updates. Close and reopen an older version once if needed. Studio checks again when you return, reconnect and every five minutes while open. A new build can load after eight idle seconds. If you see Reload, save your work first. Retry covers a connection failure. Continue securely returns you to your page after sign-in.
+5. If iPhone still shows a plain M and you want to replace it, open the link in Safari while signed in and use Share → Add to Home Screen. Check for the gold logo in the preview before you add it. Verify that the new shortcut opens Studio before removing the old one. You can keep the old icon if you prefer.
+6. For the team's workflow feedback, see [what to check in each area](docs/next-phase/evidence/studio-entry.md).
 
 # Add Studio to a phone · 16 December 2026
 

@@ -12,7 +12,7 @@
     "docs/remediation/manifest.json",
     "docs/implementation/manifest.json"
   ],
-  "status": "Studio launch recovery is live on the protected preview. Compiled phone profiles and signed-in Chrome checked launch and navigation. Physical-device and multi-person acceptance remain open.",
+  "status": "Studio automatic updates, mobile project views and team workflow fixes are live on the protected preview. Physical-device and multi-person acceptance remain open.",
   "constraints": {
     "cloudflarePlan": "free",
     "paidFallback": false,
@@ -525,6 +525,26 @@
     "geminiEnabled": false,
     "evidence": [
       "docs/next-phase/evidence/studio-launch.md"
+    ]
+  },
+  "studioEntry": {
+    "date": "2026-12-17",
+    "branch": "codex/studio-workspace",
+    "sourceCommit": "65a21f5",
+    "previewDeployment": "c72d68b8-a7b7-4868-bbf0-1139fee35719",
+    "preview": "https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview?release=20261217-4",
+    "release": "2026.12.17.4",
+    "originalUatUnchanged": true,
+    "implementation": "passed",
+    "onlineOnly": true,
+    "localVerification": "426 tests, 21 workerd checks, 26 launch and session cases, 58 loading checks, 152 phone routes, 180 touch screens, three PWA runs, five mobile role layouts and team workflow exercises with fictional records.",
+    "hostedVerification": "32 Access redirects. Signed-in Chrome confirmed launch and rapid navigation at 390 and 412 px, the release label, installation guide and fit of all three project view controls.",
+    "physicalDeviceVerification": "not-run",
+    "teamAcceptance": "not-run",
+    "scheduledSharedExecutionEnabled": false,
+    "geminiEnabled": false,
+    "evidence": [
+      "docs/next-phase/evidence/studio-entry.md"
     ]
   }
 }

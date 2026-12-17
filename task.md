@@ -1,6 +1,10 @@
+# Installed Studio and team workflows · 17 December 2026
+
+[Protected Studio](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview?release=20261217-4) runs `65a21f5`. Check the menu for **Studio · 2026.12.17.4**. The installed app can refresh safely when you return. This release includes the icon and project view fixes, quick navigation, enquiry retry, lead Trash, quotation revisions, permit and drawing uploads, and archive controls. The original team deployment is unchanged. See the [issue-by-issue review](docs/next-phase/evidence/studio-entry.md) and [phone steps](walkthrough.md). Physical installation, team acceptance, sustained capacity and populated recovery remain open.
+
 # Studio launch recovery · 17 December 2026
 
-[Protected Studio](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview?release=20261217-1) runs `c43432b`. Open the menu to verify **Studio · 2026.12.17.1** above the account. The original team deployment is unchanged. Interrupted starts and transient session reads recover automatically within bounded retries. Reopening can recheck permissions and offer a newer build without discarding drafts. [Launch evidence and remaining device checks](docs/next-phase/evidence/studio-launch.md).
+[Protected Studio](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview?release=20261217-1) previously ran `c43432b`. Its menu showed **Studio · 2026.12.17.1** above the account. The original team deployment is unchanged. Interrupted starts and transient session reads recover automatically within bounded retries. Reopening can recheck permissions and offer a newer build without discarding drafts. [Launch evidence and remaining device checks](docs/next-phase/evidence/studio-launch.md).
 
 # Installable Studio · 16 December 2026
 
