@@ -43,26 +43,48 @@ async function run(engine, device) {
       assert.deepEqual(errors, []);
     });
 
-    for (const fault of ["failed", "hung", "persistent"]) {
+    await test("dropped project screen on dock navigation", async page => {
+      let documents = 0, failures = 0;
+      page.on("request", req => { if (req.isNavigationRequest()) documents++; });
+      await page.goto("/overview");
+      await home(page);
+      await page.route("**/_next/static/chunks/**", route => {
+        const file = decodeURIComponent(new URL(route.request().url()).pathname);
+        if (!failures && file.includes("/(portal)/projects/page-")) {
+          failures++;
+          return route.abort();
+        }
+        return route.fallback();
+      });
+      const dock = page.getByRole("navigation", { name: "Quick access" });
+      await link(dock, "Projects").tap();
+      await page.waitForURL("**/projects");
+      await button(page, "Board").waitFor();
+      assert.equal(failures, 1);
+      assert.equal(documents, 2);
+      assert.equal(page.url(), baseURL + "/projects");
+    });
+
+    for (const fault of ["failed", "hung", "twice", "persistent"]) {
       await test("startup script " + fault, async page => {
         let scripts = 0, manual = false, pages = 0;
         page.on("request", req => { if (req.isNavigationRequest()) pages++; });
         await page.route("**/_next/static/chunks/main-app-*.js", route => {
           scripts++;
           if (scripts === 1 && fault === "hung") return;
-          if (scripts === 1 || (!manual && fault === "persistent")) return route.abort();
+          if (scripts === 1 || (fault === "twice" && scripts === 2) || (!manual && fault === "persistent")) return route.abort();
           return route.continue();
         });
         await page.goto("/overview?launch=test", { waitUntil: "commit" });
         if (fault === "persistent") {
           const retry = link(page, "Try again");
           await retry.waitFor();
-          assert.equal(pages, 2);
+          assert.equal(pages, 3);
           manual = true;
           await retry.tap();
         }
         await home(page);
-        assert.equal(pages, manual ? 3 : 2);
+        assert.equal(pages, manual ? 4 : fault === "twice" ? 3 : 2);
         assert.equal(scripts, pages);
         assert.equal(page.url(), baseURL + "/overview?launch=test");
         assert.equal(await page.evaluate(() => sessionStorage.getItem("studio:launch-retry")), null);

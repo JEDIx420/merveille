@@ -3,7 +3,7 @@
 // placeholder can trigger recovery, never an editor or invitation form.
 export const launchGuard = `(() => {
   const key = "studio:launch-retry";
-  let timer, stopped = false;
+  let timer, stopped = false, scriptFailed = false;
   function stop() {
     stopped = true;
     clearTimeout(timer);
@@ -25,8 +25,11 @@ export const launchGuard = `(() => {
     }
     // Never loop if scripts remain blocked or storage isn't available.
     try {
-      if (!sessionStorage.getItem(key)) {
-        sessionStorage.setItem(key, "1");
+      const attempts = Number(sessionStorage.getItem(key));
+      // A brief disruption can affect both the launch and its first retry.
+      // Give explicit script failures one longer backoff. Stalls retry once.
+      if (attempts === 0 || (attempts === 1 && scriptFailed)) {
+        sessionStorage.setItem(key, String(attempts + 1));
         stop();
         location.reload();
         return;
@@ -39,7 +42,10 @@ export const launchGuard = `(() => {
     if (el && el.tagName === "SCRIPT" && el.src &&
         el.src.startsWith(location.origin + "/_next/static/chunks/")) {
       clearTimeout(timer);
-      timer = setTimeout(recover, 1200);
+      scriptFailed = true;
+      let delay = 1200;
+      try { if (sessionStorage.getItem(key)) delay = 4000; } catch {}
+      timer = setTimeout(recover, delay);
     }
   }
   window.addEventListener("studio:mounted", mounted, {once:true});
