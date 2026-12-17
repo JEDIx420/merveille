@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { launchGuard } from "./launch-guard";
 import { ExperienceProvider } from "@/components/experience/provider";
 import { StudioAppProvider } from "@/components/studio-app";
 import { SessionProvider } from "@/components/session";
@@ -23,6 +24,7 @@ export default function RootLayout({
   return (
     <html lang="en" data-theme="dark" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: launchGuard }} />
         {/* Cloudflare Access requires the session cookie on the manifest request. */}
         <link rel="manifest" href="/studio.webmanifest" crossOrigin="use-credentials" />
         <link rel="preload" href="/fonts/InterVariable.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />

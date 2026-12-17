@@ -2,17 +2,22 @@
 import { createContext, useContext, useEffect, useState, useRef, useCallback } from "react";
 import type { UserPrincipal } from "@/server/auth/principal";
 import { createWorkspaceReader, readWorkspaceJSON } from "./workspace-read";
+import { readSession, type SessionIssue } from "./session-read";
+import { STUDIO_RELEASE } from "@/shared/studio-release";
+
 const Context = createContext<{
   principal: UserPrincipal | null;
   loading: boolean;
-  error: string;
+  issue?: SessionIssue;
+  updateAvailable: boolean;
   refresh: () => Promise<void>;
   readWorkspace: (url: string, signal?: AbortSignal) => Promise<any>;
-}>({ principal: null, loading: true, error: "", refresh: async () => {}, readWorkspace: (url, signal) => readWorkspaceJSON(url, signal) });
+}>({ principal: null, loading: true, updateAvailable: false, refresh: async () => {}, readWorkspace: (url, signal) => readWorkspaceJSON(url, signal) });
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [principal, setPrincipal] = useState<UserPrincipal | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [issue, setIssue] = useState<SessionIssue>();
+  const [updateAvailable, setUpdateAvailable] = useState(false);
   const [reader] = useState(() => createWorkspaceReader());
   const current = useRef<AbortController | null>(null);
   const readWorkspace = useCallback((url: string, signal?: AbortSignal) => {
@@ -24,31 +29,52 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const controller = new AbortController();
     current.current = controller;
     reader.clear();
-    try {
-      const d = await readWorkspaceJSON("/api/session", controller.signal);
-      if (controller.signal.aborted) return;
-      setPrincipal(d.principal);
-      setError("");
-    } catch (e: any) {
-      if (controller.signal.aborted) return;
-      setPrincipal(null);
-      setError(e.message);
-    } finally {
-      if (!controller.signal.aborted) setLoading(false);
+    const result = await readSession(controller.signal);
+    if (controller.signal.aborted) return;
+    current.current = null;
+    // A broken connection must not throw away a form in an open workspace.
+    // A denied session must always remove the previous person's workspace.
+    if (result.issue !== "connection") {
+      setPrincipal(known =>
+        JSON.stringify(known) === JSON.stringify(result.principal) ? known : result.principal
+      );
+      setUpdateAvailable(!!result.release && result.release !== STUDIO_RELEASE);
     }
+    setIssue(result.issue);
+    setLoading(false);
   }, [reader]);
   useEffect(() => {
     void refresh();
+    let hiddenAt = 0;
     const changed = () => reader.clear();
+    const resume = () => {
+      if (navigator.onLine && !current.current) void refresh();
+    };
+    const visible = () => {
+      if (document.hidden) hiddenAt = Date.now();
+      else if (hiddenAt) {
+        if (Date.now() - hiddenAt >= 60_000) resume();
+        hiddenAt = 0;
+      }
+    };
+    const restored = (event: PageTransitionEvent) => {
+      if (event.persisted) resume();
+    };
     window.addEventListener("workspace:changed", changed, true);
+    window.addEventListener("online", resume);
+    document.addEventListener("visibilitychange", visible);
+    window.addEventListener("pageshow", restored);
     return () => {
       current.current?.abort();
       reader.clear();
       window.removeEventListener("workspace:changed", changed, true);
+      window.removeEventListener("online", resume);
+      document.removeEventListener("visibilitychange", visible);
+      window.removeEventListener("pageshow", restored);
     };
   }, [refresh, reader]);
   return (
-    <Context.Provider value={{ principal, loading, error, refresh, readWorkspace }}>
+    <Context.Provider value={{ principal, loading, issue, updateAvailable, refresh, readWorkspace }}>
       {children}
     </Context.Provider>
   );

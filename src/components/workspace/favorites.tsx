@@ -39,7 +39,7 @@ export function FavoriteProjects() {
     <nav aria-label="Favorite projects" className={styles.favorites}>
       <small>Favorites</small>
       {projects.map((p) => (
-        <Link
+        <Link prefetch={false}
           key={p.id}
           href={`/projects/${p.id}/${internal(p.id) ? "tasks" : "overview"}`}
         >

@@ -26,6 +26,7 @@
     "test:http": "node scripts/check-private-http.mjs",
     "test:mobile:browser": "node scripts/check-mobile-shell.mjs && node scripts/check-mobile.mjs",
     "test:pwa:browser": "node scripts/check-pwa.mjs",
+    "test:launch:browser": "node scripts/check-launch-recovery.mjs",
     "test:refresh:browser": "node scripts/check-studio-refresh.mjs",
     "test:studio:browser": "node scripts/check-studio-workspace.mjs",
     "test:task:browser": "node scripts/check-task-journey.mjs",

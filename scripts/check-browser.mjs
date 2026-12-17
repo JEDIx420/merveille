@@ -1,12 +1,15 @@
 import { chooseOption } from "./studio-picker.mjs";
-import { chromium } from "playwright";
+import { chromium, webkit, devices } from "playwright";
 import fs from "node:fs";
 const out = process.env.BROWSER_OUTPUT || new URL("../docs/evidence/remediation/ui", import.meta.url)
   .pathname + (process.env.BROWSER_THEME ? "/experience-"+process.env.BROWSER_THEME : "");
 const base = process.env.BASE_URL || "http://localhost:3021";
 if (!/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(base)) throw new Error("Browser fixtures require localhost");
 fs.mkdirSync(out, { recursive: true });
-const browser = await chromium.launch({ headless: true });
+const phone = process.env.BROWSER_PHONE;
+if (phone && !["iphone", "android"].includes(phone)) throw new Error("Use iphone or android");
+const profile = phone && devices[phone === "iphone" ? "iPhone 13" : "Pixel 7"];
+const browser = await (phone === "iphone" ? webkit : chromium).launch({ headless: true });
 const actions = [];
 const project = {
   id: "prj_review",
@@ -88,7 +91,7 @@ let mode = "manager",
   interrupt = false,
   failSettlementOnce = false,
   longFilename=false;
-const page = await browser.newPage();
+const page = await browser.newPage(profile ? { ...profile, serviceWorkers: "block" } : {});
 let appearance={theme:process.env.BROWSER_THEME||'dark',celebrations:'full'};
 let celebrationEvents=[];const claimedCelebrations=new Set();
 await page.addInitScript(v=>localStorage.setItem('merveille-appearance',JSON.stringify(v)),appearance);
@@ -108,6 +111,9 @@ async function visit(url) {
     { timeout: 10000 },
   );
   await page.evaluate(() => document.fonts.ready);
+  // A full document navigation tears down any in-flight reads. Finish
+  // the current route before auditing the next, including slower WebKit.
+  if (profile) await page.waitForLoadState("networkidle");
 }
 async function buttonContrast(selector='body') {
   return page.locator(selector).evaluate(root=>{
@@ -428,7 +434,7 @@ await page.route("**/api/**", async (route) => {
   });
 });
 const results = [];
-for (const size of process.env.BROWSER_SCOPE === "actions"
+for (const size of profile ? [profile.viewport] : process.env.BROWSER_SCOPE === "actions"
   ? []
   : [
       { width: 1440, height: 900 },
@@ -564,6 +570,10 @@ for (const size of process.env.BROWSER_SCOPE === "actions"
   }
   mode = "manager";
 }
+// Phone mode audits the route matrix. The following desktop actions
+// switch viewport several times and are covered by the default run.
+if (!profile) await desktopActions();
+async function desktopActions() {
 await page.setViewportSize({ width: 1440, height: 900 });
 mode = "admin";
 await visit(base + "/people/review_manager");
@@ -882,6 +892,7 @@ await page.getByRole('dialog',{name:'Report external payment',exact:true}).waitF
 results.push({case:'payment dialog buttons contrast',contrastFailures:await buttonContrast('dialog')});
 await page.screenshot({path:out+'/payment-buttons.png',fullPage:true,animations:'disabled'});
 await page.getByRole('button',{name:'Cancel',exact:true}).click();
+}
 fs.writeFileSync(
   out + (process.env.BROWSER_SCOPE === "actions" ? "/browser-results-actions.json" : "/browser-results.json"),
   JSON.stringify(

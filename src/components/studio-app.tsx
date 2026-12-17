@@ -2,6 +2,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { Download, Share, WifiOff } from "lucide-react";
 import { Button, Dialog } from "./ui";
+import { useSession } from "./session";
 import styles from "./studio-app.module.css";
 
 type InstallPrompt = Event & {
@@ -11,6 +12,7 @@ type InstallPrompt = Event & {
 const AppContext = createContext({ installed: false, open: () => {} });
 
 export function StudioAppProvider({ children }: { children: React.ReactNode }) {
+  const { principal, issue, refresh, updateAvailable } = useSession();
   const [prompt, setPrompt] = useState<InstallPrompt | null>(null);
   const [installed, setInstalled] = useState(false);
   const [show, setShow] = useState(false);
@@ -71,6 +73,15 @@ export function StudioAppProvider({ children }: { children: React.ReactNode }) {
       {offline && <div className={styles.offline} role="status">
         <WifiOff size={17} aria-hidden /> Offline · Reconnect before saving
       </div>}
+      {!offline && principal && (issue === "connection" || updateAvailable) && (
+        <div className={styles.retry} role="status">
+          {issue === "connection" ? (
+            <>Connection interrupted <button onClick={() => void refresh()}>Retry</button></>
+          ) : (
+            <>Studio update ready. Save your work first. <button onClick={() => location.reload()}>Reload</button></>
+          )}
+        </div>
+      )}
       {show && !installed && (
         <Dialog title="Install Merveille" onClose={() => setShow(false)} className={styles.sheet}>
           <div className={styles.guide}>

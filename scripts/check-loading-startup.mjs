@@ -124,14 +124,19 @@ try {
   try {
     timeout.controller.block.tasks=false;timeout.controller.block.projects=false;timeout.controller.block.progress=false;
     await timeout.page.goto(base+"/overview");await timeout.page.locator('[data-workspace-skeleton="true"]').waitFor();
-    await timeout.page.clock.fastForward(15050);
+    await timeout.page.waitForFunction(() => document.readyState === "complete");
+    const retry = timeout.page.waitForRequest("**/api/session");
+    await timeout.page.clock.fastForward(5600);
+    await timeout.page.clock.fastForward(500);
+    await retry;
+    await timeout.page.clock.fastForward(9100);
     await timeout.page.getByRole("button",{name:"Try loading again",exact:true}).waitFor();
     check("An unresponsive session becomes a bounded retry state",await timeout.page.locator('[data-workspace-skeleton="true"]').count()===0 && await timeout.page.getByText(/Loading took longer than expected/).isVisible());
     timeout.controller.block.session=false;
     await timeout.page.getByRole("button",{name:"Try loading again",exact:true}).click();
     await timeout.page.getByRole("heading",{name:"Hello, Fictional",exact:true}).waitFor();
     await timeout.page.getByRole("button",{name:item.title,exact:true}).first().waitFor();
-    check("Retry reloads the real session and reaches working content",timeout.requests.session===2);
+    check("One automatic retry, then a manual retry reaches working content",timeout.requests.session===3);
   } finally { await timeout.controller.cleanup();await timeout.context.close(); }
   check("No browser JavaScript errors during delayed, reduced-motion or retry journeys",errors.length===0);
   console.log(JSON.stringify({passed:results.length,failures:0,backend:"localhost-only fictional API fixtures; compiled Worker UI and actual session/read coalescer"}));

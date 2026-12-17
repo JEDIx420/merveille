@@ -1,5 +1,17 @@
 // Studio is online-only. Never store a response or retry a write. Only handle
 // failed document navigations so a cold launch has a usable recovery screen.
+async function openDocument(request) {
+  // A Wi-Fi handoff can stall before any page script is available. Bound
+  // time to headers only, leaving the streamed document free to finish.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 18000);
+  try {
+    return await fetch(request, {signal: controller.signal});
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET" || request.mode !== "navigate" ||
@@ -7,7 +19,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin ||
       /^\/(?:api|cdn-cgi|_next|auth)(?:\/|$)/.test(url.pathname)) return;
-  event.respondWith(fetch(request).catch(() => new Response(
+  event.respondWith(openDocument(request).catch(() => new Response(
     `<!doctype html><html lang="en"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Reconnect to Merveille</title>
@@ -18,7 +30,7 @@ self.addEventListener("fetch", (event) => {
     </style></head><body><main><small>Merveille Studio</small><h1>Waiting for a connection</h1>
     <p>Check your internet connection to open your workspace. Studio will try again when you reconnect.</p>
     <button>Try again</button></main>
-    <script>document.querySelector('button').onclick=()=>location.reload();window.addEventListener('online',()=>location.reload(),{once:true})</script>
+    <script>document.querySelector('button').onclick=()=>location.reload();window.addEventListener('online',()=>setTimeout(()=>location.reload(),350),{once:true})</script>
     </body></html>`,
     { status: 503, headers: {
       "Content-Type": "text/html; charset=utf-8",

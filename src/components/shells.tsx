@@ -36,6 +36,7 @@ import {
   Check,
   Search,
 } from "lucide-react";
+import { STUDIO_RELEASE } from "@/shared/studio-release";
 import { BRAND_CONFIG } from "@/shared/config";
 import { hasCapability } from "@/server/auth/principal";
 import { useSession } from "./session";
@@ -43,6 +44,7 @@ import {
   Button,
   LoadingState,
   WorkspaceSkeleton,
+  LaunchRecovery,
   ErrorState,
   FeedbackProvider,
   Badge,
@@ -96,8 +98,21 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
   );
 }
 export function AppShell({ children }: { children: React.ReactNode }) {
+  const { principal } = useSession();
+  // A resumed standalone window might now belong to a different identity
+  // or have different grants. Discard the old UI before showing that scope.
+  const scope = principal && JSON.stringify([
+    principal.orgId, principal.id, principal.roles, principal.intakeAccess, principal.projectMemberships,
+  ]);
+  return <Workspace key={scope}>{children}</Workspace>;
+}
+
+function Workspace({ children }: { children: React.ReactNode }) {
   const path = usePathname();
-  const { principal, loading, error, refresh } = useSession();
+  const { principal, loading, issue, refresh } = useSession();
+  useEffect(() => {
+    window.dispatchEvent(new Event("studio:mounted"));
+  }, []);
   const [open, setOpen] = useState(false);
   const guidePath = useRef(path);
   const [guide, setGuide] = useState<"ask" | "tour" | null>(null);
@@ -169,37 +184,53 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [open]);
   if (loading)
     return (
-      <WorkspaceSkeleton
-        variant={
-          path === "/overview"
-            ? "dashboard"
-            : path === "/notifications"
-              ? "inbox"
-              : path.startsWith("/projects/")
-                ? "project"
-                : "list"
-        }
-      />
+      <>
+        <LaunchRecovery />
+        <WorkspaceSkeleton
+          variant={
+            path === "/overview"
+              ? "dashboard"
+              : path === "/notifications"
+                ? "inbox"
+                : path.startsWith("/projects/")
+                  ? "project"
+                  : "list"
+          }
+        />
+      </>
     );
-  if (!principal)
+  if (!principal) {
+    const blocked = issue === "disabled" || issue === "unregistered";
+    // This state only renders after the client session check. Keep deep
+    // links local and do not copy invitation fragments into a query string.
+    const destination = encodeURIComponent(location.pathname + location.search);
     return (
       <AuthShell>
-        <h1>Sign in to continue</h1>
-        <p>
-          Your session is unavailable or has expired. Sign in with your invited
-          email account.
-        </p>
-        <a className="btn-primary" href="/api/auth/login?returnTo=/overview">
-          Continue securely
-        </a>
-        {error && !/session|Unauthorized/i.test(error) && <p>{error}</p>}
-        {error && (
-          <Button secondary onClick={() => void refresh()}>
-            Try loading again
-          </Button>
+        {issue === "connection" ? (
+          <>
+            <h1>Couldn’t connect to Studio</h1>
+            <p>Loading took longer than expected. Check your connection. We’ll try again when you’re back online.</p>
+            <Button onClick={() => void refresh()}>Try loading again</Button>
+          </>
+        ) : blocked ? (
+          <>
+            <h1>{issue === "disabled" ? "Access is disabled" : "Invitation required"}</h1>
+            <p>{issue === "disabled" ? "Contact your workspace administrator to restore access." :
+              "Open your invitation link using the email address it was sent to. If you need a new link, ask your workspace administrator."}</p>
+            <a className="btn-primary auth-action" href="/api/auth/logout">Sign out</a>
+          </>
+        ) : (
+          <>
+            <h1>Sign in to continue</h1>
+            <p>Use the email address on your invitation. You’ll return to this page after sign-in.</p>
+            <a className="btn-primary auth-action" href={"/api/auth/login?returnTo=" + destination}>
+              Continue securely
+            </a>
+          </>
         )}
       </AuthShell>
     );
+  }
   const roles = principal.roles || [];
   const internal =
     roles.some((r) => ["ADMIN", "OWNER"].includes(r)) ||
@@ -253,10 +284,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (path === "/waiting/automations") return href === "/automations";
     return path === href || path.startsWith(href + "/");
   }
+  // A closed drawer should not fetch every destination on mobile launch.
   function sidebarLink(item: SidebarLink) {
     const [href, label, Icon] = item;
     return (
-      <Link key={href} href={href} aria-current={isCurrent(item) ? "page" : undefined}>
+      <Link key={href} href={href} prefetch={false} aria-current={isCurrent(item) ? "page" : undefined}>
         <Icon aria-hidden="true" />
         {label}
       </Link>
@@ -312,7 +344,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             <div className={styles.brandRow}>
               <Link
-                href={internal ? "/overview" : "/projects"}
+                href={internal ? "/overview" : "/projects"} prefetch={false}
                 className={styles.identity}
               >
                 <Brand />
@@ -357,7 +389,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             )}
             <FavoriteProjects />
             <Link
-              href="/help"
+              href="/help" prefetch={false}
               className={styles.helpLink}
               aria-current={path === "/help" ? "page" : undefined}
             >
@@ -365,9 +397,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               Help & guides
             </Link>
             <InstallStudio className={styles.installLink} />
+            <small className={styles.build}>Studio · {STUDIO_RELEASE}</small>
             <div className={styles.account}>
               <Link
-                href="/profile"
+                href="/profile" prefetch={false}
                 aria-current={path === "/profile" ? "page" : undefined}
                 title={principal.email}
               >
@@ -398,7 +431,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 className={styles.mobileBrand}
                 aria-label="Merveille Designs"
-                href={internal ? "/overview" : "/projects"}
+                href={internal ? "/overview" : "/projects"} prefetch={false}
               >
                 <img src={BRAND_CONFIG.logoPath} width={34} height={34} alt="" />
                 <span>Merveille</span>
@@ -677,10 +710,13 @@ export function ProjectShell({
         )}
         <nav className={`${styles.projectNav} ${cover.sections}`} aria-label="Project sections">
           <div className={styles.projectTabs} ref={tabs}>
+            {/* Measuring the tab strip briefly exposes even off-screen links.
+                Load only the selected section on constrained connections. */}
             {sections
               .filter(([slug]) => primary.includes(slug))
               .map(([slug, label]) => (
                 <Link
+                  prefetch={false}
                   href={`/projects/${projectId}/${slug}`}
                   key={slug}
                   data-section={slug}
@@ -718,6 +754,7 @@ export function ProjectShell({
                     return (
                       <Popover.Close asChild key={slug}>
                         <Link
+                          prefetch={false}
                           aria-current={current ? "page" : undefined}
                           href={`/projects/${projectId}/${slug}`}
                         >

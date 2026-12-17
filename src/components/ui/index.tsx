@@ -9,7 +9,7 @@ import React, {
 } from "react";
 import styles from "./ui.module.css";
 import { Skeleton, type SkeletonVariant } from "./skeleton";
-export { Skeleton, WorkspaceSkeleton } from "./skeleton";
+export { Skeleton, WorkspaceSkeleton, LaunchRecovery } from "./skeleton";
 export { styles as ui };
 export function PageHeader({
   title,
