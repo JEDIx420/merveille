@@ -372,22 +372,6 @@ export default function ProjectFinancePage() {
     }
   };
 
-  const handleActivateProject = async () => {
-    try {
-      const res = await fetch(`/api/projects/${projectId}/finance/activate`, {
-        method: "POST",
-      });
-      if (!res.ok) {
-        const data = (await readResponse(res)) as any;
-        throw new Error(data.error || "Failed to activate project");
-      }
-      feedback.notify("Project commercial activation successful!");
-      fetchFinanceData();
-    } catch (err: any) {
-      feedback.notify(err.message);
-    }
-  };
-
   if (loading) {
     return (
       <div className={cx(["portal-container", layout.block1].join(" "))}>
@@ -430,29 +414,30 @@ export default function ProjectFinancePage() {
             Commercial history
           </h1>
           <p className={cx(["text-muted", layout.block6].join(" "))}>
-            Review quotations and recorded payments. Check current balances with
-            the studio.
+            Review quotations and recorded payments. Income and invoices are recorded in the studio’s external accounts.
+            {!archived && (admin || hasCapability(principal, "MANAGER", projectId)) &&
+              " A team member with quotation permission can prepare a new version here. Each revision needs fresh client acceptance."}
           </p>
         </div>
 
         {/* Commercial Gate Banner */}
         <div className={cx(layout.block7)}>
-          {!archived && (
+          {!archived && project?.status === "DRAFT" && (
             <PermissionGate projectId={projectId} roles={["MANAGER"]}>
-              <ProjectMutation>
-                <button
-                  onClick={handleActivateProject}
-                  className={cx(["btn-primary", layout.block8].join(" "))}
-                  disabled={!acceptedQuote || !isAdvanceSatisfied}
-                >
-                  Activate Project
-                </button>
-              </ProjectMutation>
+              <a href={`/projects/${projectId}/overview`} className="btn-secondary">Review activation steps</a>
             </PermissionGate>
           )}
         </div>
       </div>
 
+      {!archived && (admin || hasCapability(principal,"MANAGER",projectId)) &&
+        !principal?.projectMemberships.find(m=>m.projectId===projectId)?.financeAuthor && (
+          <p className="text-muted" style={{marginBottom:16}}>
+            Preparing quotations requires a project author grant.
+            {admin ? <> Check the team member’s project permissions in <a href="/people">People and access</a>.</> :
+              " Ask an administrator to check your project permissions."}
+          </p>
+        )}
       <CommercialForms
         projectId={projectId}
         quotations={quotations}
@@ -514,7 +499,7 @@ export default function ProjectFinancePage() {
       {(admin ||
         hasCapability(principal, "MANAGER", projectId) ||
         hasCapability(principal, "OWNER")) && (
-        <ExternalClearancePanel projectId={projectId} />
+        <ExternalClearancePanel projectId={projectId} quotations={quotations} archived={archived} />
       )}
       {review.missing && !error && (
         <p role="status">This quotation is no longer available.</p>

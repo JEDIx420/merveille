@@ -1,4 +1,5 @@
 "use client";
+import { ProjectUpload } from "@/components/project-upload";
 import { StudioSelect } from "@/components/workspace/view-controls";
 import studio from "@/components/workspace/workspace.module.css";
 import { FileText, LayoutGrid, List } from "lucide-react";
@@ -281,6 +282,7 @@ export default function Drawings({
           )
         }
       />
+      {author && <p className="text-muted">Open a drawing and choose Add revision to upload a file. For a new drawing, save its name and number first.</p>}
       {error && !selected && !modal && (
         <ErrorState message={error} retry={() => load()} />
       )}
@@ -501,7 +503,7 @@ export default function Drawings({
           ) : !version ? (
             <EmptyState
               title="No revisions yet"
-              description="Add a revision with a completed project file and designated reviewers."
+              description="Choose Add revision to upload a drawing and select its reviewers."
             />
           ) : (
             <SheetViewer
@@ -730,9 +732,14 @@ export default function Drawings({
                     onChange={(e) => field("versionLabel", e.target.value)}
                   />
                 </Field>
+                <ProjectUpload projectId={id} purpose="drawing" busy={busy} setBusy={setBusy}
+                  onReady={(fileId, file_name) => {
+                    setFiles(items => [{id: fileId, file_name}, ...items]);
+                    field("fileId", fileId);
+                  }} />
                 <Field
                   label="Completed project file"
-                  help="Upload a file in Documents before adding a revision."
+                  help="Use the new upload or choose an existing file."
                 >
                   <StudioSelect
                     required

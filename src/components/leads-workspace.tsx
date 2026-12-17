@@ -2,7 +2,11 @@
 import { StudioDate } from "@/components/ui/studio-date";
 
 import { StudioSelect } from "@/components/workspace/view-controls";
-import { useState, useEffect } from "react";
+import { useRef, useState, useEffect } from "react";
+import { useSession } from "./session";
+import { submitIntake } from "./submit-intake";
+import { hasCapability } from "@/server/auth/principal";
+import { useFeedback } from "./ui";
 import Link from "next/link";
 import {
   Button,
@@ -21,6 +25,9 @@ import {
 import { formatBusinessDate } from "@/shared/config";
 
 interface LeadRow {
+  revision: number;
+  lead_manager_id?: string;
+  status: string;
   id: string;
   contact_name: string;
   contact_phone: string | null;
@@ -57,13 +64,16 @@ async function sha256Hex(bytes: Uint8Array): Promise<string> {
 }
 
 export function LeadsWorkspace() {
+  const requestKey = useRef("");
+  const {principal} = useSession();
+  const feedback = useFeedback();
   const [leads, setLeads] = useState<LeadRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [view, setView] = useState<"LIST" | "BOARD">("LIST");
   const [filter, setFilter] = useState<
-    "ALL" | "FOLLOWUPS_DUE" | "OVERDUE" | "NEEDS_ATTENTION"
+    "ALL" | "FOLLOWUPS_DUE" | "OVERDUE" | "NEEDS_ATTENTION" | "TRASH"
   >("ALL");
   const [query, setQuery] = useState("");
 
@@ -128,22 +138,11 @@ export function LeadsWorkspace() {
     setError("");
     setNotice("");
     try {
-      const res = await fetch("/api/leads", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name,
-          requirement,
-          phone: phone || undefined,
-          email: email || undefined,
-          stage,
-          nextAction: nextAction || undefined,
-          nextActionDate: nextActionDate || undefined,
-          nextActionTime: nextActionTime || undefined,
-        }),
+      await submitIntake("/api/leads",requestKey,{
+        name,requirement,phone:phone || undefined,email:email || undefined,stage,
+        nextAction:nextAction || undefined,nextActionDate:nextActionDate || undefined,
+        nextActionTime:nextActionTime || undefined,
       });
-      const json: any = await readResponse(res);
-      if (!res.ok) throw new Error(json.error || "Failed to save lead");
       setShowCreate(false);
       setName("");
       setRequirement("");
@@ -160,6 +159,26 @@ export function LeadsWorkspace() {
     } finally {
       setSaving(false);
     }
+  }
+
+  function trashButton(lead:LeadRow) {
+    if (lead.linked_project_id || lead.status === "CONVERTED" || lead.lead_stage === "WON" ||
+      !(hasCapability(principal,"ADMIN") || hasCapability(principal,"OWNER") || principal?.id === lead.lead_manager_id)) return null;
+    const restore = lead.status === "TRASHED";
+    return <Button secondary disabled={saving} onClick={async () => {
+      if (!restore && !await feedback.confirm("Move " + lead.contact_name + " to Trash? This hides the lead and pauses reminders until restored.")) return;
+      setSaving(true);
+      setError("");
+      try {
+        await readResponse(await fetch("/api/leads",{
+          method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({action: restore ? "restore":"trash",leadId:lead.id,revision:lead.revision})
+        }));
+        setNotice(restore ? "Lead restored." : "Lead moved to Trash. You can restore it there.");
+        await loadLeads();
+      } catch(err:any) { setError(err.message); }
+      finally { setSaving(false); }
+    }}>{restore ? "Restore" : "Move to Trash"}</Button>;
   }
 
   async function handleStageChange(lead: LeadRow, nextStage: string) {
@@ -436,6 +455,7 @@ export function LeadsWorkspace() {
               ["FOLLOWUPS_DUE", "Follow-ups due"],
               ["OVERDUE", "Overdue"],
               ["NEEDS_ATTENTION", "Needs attention"],
+              ["TRASH", "Trash"],
             ] as const
           ).map(([key, label]) => (
             <button
@@ -494,7 +514,7 @@ export function LeadsWorkspace() {
       ) : leads.length === 0 ? (
         <EmptyState
           title="No leads match this view"
-          description="Add a lead or import an Excel/CSV sheet."
+          description={filter === "TRASH" ? "Removed leads appear here until restored." : "Add a lead or import an Excel/CSV sheet."}
         />
       ) : view === "LIST" ? (
         <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
@@ -502,9 +522,8 @@ export function LeadsWorkspace() {
             <div key={lead.id} className="card" style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem", alignItems: "center" }}>
               <div style={{ minWidth: "220px", flex: "1 1 300px" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
-                  <Link href={`/enquiries/${lead.id}`} style={{ fontWeight: 600 }}>
-                    {lead.contact_name}
-                  </Link>
+                  {lead.status === "TRASHED" ? <strong>{lead.contact_name}</strong> :
+                    <Link href={`/enquiries/${lead.id}`} style={{fontWeight:600}}>{lead.contact_name}</Link>}
                   <Badge>{lead.lead_stage || "NEW"}</Badge>
                 </div>
                 <p className="text-muted" style={{ fontSize: "var(--type-body)", marginTop: "0.25rem" }}>
@@ -515,7 +534,7 @@ export function LeadsWorkspace() {
                     .filter(Boolean)
                     .join(" • ")}
                 </div>
-                {lead.next_action_text && (
+                {lead.status !== "TRASHED" && lead.next_action_text && (
                   <div style={{ fontSize: "var(--type-small)", marginTop: "0.3rem" }}>
                     Next: <strong>{lead.next_action_text}</strong>
                     {lead.next_due_date ? ` (${formatBusinessDate(lead.next_due_date)}${lead.next_due_time ? ` ${lead.next_due_time}` : ""})` : ""}
@@ -524,6 +543,7 @@ export function LeadsWorkspace() {
               </div>
 
               <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap", alignItems: "center" }}>
+                {lead.status !== "TRASHED" && <>
                 <StudioSelect
                   aria-label={`Stage for ${lead.contact_name}`}
                   value={lead.lead_stage || "NEW"}
@@ -555,6 +575,8 @@ export function LeadsWorkspace() {
                 <Link href={`/enquiries/${lead.id}`} className="btn-secondary" style={{ padding: "0.3rem 0.6rem", fontSize: "var(--type-caption)" }}>
                   Open
                 </Link>
+                </>}
+                {trashButton(lead)}
               </div>
             </div>
           ))}
@@ -571,9 +593,9 @@ export function LeadsWorkspace() {
                 </div>
                 {colLeads.map((l) => (
                   <div key={l.id} style={{ padding: "0.55rem", borderRadius: "6px", border: "1px solid var(--merveille-border)", fontSize: "var(--type-small)" }}>
-                    <Link href={`/enquiries/${l.id}`} style={{ fontWeight: 600 }}>
-                      {l.contact_name}
-                    </Link>
+                    {l.status === "TRASHED" ? <strong>{l.contact_name}</strong> :
+                      <Link href={`/enquiries/${l.id}`} style={{fontWeight:600}}>{l.contact_name}</Link>}
+                    {trashButton(l)}
                     <div className="text-muted" style={{ fontSize: "0.76rem", marginTop: "0.2rem" }}>
                       {l.requirements_text || "—"}
                     </div>
@@ -602,6 +624,9 @@ export function LeadsWorkspace() {
               </div>
             )}
 
+            {error && <p role="alert">{error} <a href="/enquiries" target="_blank" rel="noopener">Check Leads in another tab</a></p>}
+            {name.trim() && leads.some(l => l.status !== "TRASHED" && l.contact_name.trim().toLowerCase() === name.trim().toLowerCase()) &&
+              <p role="status">A lead with this name is already in this view. Check it before creating another.</p>}
             <form onSubmit={handleCreateLead} style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
               <input
                 type="text"

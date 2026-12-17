@@ -54,6 +54,8 @@ export function CommercialForms({
     (m) => m.projectId === projectId,
   );
   const manager = hasCapability(principal, "MANAGER", projectId);
+  const author = grant?.financeAuthor && (manager || hasCapability(principal, "TEAM_MEMBER", projectId));
+  const latest = quotations.reduce((last, q) => !last || q.version_number > last.version_number ? q : last, null);
   useEffect(() => {
     if (mode === "schedule")
       fetch(`/api/projects/${projectId}`)
@@ -116,21 +118,27 @@ export function CommercialForms({
   if (
     project?.is_archived === 1 ||
     project?.status === "ARCHIVED" ||
-    (!grant?.financeAuthor && !manager)
+    (!author && !manager)
   )
     return null;
   return (
     <>
       <div className={ui.actions}>
-        {grant?.financeAuthor && (
+        {author && (
           <Button
             secondary
             onClick={() => {
               setError("");
+              setTitle(latest?.title || "");
+              setAdvance(latest ? String(latest.required_advance_minor / 100) : "");
+              setLines((latest?.items?.length ? latest.items : [null]).map((item: any) => ({
+                description: item?.description || "", quantity: String(item?.quantity ?? 1),
+                rate: item ? String(item.unit_rate_minor / 100) : "", date: "", trigger: "DATE_ONLY", stage: "", isAdvance: false,
+              })));
               setMode("quote");
             }}
           >
-            Prepare quotation
+            {latest ? "Revise quotation" : "Prepare quotation"}
           </Button>
         )}
         {manager && (
@@ -138,6 +146,7 @@ export function CommercialForms({
             secondary
             onClick={() => {
               setError("");
+              setLines([{description:"",quantity:"1",rate:"",date:"",trigger:"DATE_ONLY",stage:"",isAdvance:false}]);
               setMode("schedule");
             }}
           >
@@ -147,13 +156,14 @@ export function CommercialForms({
       </div>
       {mode && (
         <Dialog
-          title={mode === "quote" ? "Prepare quotation" : "Payment schedule"}
+          title={mode === "quote" ? (latest ? "Revise quotation" : "Prepare quotation") : "Payment schedule"}
           onClose={() => setMode(null)}
         >
           <form className={ui.form} onSubmit={save}>
             {error && <ErrorState message={error} />}{" "}
             {mode === "quote" ? (
               <>
+                {latest && <p>Editing a copy of version {latest.version_number}. Saving creates a new version for the main client to accept.</p>}
                 <Field label="Quotation title">
                   <input
                     required

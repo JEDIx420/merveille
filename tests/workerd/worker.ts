@@ -1,3 +1,4 @@
+import { entryDrill } from "./entry-drill";
 import { planningDrill } from "./planning-drill";
 import { manualRoutineDrill } from "./manual-routine-drill";
 import { inboxDrill } from "./inbox-drill";
@@ -412,6 +413,7 @@ export default {
       check((await env.RESTORE_DB.prepare("SELECT COUNT(*) n FROM automation_rules").first<any>())?.n>0,"Automation records were lost during recovery");
       check((await env.RESTORE_DB.prepare("SELECT COUNT(*) n FROM automation_rules WHERE state='ACTIVE'").first<any>())?.n===0,"Restored automation resumed without review");
       passed.push("Restored automation publications/history retained while active rules are paused before object copying");
+      await entryDrill(env.DB,env.FILES,admin,staff,project,passed);
       return Response.json({ ok: true, runtime: "workerd", passed });
     } catch (error) {
       return Response.json(

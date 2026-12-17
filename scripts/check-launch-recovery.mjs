@@ -143,6 +143,21 @@ async function run(engine, device) {
       assert.equal(accepts, 1);
     });
 
+    await test("safe automatic update on return, with a single reload per build", async page => {
+      let documents = 0;
+      page.on("request", request => { if (request.isNavigationRequest()) documents++; });
+      await page.goto("/overview?entry=return");
+      await home(page);
+      await page.route("**/api/session", route => route.fulfill({json:{principal:person},headers:{"X-Studio-Build":"new-version"}}));
+      const refreshed = page.waitForEvent("load");
+      await resume(page);
+      await refreshed;
+      await home(page);
+      await page.waitForTimeout(2600);
+      assert.equal(documents,2);
+      assert.ok(page.url().endsWith("/overview?entry=return"));
+    });
+
     await test("resume, connection loss, update notice and revoked account", async page => {
       let mode = "active", reads = 0;
       await page.route("**/api/session", route => {
@@ -165,6 +180,7 @@ async function run(engine, device) {
       mode = "updated";
       await page.evaluate(() => window.dispatchEvent(new Event("online")));
       await button(page, "Reload").waitFor();
+      await page.waitForTimeout(10500);
       assert.equal(await field.inputValue(), "Keep my draft");
       mode = "disabled";
       await resume(page);

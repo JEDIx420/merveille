@@ -4,6 +4,7 @@ import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, MapPin, Pause, Play } from "lucide-react";
 import { useSession } from "@/components/session";
+import { canViewFinancials } from "@/server/auth/policy";
 import { hasCapability } from "@/server/auth/principal";
 import {
   Badge,
@@ -87,7 +88,7 @@ export default function ProjectOverviewPage({
   const [data, setData] = useState<Overview>();
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [dialog, setDialog] = useState<"PAUSE" | "RESUME" | null>(null);
+  const [dialog, setDialog] = useState<"PAUSE" | "RESUME" | "archive" | "reopen" | null>(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const endpoint = "/api/projects/" + encodeURIComponent(id);
@@ -132,7 +133,7 @@ export default function ProjectOverviewPage({
   }, [ready]);
 
   async function save(
-    action: "ACTIVATE" | "UPDATE_STAGE" | "PAUSE" | "RESUME",
+    action: "ACTIVATE" | "UPDATE_STAGE" | "PAUSE" | "RESUME" | "archive" | "reopen",
     message: string,
     stage?: Stage,
   ) {
@@ -142,11 +143,14 @@ export default function ProjectOverviewPage({
     setSuccess("");
     try {
       await readResponse(
-        await fetch(endpoint, {
+        await fetch(action === "archive" || action === "reopen" ? endpoint + "/archive" : endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             action,
+            ...((action === "archive" || action === "reopen") && {
+              idempotencyKey: crypto.randomUUID(), expectedRevision: data?.project.revision,
+            }),
             ...(stage && {
               stageId: stage.id,
               status: "COMPLETED",
@@ -184,6 +188,10 @@ export default function ProjectOverviewPage({
   const archived = !!project.is_archived;
   const manager =
     !archived && principal && hasCapability(principal, "MANAGER", id);
+  const archiveAction = archived ? "reopen" : "archive";
+  const labels = { PAUSE: "Pause delivery", RESUME: "Resume delivery", archive: "Archive project", reopen: "Reopen project" };
+  const grant = principal?.projectMemberships.find(m => m.projectId === id);
+  const canSeeHistory = canViewFinancials(principal,id,"CLIENT_COMMERCIAL");
   const paused = project.status === "PAUSED";
   const draft = project.status === "DRAFT";
   const canActivate =
@@ -212,6 +220,11 @@ export default function ProjectOverviewPage({
         actions={
           <div className={layout.actions}>
             {archived && <Badge>Archived</Badge>}
+            {hasCapability(principal, "MANAGER", id) && (
+              <Button secondary disabled={busy} onClick={() => { setError(""); setDialog(archiveAction); }}>
+                {labels[archiveAction]}
+              </Button>
+            )}
             {(data.onboarding || data.draftSetup) && (
               <Link href={"/projects/" + id + "/onboarding"}>
                 Project setup
@@ -260,10 +273,10 @@ export default function ProjectOverviewPage({
                 : setupStep(setup)}
             </p>
           </div>
-          {draft && setup && (
+          {draft && setup && canSeeHistory && (
             <div className={layout.actions}>
               <Link href={"/projects/" + id + "/finance"}>
-                Commercial history
+                {grant?.financeAuthor && !setup.acceptedVersion ? "Prepare quotation" : "Commercial history"}
               </Link>
               {manager && canActivate && (
                 <Button
@@ -301,6 +314,7 @@ export default function ProjectOverviewPage({
                 </span>
               )}
             </header>
+            {!manager && !archived && <p>{project.manager_name || "The assigned manager"} can edit the sequence, change dates and mark stages complete.</p>}
             {!stages.length ? (
               <p>No stages recorded.</p>
             ) : (
@@ -388,6 +402,7 @@ export default function ProjectOverviewPage({
             <header>
               <h2>Activity</h2>
             </header>
+            <p>Studio records changes here automatically. To make a change, open the relevant project tab.</p>
             {!events.length ? (
               <p>No changes recorded.</p>
             ) : (
@@ -409,7 +424,7 @@ export default function ProjectOverviewPage({
       </div>
       {dialog && (
         <Dialog
-          title={dialog === "PAUSE" ? "Pause delivery" : "Resume delivery"}
+          title={labels[dialog]}
           onClose={close}
         >
           <form
@@ -419,17 +434,20 @@ export default function ProjectOverviewPage({
               if (reason.trim())
                 save(
                   dialog,
+                  dialog === "archive" ? "Project archived." : dialog === "reopen" ? "Project reopened." :
                   dialog === "PAUSE" ? "Delivery paused." : "Delivery resumed.",
                 );
             }}
           >
             <Field
               label={
+                dialog === "archive" ? "Why are you archiving this project?" :
+                dialog === "reopen" ? "Why are you reopening this project?" :
                 dialog === "PAUSE"
                   ? "Why is delivery on hold?"
                   : "What changed so delivery can resume?"
               }
-              help="Your reason will appear in project activity."
+              help={dialog === "archive" ? "Work becomes read-only. Records and files stay available to authorized people. The manager can reopen the project." : "Your reason will appear in project activity."}
             >
               <textarea
                 rows={3}
@@ -447,9 +465,7 @@ export default function ProjectOverviewPage({
               <Button type="submit" disabled={busy || !reason.trim()}>
                 {busy
                   ? "Saving…"
-                  : dialog === "PAUSE"
-                    ? "Pause delivery"
-                    : "Resume delivery"}
+                  : labels[dialog]}
               </Button>
             </div>
           </form>

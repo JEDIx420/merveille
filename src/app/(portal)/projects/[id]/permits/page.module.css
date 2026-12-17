@@ -417,3 +417,35 @@
     gap: 8px;
   }
 }
+
+.block43 {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.block48 {
+  padding: 0;
+  margin: 0 auto;
+}
+.block48 > p, .block67 {
+  margin-block: 16px;
+}
+.block48 input, .block48 textarea {
+  border-radius: var(--ui-radius-control);
+  font: inherit;
+}
+.block43 button, .block67 button {
+  min-height: 40px;
+  border-radius: var(--ui-radius-control);
+}
+@media (max-width: 700px) {
+  .block43 button, .block67 button {
+    min-height: 44px;
+    flex: 1 1 auto;
+    padding-inline: 14px;
+    border-radius: 24px;
+  }
+  .block48 input, .block48 textarea {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}

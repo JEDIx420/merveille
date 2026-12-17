@@ -1,4 +1,5 @@
 "use client";
+import { uploadProjectFile } from "@/components/project-upload";
 import { StudioSelect } from "@/components/workspace/view-controls";
 import { LoadingState } from "@/components/ui";
 import { ProjectMutation } from "@/components/project-mutation";
@@ -133,95 +134,10 @@ export default function ProjectDocumentsPage({
     setUploadStatusText("Preparing upload…");
 
     try {
-      // 1. Init Session
-      const initRes = await fetch("/api/files/init", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          projectId,
-          fileName: selectedFile.name,
-          mimeType: selectedFile.type || "application/octet-stream",
-          sizeBytes: selectedFile.size,
-          fileClass,
-          referenceType,
-          isInternalOnly: settlementUpload ? true : isInternalOnly,
-          isSettlementEvidence: settlementUpload,
-        }),
+      await uploadProjectFile({
+        projectId, selectedFile, fileClass, referenceType, isInternalOnly, settlementUpload,
+        setUploadStatusText, setUploadProgress,
       });
-
-      const initData: any = await readResponse(initRes);
-      if (!initRes.ok)
-        throw new Error(initData.error || "Failed to initialize upload");
-
-      const { sessionId, chunkSize } = initData;
-      const totalBytes = selectedFile.size;
-      const CHUNK_SIZE = chunkSize || 8 * 1024 * 1024;
-      const totalParts = Math.max(1, Math.ceil(totalBytes / CHUNK_SIZE));
-      const parts: Array<{ partNumber: number; etag: string }> = [];
-
-      // 2. Chunk and upload parts with bounded retry
-      for (let partNumber = 1; partNumber <= totalParts; partNumber++) {
-        const start = (partNumber - 1) * CHUNK_SIZE;
-        const end = Math.min(start + CHUNK_SIZE, totalBytes);
-        const slice = selectedFile.slice(start, end);
-        const chunkBuffer = await slice.arrayBuffer();
-
-        setUploadStatusText(
-          `Uploading chunk ${partNumber} of ${totalParts}...`,
-        );
-
-        let partSuccess = false;
-        let lastPartErr = "";
-
-        // Bounded retry loop (up to 3 attempts)
-        for (let attempt = 1; attempt <= 3; attempt++) {
-          try {
-            const partRes = await fetch(
-              `/api/files/part?sessionId=${encodeURIComponent(sessionId)}&partNumber=${partNumber}`,
-              {
-                method: "PUT",
-                headers: { "Content-Type": "application/octet-stream" },
-                body: chunkBuffer,
-              },
-            );
-
-            const partData: any = await readResponse(partRes);
-            if (!partRes.ok)
-              throw new Error(partData.error || `Part ${partNumber} failed`);
-
-            parts.push({ partNumber, etag: partData.etag });
-            partSuccess = true;
-            break;
-          } catch (pErr: any) {
-            lastPartErr = pErr.message;
-            setUploadStatusText(
-              `Part ${partNumber} failed, retrying online (attempt ${attempt}/3)...`,
-            );
-            await new Promise((r) => setTimeout(r, 600));
-          }
-        }
-
-        if (!partSuccess) {
-          throw new Error(
-            `Failed to upload chunk ${partNumber} after retries: ${lastPartErr}`,
-          );
-        }
-
-        setUploadProgress(Math.round((partNumber / totalParts) * 100));
-      }
-
-      // 3. Complete Upload
-      setUploadStatusText("Checking upload…");
-      const completeRes = await fetch("/api/files/complete", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId, parts }),
-      });
-
-      const completeData: any = await readResponse(completeRes);
-      if (!completeRes.ok)
-        throw new Error(completeData.error || "Failed to finalize upload");
-
       setActionSuccess(
         `File '${selectedFile.name}' successfully uploaded and secured.`,
       );

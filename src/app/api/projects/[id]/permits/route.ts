@@ -46,6 +46,26 @@ export async function POST(
   try {
     const body = (await request.json()) as any;
     const action = body.action;
+    const { id: projectId } = await params;
+    const target =
+      action === "RECORD_OBSERVATION" ||
+      action === "UPDATE_MILESTONE" ||
+      action === "REMOVE_OBSERVATION"
+        ? await env.DB.prepare(
+            "SELECT id FROM ksmart_milestones WHERE id=? AND project_id=? AND org_id=?",
+          )
+            .bind(body.milestoneId, projectId, auth.principal.orgId)
+            .first()
+        : await env.DB.prepare(
+            "SELECT o.id FROM ksmart_observations o JOIN ksmart_milestones m ON m.id=o.milestone_id WHERE o.id=? AND m.project_id=? AND m.org_id=?",
+          )
+            .bind(body.observationId || null, projectId, auth.principal.orgId)
+            .first();
+    if (!target)
+      return NextResponse.json(
+        { error: "Permit record not found." },
+        { status: 404 },
+      );
 
     switch (action) {
       case "UPDATE_MILESTONE": {
@@ -61,12 +81,24 @@ export async function POST(
         return NextResponse.json({ ok: true, ...result });
       }
 
+      case "REMOVE_OBSERVATION": {
+        const result = await PermitsService.removeObservation(
+          env.DB,
+          auth.principal,
+          projectId,
+          body.milestoneId,
+          body.observationId,
+        );
+        return NextResponse.json({ ok: true, ...result });
+      }
       case "RECORD_OBSERVATION": {
         const result = await PermitsService.recordObservation(
           env.DB,
           auth.principal,
           {
             milestoneId: body.milestoneId,
+            projectId,
+            replaces: body.replaces,
             observedStatusText: body.observedStatusText,
             decisionDate: body.decisionDate,
             lastCheckedDate: body.lastCheckedDate,

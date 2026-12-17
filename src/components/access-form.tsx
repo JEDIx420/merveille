@@ -108,6 +108,9 @@ export function AccessGrants({
                       </label>
                     ))}
                   </fieldset>
+                  {grant.financeAuthor && !grant.financeAccess && grant.roles.includes("TEAM_MEMBER") && !grant.roles.includes("MANAGER") && (
+                    <p className={ui.meta}>To review or revise existing quotations, this author also needs permission to read commercial history.</p>
+                  )}
                   {(
                     ["financeAccess", "financeAuthor", "invoiceIssue"] as const
                   ).map((key, i) =>

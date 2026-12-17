@@ -39,6 +39,7 @@ export async function POST(request: NextRequest) {
     const result = await createEnquiry(
       auth.principal,
       {
+        requestKey: body.requestKey,
         contactName: body.contactName,
         contactEmail: body.contactEmail,
         contactPhone: body.contactPhone,

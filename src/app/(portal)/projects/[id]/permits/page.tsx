@@ -1,4 +1,8 @@
 "use client";
+import { ProjectUpload } from "@/components/project-upload";
+import { useSession } from "@/components/session";
+import { hasCapability } from "@/server/auth/principal";
+import { businessDateISO } from "@/shared/config";
 import { StudioDate } from "@/components/ui/studio-date";
 import { LoadingState } from "@/components/ui";
 import { ProjectMutation } from "@/components/project-mutation";
@@ -28,6 +32,7 @@ interface PermitObservation {
   staff_notes?: string;
   sharing_status: string;
   recorded_by_name: string;
+  recorded_by_user_id: string;
   shared_by_name?: string;
   shared_at?: number;
   created_at: number;
@@ -60,6 +65,40 @@ export default function PermitsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [milestones, setMilestones] = useState<PermitMilestone[]>([]);
+
+  const { principal } = useSession();
+  const manager = hasCapability(principal, "MANAGER", projectId);
+  const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<PermitObservation>();
+  const [uploads, setUploads] = useState<{fileId:string; name:string}[]>([]);
+  const [formError, setFormError] = useState("");
+  function begin(milestoneId:string, obs?:PermitObservation) {
+    setEditing(obs);
+    setSelectedMilestoneId(milestoneId);
+    setUploads([]);
+    setFormError("");
+    setStatusText(obs?.observed_status_text || "");
+    setCheckedDate(obs?.last_checked_date || businessDateISO());
+    setDecisionDate(obs?.decision_date || "");
+    setSourceDesc(obs?.source_description || "Staff manual check on K-SMART portal");
+    setRefUrl(obs ? obs.reference_url || "" : "https://ksmart.kerala.gov.in");
+    setStaffNotes(obs?.staff_notes || "");
+    setShowAddObsModal(true);
+  }
+
+  async function remove(milestoneId:string, obs:PermitObservation) {
+    if (busy || !await feedback.confirm(obs.sharing_status === "SHARED"
+      ? "Withdraw this entry and its evidence from the client view? No previous status will be republished."
+      : "Remove this entry from the active timeline? Its history will be retained.")) return;
+    setBusy(true);
+    try {
+      await readResponse(await fetch(`/api/projects/${projectId}/permits`, {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({action:"REMOVE_OBSERVATION", milestoneId, observationId:obs.id})
+      }));
+      await fetchPermits();
+    } catch (err:any) { feedback.notify(err.message); } finally { setBusy(false); }
+  }
 
   // Modal states
   const [showAddObsModal, setShowAddObsModal] = useState(false);
@@ -104,7 +143,9 @@ export default function PermitsPage() {
 
   const handleRecordObservation = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedMilestoneId) return;
+    if (!selectedMilestoneId || busy) return;
+    setBusy(true);
+    setFormError("");
 
     try {
       const res = await fetch(`/api/projects/${projectId}/permits`, {
@@ -112,6 +153,8 @@ export default function PermitsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "RECORD_OBSERVATION",
+          replaces: editing?.id,
+          files: uploads.map(({fileId}) => ({fileId, isClientShared:false})),
           milestoneId: selectedMilestoneId,
           observedStatusText: statusText,
           lastCheckedDate: checkedDate,
@@ -133,8 +176,8 @@ export default function PermitsPage() {
       setStaffNotes("");
       fetchPermits();
     } catch (err: any) {
-      feedback.notify(err.message);
-    }
+      setFormError(err.message);
+    } finally { setBusy(false); }
   };
 
   const handleSubmitForSharing = async (observationId: string) => {
@@ -244,10 +287,7 @@ export default function PermitsPage() {
                   <ProjectMutation>
                     <button
                       data-tour="permit-record"
-                      onClick={() => {
-                        setSelectedMilestoneId(milestone.milestoneId);
-                        setShowAddObsModal(true);
-                      }}
+                      onClick={() => begin(milestone.milestoneId)}
                       className={cx(["btn-primary", layout.block16].join(" "))}
                     >
                       + Record Status
@@ -303,7 +343,7 @@ export default function PermitsPage() {
                           <div className={cx(layout.block27)}>
                             {milestone.files.map((file) => (
                               <div key={file.id} className={cx(layout.block28)}>
-                                📄 {file.file_name}
+                                <a href={`/api/files/${file.id}/download`} download>{file.file_name}</a>
                               </div>
                             ))}
                           </div>
@@ -330,7 +370,7 @@ export default function PermitsPage() {
               {isInternal && milestone.observations && (
                 <div className={cx(layout.block32)}>
                   <div className={cx(layout.block33)}>
-                    Observation Timeline ({milestone.observations.length})
+                    Observation Timeline ({milestone.observations.filter(o => o.sharing_status !== "RETRACTED").length})
                   </div>
 
                   {milestone.observations.length === 0 ? (
@@ -339,7 +379,12 @@ export default function PermitsPage() {
                       Status&quot; to log a check.
                     </p>
                   ) : (
-                    milestone.observations.map((obs) => (
+                    milestone.observations.map((obs) => obs.sharing_status === "RETRACTED" ? (
+                      <details key={obs.id} className={cx(layout.block35)}>
+                        <summary>Removed entry · {obs.last_checked_date}</summary>
+                        <p>{obs.observed_status_text} · {obs.recorded_by_name}</p>
+                      </details>
+                    ) : (
                       <div key={obs.id} className={cx(layout.block35)}>
                         <div className={cx(layout.block36)}>
                           <span className={cx(layout.block37)}>
@@ -397,7 +442,7 @@ export default function PermitsPage() {
                                 {f.is_client_shared
                                   ? "🌐 Client Shared"
                                   : "🔒 Internal Only"}
-                                : {f.file_name}
+                                : <a href={`/api/files/${f.id}/download`} download>{f.file_name}</a>
                               </span>
                             ))}
                           </div>
@@ -405,7 +450,13 @@ export default function PermitsPage() {
 
                         {/* Manager sharing controls */}
                         <div className={cx(layout.block43)}>
-                          {obs.sharing_status === "INTERNAL" && (
+                          {(manager || (principal?.id === obs.recorded_by_user_id && obs.sharing_status !== "SHARED")) && (
+                            <ProjectMutation>
+                              {obs.sharing_status !== "SHARED" && <button type="button" className="btn-secondary" disabled={busy} onClick={() => begin(milestone.milestoneId,obs)}>Edit entry</button>}
+                              <button type="button" className="btn-secondary" disabled={busy} onClick={() => remove(milestone.milestoneId,obs)}>{obs.sharing_status === "SHARED" ? "Withdraw" : "Remove entry"}</button>
+                            </ProjectMutation>
+                          )}
+                          {["INTERNAL","RETURNED"].includes(obs.sharing_status) && (
                             <ProjectMutation>
                               <button
                                 onClick={() => handleSubmitForSharing(obs.id)}
@@ -415,7 +466,7 @@ export default function PermitsPage() {
                               </button>
                             </ProjectMutation>
                           )}
-                          {obs.sharing_status === "SUBMITTED_FOR_SHARING" && (
+                          {manager && obs.sharing_status === "SUBMITTED_FOR_SHARING" && (
                             <>
                               <ProjectMutation>
                                 <button
@@ -453,13 +504,11 @@ export default function PermitsPage() {
       {/* Record Observation Modal */}
       {showAddObsModal && (
         <Dialog
-          title="Record K-SMART Status Observation"
-          onClose={() => setShowAddObsModal(false)}
+          title={editing ? "Edit permit entry" : "Record K-SMART Status Observation"}
+          onClose={() => { if (!busy) setShowAddObsModal(false); }}
         >
           <div className={cx(layout.block48)}>
-            <h2 className={cx(layout.block49)}>
-              Record K-SMART Status Observation
-            </h2>
+            {editing && <p>This saves a corrected internal entry with the existing evidence. It needs a new review before sharing.</p>}
             <form onSubmit={handleRecordObservation}>
               <div className={cx(layout.block50)}>
                 <label className={cx(layout.block51)} htmlFor="statusText">
@@ -544,16 +593,21 @@ export default function PermitsPage() {
                 />
               </div>
 
+              {uploads.length < 10 && <ProjectUpload projectId={projectId} purpose="permit" busy={busy} setBusy={setBusy}
+                onReady={(fileId,name) => setUploads(items => [...items, {fileId,name}])} />}
+              {uploads.map(f => <p key={f.fileId}>{f.name} <button type="button" className="btn-secondary" disabled={busy}
+                onClick={() => setUploads(items => items.filter(item => item !== f))}>Detach</button></p>)}
+              {formError && <p role="alert">{formError}</p>}
               <div className={cx(layout.block67)}>
                 <button
                   type="button"
-                  onClick={() => setShowAddObsModal(false)}
+                  disabled={busy} onClick={() => setShowAddObsModal(false)}
                   className={cx(layout.block68)}
                 >
                   Cancel
                 </button>
-                <button type="submit" className={cx(layout.block69)}>
-                  Record Observation
+                <button type="submit" disabled={busy} className={cx(layout.block69)}>
+                  {busy ? "Saving…" : editing ? "Save correction" : "Record Observation"}
                 </button>
               </div>
             </form>

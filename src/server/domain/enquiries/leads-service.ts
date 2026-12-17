@@ -1,3 +1,5 @@
+import { intakeRequest } from "./intake";
+import { atomicGuard } from "../../db/atomic";
 /**
  * Simple Leads Tracker, Follow-ups, and Activity History (Stage N02, NAC-006).
  * Extends the existing enquiries domain without creating a disconnected CRM.
@@ -43,6 +45,7 @@ export function assertLeadAccess(actor: UserPrincipal) {
 }
 
 export interface CreateLeadInput {
+  requestKey?: string;
   name: string;
   requirement: string;
   phone?: string;
@@ -88,71 +91,24 @@ export async function createLead(
     throw new AuthorizationError("Selected lead owner is not an active organization member.", "INVALID_INPUT");
   }
 
-  const id = `enq_${crypto.randomUUID()}`;
+  const fields = [input.name.trim(),input.email?.trim().toLowerCase() || null,
+    input.phone?.trim() || null,input.siteLocation?.trim() || null,input.requirement.trim(),ownerId,
+    stage,input.sourceLabel?.trim() || null,input.budgetText?.trim() || null];
+  const next = [input.nextAction?.trim() || null,input.nextActionDate || null,input.nextActionTime || null];
+  const {id,commit} = await intakeRequest(actor,"LEAD_CREATED",input.requestKey,[...fields,...next]);
   const now = Date.now();
-  const email = input.email?.trim() ? input.email.trim().toLowerCase() : null;
-  const phone = input.phone?.trim() || null;
-  const siteLocation = input.siteLocation?.trim() || null;
-
-  await execute(
-    db,
-    `INSERT INTO enquiries (
-      id, org_id, contact_name, contact_email, contact_phone, site_location,
-      requirements_text, lead_manager_id, status, lead_stage, source_label, budget_text, revision, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'OPEN', ?, ?, ?, 1, ?)`,
-    [
-      id,
-      actor.orgId,
-      input.name.trim(),
-      email,
-      phone,
-      siteLocation,
-      input.requirement.trim(),
-      ownerId,
-      stage,
-      input.sourceLabel?.trim() || null,
-      input.budgetText?.trim() || null,
-      now,
-    ]
-  );
-
-  let followupId: string | null = null;
-  if (input.nextAction?.trim()) {
-    followupId = `lfu_${crypto.randomUUID()}`;
-    await execute(
-      db,
-      `INSERT INTO lead_followups (
-        id, org_id, enquiry_id, owner_user_id, action_text, due_date, due_time, is_completed, revision, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 1, ?)`,
-      [
-        followupId,
-        actor.orgId,
-        id,
-        ownerId,
-        input.nextAction.trim(),
-        input.nextActionDate || null,
-        input.nextActionTime || null,
-        now,
-      ]
-    );
-  }
-
-  await execute(
-    db,
-    `INSERT INTO lead_activities (id, org_id, enquiry_id, actor_id, activity_type, summary, created_at)
-     VALUES (?, ?, ?, ?, 'NOTE', ?, ?)`,
-    [`lact_${crypto.randomUUID()}`, actor.orgId, id, actor.id, `Lead created: ${input.requirement.trim().slice(0, 120)}`, now]
-  );
-
-  await recordAuditEvent(db, {
-    orgId: actor.orgId,
-    actorId: actor.id,
-    entityType: "ENQUIRY",
-    entityId: id,
-    action: "LEAD_CREATED",
-    newState: { contactName: input.name.trim(), stage, ownerId },
-  });
-
+  const statements = [db.prepare(`INSERT INTO enquiries (
+    id,org_id,contact_name,contact_email,contact_phone,site_location,requirements_text,lead_manager_id,
+    status,lead_stage,source_label,budget_text,revision,created_at)
+    VALUES (?,?,?,?,?,?,?,?,'OPEN',?,?,?,1,?)`).bind(id,actor.orgId,...fields,now)];
+  const followupId = next[0] ? "lfu_" + id : null;
+  if (followupId) statements.push(db.prepare(`INSERT INTO lead_followups (
+    id,org_id,enquiry_id,owner_user_id,action_text,due_date,due_time,is_completed,revision,created_at)
+    VALUES (?,?,?,?,?,?,?,0,1,?)`).bind(followupId,actor.orgId,id,ownerId,...next,now));
+  statements.push(db.prepare(`INSERT INTO lead_activities (id,org_id,enquiry_id,actor_id,activity_type,summary,created_at)
+    VALUES (?,?,?,?,'NOTE',?,?)`).bind("lact_" + crypto.randomUUID(), actor.orgId,id,actor.id,
+      "Lead created: " + input.requirement.trim().slice(0,120),now));
+  await commit(db,statements,{contactName:input.name.trim(),stage,ownerId});
   return { id, stage, ownerId, followupId };
 }
 
@@ -160,7 +116,7 @@ export async function listLeads(
   actor: UserPrincipal,
   db: D1Database,
   filters: {
-    filter?: "ALL" | "FOLLOWUPS_DUE" | "OVERDUE" | "NEEDS_ATTENTION";
+    filter?: "ALL" | "FOLLOWUPS_DUE" | "OVERDUE" | "NEEDS_ATTENTION" | "TRASH";
     stage?: LeadStage;
     query?: string;
   } = {}
@@ -181,6 +137,7 @@ export async function listLeads(
   `;
   const params: any[] = [actor.orgId];
 
+  sql += filters.filter === "TRASH" ? " AND e.status='TRASHED'" : " AND e.status<>'TRASHED'";
   if (filters.stage) {
     sql += ` AND e.lead_stage = ?`;
     params.push(filters.stage);
@@ -224,7 +181,7 @@ export async function updateLeadStage(
 
   const lead = await queryFirst<any>(
     db,
-    `SELECT * FROM enquiries WHERE id = ? AND org_id = ?`,
+    `SELECT * FROM enquiries WHERE id = ? AND org_id = ? AND status<>'TRASHED' `,
     [leadId, actor.orgId]
   );
   if (!lead) throw new AuthorizationError("Lead not found.", "NOT_FOUND");
@@ -235,7 +192,7 @@ export async function updateLeadStage(
   const now = Date.now();
   await execute(
     db,
-    `UPDATE enquiries SET lead_stage = ?, status = ?, decline_reason = COALESCE(?, decline_reason), revision = revision + 1 WHERE id = ?`,
+    `UPDATE enquiries SET lead_stage = ?, status = ?, decline_reason = COALESCE(?, decline_reason), revision = revision + 1 WHERE id = ? AND status<>'TRASHED'`,
     [stage, legacyStatus, stage === "LOST" ? reason?.trim() : null, leadId]
   );
 
@@ -267,7 +224,7 @@ export async function reassignLeadOwner(
   assertLeadAccess(actor);
   const lead = await queryFirst<any>(
     db,
-    `SELECT * FROM enquiries WHERE id = ? AND org_id = ?`,
+    `SELECT * FROM enquiries WHERE id = ? AND org_id = ? AND status<>'TRASHED' `,
     [leadId, actor.orgId]
   );
   if (!lead) throw new AuthorizationError("Lead not found.", "NOT_FOUND");
@@ -286,7 +243,7 @@ export async function reassignLeadOwner(
   const now = Date.now();
   await execute(
     db,
-    `UPDATE enquiries SET lead_manager_id = ?, revision = revision + 1 WHERE id = ?`,
+    `UPDATE enquiries SET lead_manager_id = ?, revision = revision + 1 WHERE id = ? AND status<>'TRASHED'`,
     [newOwnerId, leadId]
   );
   await execute(
@@ -316,7 +273,7 @@ export async function addLeadFollowup(
   }
   const lead = await queryFirst<any>(
     db,
-    `SELECT * FROM enquiries WHERE id = ? AND org_id = ?`,
+    `SELECT * FROM enquiries WHERE id = ? AND org_id = ? AND status<>'TRASHED' `,
     [leadId, actor.orgId]
   );
   if (!lead) throw new AuthorizationError("Lead not found.", "NOT_FOUND");
@@ -341,7 +298,7 @@ export async function completeLeadFollowup(
   assertLeadAccess(actor);
   const f = await queryFirst<any>(
     db,
-    `SELECT * FROM lead_followups WHERE id = ? AND org_id = ?`,
+    `SELECT * FROM lead_followups WHERE id = ? AND org_id = ? AND enquiry_id IN (SELECT id FROM enquiries WHERE status<>'TRASHED')`,
     [followupId, actor.orgId]
   );
   if (!f) throw new AuthorizationError("Follow-up not found.", "NOT_FOUND");
@@ -410,4 +367,32 @@ export async function exportLeadsCsv(actor: UserPrincipal, db: D1Database): Prom
     );
   }
   return lines.join("\n");
+}
+
+
+// Keep the prior status and stage intact for recovery, including closed leads.
+export async function moveLeadToTrash(actor: UserPrincipal, db: D1Database, id: string,
+  revision: number, restore: boolean) {
+  assertLeadAccess(actor);
+  const lead = await db.prepare("SELECT * FROM enquiries WHERE id=? AND org_id=?").bind(id,actor.orgId).first<any>();
+  if (!lead) throw new AuthorizationError("Lead not found.", "NOT_FOUND");
+  if (lead.lead_manager_id !== actor.id && !hasCapability(actor,"ADMIN") && !hasCapability(actor,"OWNER"))
+    throw new AuthorizationError("Only the lead owner or a workspace administrator or owner can do this.", "FORBIDDEN");
+  if (lead.linked_project_id || lead.status === "CONVERTED" || lead.lead_stage === "WON" ||
+      revision !== lead.revision || (lead.status === "TRASHED") !== restore)
+    throw new AuthorizationError("This lead has changed or is linked to a project. Refresh Leads.", "CONFLICT");
+  const metadata = JSON.parse(lead.extra_metadata_json || "{}");
+  if (restore && !metadata.studioTrash?.status) throw new AuthorizationError("Cannot restore this entry.", "CONFLICT");
+  const status = restore ? metadata.studioTrash.status : "TRASHED";
+  if (restore) delete metadata.studioTrash;
+  else metadata.studioTrash = {status:lead.status,at:Date.now(),by:actor.id};
+  await db.batch([
+    atomicGuard(db,"EXISTS(SELECT 1 FROM enquiries WHERE id=? AND org_id=? AND revision=? AND status=? AND linked_project_id IS NULL AND lead_stage<>'WON')",[id,actor.orgId,revision,lead.status]),
+    db.prepare("UPDATE enquiries SET status=?,extra_metadata_json=?,revision=revision+1 WHERE id=? AND org_id=?")
+      .bind(status,JSON.stringify(metadata),id,actor.orgId),
+    db.prepare(`INSERT INTO lead_activities (id,org_id,enquiry_id,actor_id,activity_type,summary,created_at)
+      VALUES(?,?,?,?,?,?,?)`).bind("lact_"+crypto.randomUUID(),actor.orgId,id,actor.id,restore?"RESTORED":"TRASHED",
+        restore?"Restored from Trash":"Moved to Trash",Date.now())
+  ]);
+  return {id,status};
 }

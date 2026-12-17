@@ -89,8 +89,8 @@ export async function currentInboxContext(db: D1Database, n: any): Promise<Inbox
   if (["LEAD_FOLLOWUP","LEAD_NEEDS_ATTENTION"].includes(n.source_entity_type)) {
     const followup = n.source_entity_type === "LEAD_FOLLOWUP";
     const e = await queryFirst<any>(db,followup
-      ? `SELECT e.id,e.contact_name,e.requirements_text,e.lead_stage,f.action_text,f.due_date,u.display_name AS owner_name FROM lead_followups f JOIN enquiries e ON e.id=f.enquiry_id LEFT JOIN users u ON u.id=f.owner_user_id WHERE f.id=? AND f.org_id=?`
-      : `SELECT e.id,e.contact_name,e.requirements_text,e.lead_stage,u.display_name AS owner_name FROM enquiries e LEFT JOIN users u ON u.id=e.lead_manager_id WHERE e.id=? AND e.org_id=?`,
+      ? `SELECT e.id,e.contact_name,e.requirements_text,e.lead_stage,f.action_text,f.due_date,u.display_name AS owner_name FROM lead_followups f JOIN enquiries e ON e.id=f.enquiry_id AND e.status<>'TRASHED' LEFT JOIN users u ON u.id=f.owner_user_id WHERE f.id=? AND f.org_id=?`
+      : `SELECT e.id,e.contact_name,e.requirements_text,e.lead_stage,u.display_name AS owner_name FROM enquiries e LEFT JOIN users u ON u.id=e.lead_manager_id WHERE e.status<>'TRASHED' AND e.id=? AND e.org_id=?`,
       [n.source_entity_id,n.org_id]);
     if (!e) return null;
     return {...base,title:followup?`${e.contact_name} · Follow-up`:e.contact_name,summary:line(e.action_text || e.requirements_text,"Choose a next action and follow-up date for this lead."),assigneeName:e.owner_name || undefined,dueDate:e.due_date || undefined,status:e.lead_stage,actionLabel:"Open lead",targetUrl:`/enquiries/${encodeURIComponent(e.id)}`,urgency:followup?urgency(e.due_date):"REVIEW"};

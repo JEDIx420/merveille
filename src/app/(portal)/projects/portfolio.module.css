@@ -363,9 +363,14 @@ button.category:hover,
     margin: 0;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    border-radius: 26px;
+    border-radius: 999px;
+    padding: 3px;
+    overflow: hidden;
   }
-  .modes button {
+  .toolbar .modes button:focus-visible {
+    outline-offset: -3px;
+  }
+  .toolbar .modes button {
     justify-content: center;
     min-height: 44px;
     padding-inline: 4px;
@@ -375,6 +380,7 @@ button.category:hover,
     color: var(--ui-text-secondary);
   }
   .toolbar .modes button[aria-pressed="true"] {
+    border-radius: 999px;
     color: var(--studio-teal);
     background: var(--studio-teal-bg);
   }

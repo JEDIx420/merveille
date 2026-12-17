@@ -93,7 +93,7 @@ export async function previewLeadImport(
 
   const existingLeads = await query<any>(
     db,
-    `SELECT id, contact_name, contact_email, contact_phone, source_external_id, revision FROM enquiries WHERE org_id = ?`,
+    `SELECT id, contact_name, contact_email, contact_phone, source_external_id, revision FROM enquiries WHERE org_id = ? AND status<>'TRASHED'`,
     [actor.orgId]
   );
 
@@ -385,10 +385,11 @@ export async function confirmLeadImportBatch(
     }
 
     if (pItem.decision === "PROPOSED_UPDATE" && row.allowUpdate && pItem.existingLeadId) {
-      const before = await queryFirst<any>(db, `SELECT * FROM enquiries WHERE id = ?`, [pItem.existingLeadId]);
+      const before = await queryFirst<any>(db, `SELECT * FROM enquiries WHERE id = ? AND org_id=? AND status<>'TRASHED'`, [pItem.existingLeadId, actor.orgId]);
+      if (!before) throw new AuthorizationError("Lead unavailable. Preview the import again.", "CONFLICT");
       await execute(
         db,
-        `UPDATE enquiries SET contact_name = ?, contact_phone = ?, contact_email = ?, requirements_text = ?, lead_stage = ?, revision = revision + 1 WHERE id = ?`,
+        `UPDATE enquiries SET contact_name = ?, contact_phone = ?, contact_email = ?, requirements_text = ?, lead_stage = ?, revision = revision + 1 WHERE id = ? AND status<>'TRASHED'`,
         [
           row.name.trim(),
           row.phone?.trim() || null,

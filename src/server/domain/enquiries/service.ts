@@ -1,3 +1,4 @@
+import { intakeRequest } from "./intake";
 /**
  * Enquiry and Feasibility Study domain service for Merveille Designs.
  * Handles initial intake, feasibility evaluations, and stage progression.
@@ -11,6 +12,7 @@ import { FinanceService } from "../finance/service";
 import { atomicGuard } from "../../db/atomic";
 
 export interface CreateEnquiryInput {
+  requestKey?: string;
   contactName: string;
   contactEmail: string;
   contactPhone?: string;
@@ -54,39 +56,20 @@ export async function createEnquiry(
     );
   }
 
-  const id = `enq_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-  const now = Date.now();
-
-  await execute(
-    db,
-    `INSERT INTO enquiries (id, org_id, contact_name, contact_email, contact_phone, site_location, requirements_text, lead_manager_id, status, revision, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'OPEN', 1, ?)`,
-    [
-      id,
-      actor.orgId,
-      input.contactName,
-      input.contactEmail.toLowerCase().trim(),
-      input.contactPhone || null,
-      input.siteLocation,
-      input.requirementsText || null,
-      input.leadManagerId || actor.id,
-      now,
-    ],
-  );
-
-  await recordAuditEvent(db, {
-    orgId: actor.orgId,
-    actorId: actor.id,
-    entityType: "ENQUIRY",
-    entityId: id,
-    action: "ENQUIRY_CREATED",
-    newState: {
-      contactName: input.contactName,
-      contactEmail: input.contactEmail,
-      siteLocation: input.siteLocation,
-    },
-    reason: "New client enquiry received",
-  });
+  if (!input.contactName?.trim() || !input.contactEmail?.trim() || !input.siteLocation?.trim())
+    throw new AuthorizationError("Enter the name, email and site location.", "INVALID_INPUT");
+  const owner = input.leadManagerId || actor.id;
+  if (owner !== actor.id && !await db.prepare(`SELECT 1 FROM users u JOIN organization_memberships m ON m.user_id=u.id
+    WHERE u.id=? AND m.org_id=? AND m.is_active=1 AND u.status='ACTIVE'`).bind(owner,actor.orgId).first())
+    throw new AuthorizationError("Choose an active team member.", "INVALID_INPUT");
+  const fields = [input.contactName.trim(), input.contactEmail.toLowerCase().trim(),
+    input.contactPhone || null, input.siteLocation.trim(), input.requirementsText || null, owner];
+  const {id,commit} = await intakeRequest(actor,"ENQUIRY_CREATED",input.requestKey,fields);
+  await commit(db,[db.prepare(`INSERT INTO enquiries
+    (id,org_id,contact_name,contact_email,contact_phone,site_location,requirements_text,lead_manager_id,status,revision,created_at)
+    VALUES (?,?,?,?,?,?,?,?,'OPEN',1,?)`).bind(id,actor.orgId,...fields,Date.now())],
+    {contactName:input.contactName,contactEmail:input.contactEmail,siteLocation:input.siteLocation},
+    "New client enquiry received");
 
   return { id, status: "OPEN" };
 }
@@ -112,7 +95,7 @@ export async function recordFeasibilityStudy(
     id: string;
     org_id: string;
     status: string;
-  }>(db, "SELECT id, org_id, status FROM enquiries WHERE id = ?", [enquiryId]);
+  }>(db, "SELECT id, org_id, status FROM enquiries WHERE status <> 'TRASHED' AND id = ?", [enquiryId]);
 
   if (!enquiry || enquiry.org_id !== actor.orgId) {
     throw new AuthorizationError("Enquiry not found.", "NOT_FOUND");
@@ -139,7 +122,7 @@ export async function recordFeasibilityStudy(
 
   await execute(
     db,
-    "UPDATE enquiries SET status = 'FEASIBILITY_REVIEW', revision = revision + 1 WHERE id = ?",
+    "UPDATE enquiries SET status = 'FEASIBILITY_REVIEW', revision = revision + 1 WHERE id = ? AND status <> 'TRASHED'",
     [enquiryId],
   );
 
@@ -182,7 +165,7 @@ export async function closeEnquiry(
     linked_project_id: string | null;
   }>(
     db,
-    "SELECT id, org_id, status, linked_project_id FROM enquiries WHERE id = ?",
+    "SELECT id, org_id, status, linked_project_id FROM enquiries WHERE status <> 'TRASHED' AND id = ?",
     [enquiryId],
   );
 
@@ -193,7 +176,7 @@ export async function closeEnquiry(
   // Update status to LOST or DECLINED with reason
   await execute(
     db,
-    "UPDATE enquiries SET status = ?, decline_reason = ?, revision = revision + 1 WHERE id = ?",
+    "UPDATE enquiries SET status = ?, decline_reason = ?, revision = revision + 1 WHERE id = ? AND status <> 'TRASHED'",
     [input.status, input.reason, enquiryId],
   );
 
@@ -237,7 +220,7 @@ export async function convertEnquiryToProject(
     contact_name: string;
     site_location: string;
     status: string;
-  }>(db, "SELECT * FROM enquiries WHERE id = ?", [enquiryId]);
+  }>(db, "SELECT * FROM enquiries WHERE status <> 'TRASHED' AND id = ?", [enquiryId]);
 
   if (!enquiry || enquiry.org_id !== actor.orgId) {
     throw new AuthorizationError("Enquiry not found.", "NOT_FOUND");
@@ -262,7 +245,7 @@ export async function convertEnquiryToProject(
     FinanceService.activeGuard(db, actor),
     atomicGuard(
       db,
-      "EXISTS(SELECT 1 FROM enquiries WHERE id=? AND org_id=? AND status NOT IN ('CONVERTED','LOST','DECLINED') AND linked_project_id IS NULL)",
+      "EXISTS(SELECT 1 FROM enquiries WHERE id=? AND org_id=? AND status NOT IN ('CONVERTED','LOST','DECLINED','TRASHED') AND linked_project_id IS NULL)",
       [enquiryId, actor.orgId],
     ),
   ];
@@ -348,7 +331,7 @@ export async function convertEnquiryToProject(
   plan.push(
     db
       .prepare(
-        "UPDATE enquiries SET status = 'CONVERTED', linked_project_id = ?, revision = revision + 1 WHERE id = ?",
+        "UPDATE enquiries SET status = 'CONVERTED', linked_project_id = ?, revision = revision + 1 WHERE id = ? AND status <> 'TRASHED'",
       )
       .bind(...[projectId, enquiryId]),
   );
@@ -382,7 +365,7 @@ export async function listEnquiries(actor: UserPrincipal, db: D1Database) {
 
   return await query(
     db,
-    "SELECT * FROM enquiries WHERE org_id = ? ORDER BY created_at DESC",
+    "SELECT * FROM enquiries WHERE status <> 'TRASHED' AND org_id = ? ORDER BY created_at DESC",
     [actor.orgId],
   );
 }
@@ -405,7 +388,7 @@ export async function getEnquiry(
 
   const enquiry = await queryFirst(
     db,
-    "SELECT * FROM enquiries WHERE id = ? AND org_id = ?",
+    "SELECT * FROM enquiries WHERE status <> 'TRASHED' AND id = ? AND org_id = ?",
     [enquiryId, actor.orgId],
   );
 

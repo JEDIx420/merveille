@@ -1,13 +1,14 @@
 "use client";
 import { cx } from "@/components/utilities";
-import { readResponse } from "@/components/ui";
+import { submitIntake } from "@/components/submit-intake";
 import layout from "./page.module.css";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 
 export default function NewEnquiryPage() {
   const router = useRouter();
+  const requestKey = useRef("");
   const [contactName, setContactName] = useState("");
   const [contactEmail, setContactEmail] = useState("");
   const [contactPhone, setContactPhone] = useState("");
@@ -22,21 +23,10 @@ export default function NewEnquiryPage() {
     setError("");
 
     try {
-      const res = await fetch("/api/enquiries", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contactName,
-          contactEmail,
-          contactPhone: contactPhone || undefined,
-          siteLocation,
-          requirementsText: requirementsText || undefined,
-        }),
+      const data = await submitIntake("/api/enquiries", requestKey, {
+        contactName, contactEmail, contactPhone: contactPhone || undefined,
+        siteLocation, requirementsText: requirementsText || undefined,
       });
-
-      const data: any = await readResponse(res);
-      if (!res.ok) throw new Error(data.error || "Failed to record enquiry");
-
       router.push(`/enquiries/${data.id}`);
     } catch (err: any) {
       setError(err.message);
@@ -64,7 +54,7 @@ export default function NewEnquiryPage() {
         </p>
       </div>
 
-      {error && <div className={cx(layout.block6)}>{error}</div>}
+      {error && <div role="alert" className={cx(layout.block6)}>{error} <a href="/enquiries" target="_blank" rel="noopener">Check Leads in another tab</a></div>}
 
       <form
         onSubmit={handleSubmit}

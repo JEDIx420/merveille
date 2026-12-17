@@ -1,3 +1,4 @@
+import { createLead, listLeads, moveLeadToTrash, updateLeadStage } from "@/server/domain/enquiries/leads-service";
 import { describe, it, expect, beforeEach } from "vitest";
 import { setupMigratedTestDb } from "../../test-db";
 import { execute, query, queryFirst } from "@/server/db";
@@ -89,6 +90,37 @@ describe("Phase P02: Project Portfolios, Lifecycle, and Enquiry Intake", () => {
         [`om_${u.id}`, orgId, u.id, Date.now()]
       );
     }
+  });
+
+  it("replays intake after a lost response without creating a second card or follow-up", async () => {
+    const input = { requestKey:crypto.randomUUID(),contactName:"Test",contactEmail:"case@example.invalid",siteLocation:"Sample" };
+    const first = await createEnquiry(managerUser,input,db);
+    expect(await createEnquiry(managerUser,input,db)).toEqual(first);
+    await expect(createEnquiry(managerUser,{...input,siteLocation:"Changed"},db)).rejects.toMatchObject({code:"CONFLICT"});
+    const lead = {requestKey:crypto.randomUUID(),name:"Example",requirement:"Review",nextAction:"Check"};
+    const saved = await createLead(managerUser,lead,db);
+    expect(await createLead(managerUser,lead,db)).toEqual(saved);
+    expect(await listEnquiries(managerUser,db)).toHaveLength(2);
+    expect(await query(db,"SELECT id FROM lead_followups WHERE enquiry_id=?",[saved.id])).toHaveLength(1);
+    expect(await query(db,"SELECT id FROM audit_events WHERE entity_id=?",[first.id])).toHaveLength(1);
+  });
+
+  it("removes a duplicate from the pipeline without losing history or allowing stale edits", async () => {
+    const {id} = await createLead(managerUser,{name:"Example",requirement:"Sample",nextAction:"Call"},db);
+    await updateLeadStage(managerUser,id,"LOST","Duplicate",db);
+    await expect(moveLeadToTrash(mainClientUser,db,id,2,false)).rejects.toMatchObject({code:"FORBIDDEN"});
+    await expect(moveLeadToTrash(managerUser,db,id,1,false)).rejects.toMatchObject({code:"CONFLICT"});
+    await moveLeadToTrash(managerUser,db,id,2,false);
+    expect(await listLeads(managerUser,db,{})).toHaveLength(0);
+    expect(await listEnquiries(managerUser,db)).toHaveLength(0);
+    expect(await listLeads(managerUser,db,{filter:"TRASH"})).toHaveLength(1);
+    await expect(updateLeadStage(managerUser,id,"NEW",undefined,db)).rejects.toThrow();
+    await expect(getEnquiry(managerUser,id,db)).rejects.toThrow();
+    await moveLeadToTrash(adminUser,db,id,3,true);
+    const [lead] = await listLeads(managerUser,db,{});
+    expect(lead).toMatchObject({status:"LOST",lead_stage:"LOST",decline_reason:"Duplicate",next_action_text:"Call"});
+    await updateLeadStage(managerUser,id,"WON",undefined,db);
+    await expect(moveLeadToTrash(managerUser,db,id,5,false)).rejects.toThrow();
   });
 
   describe("AC-009: Enquiry Closed Lost/Declined Without Active Project", () => {

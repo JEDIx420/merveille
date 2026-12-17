@@ -226,7 +226,7 @@ function ProjectPortfolio() {
               type="button"
             >
               <Tag aria-hidden size={13} />
-              {p.category?.name || "Add category"}
+              {p.category?.name || "Add category & color"}
             </button>
           ) : p.category && (
             <span className={portfolio.category} data-project-tone={p.category.color}>{p.category.name}</span>

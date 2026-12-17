@@ -3,6 +3,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { getSessionPrincipal } from "@/server/auth/session";
 import {
   listLeads,
+  moveLeadToTrash,
   createLead,
   updateLeadStage,
   reassignLeadOwner,
@@ -55,6 +56,10 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = (await request.json()) as any;
+    if (body.action === "trash" || body.action === "restore") {
+      const result = await moveLeadToTrash(auth.principal, env.DB, body.leadId, body.revision, body.action === "restore");
+      return NextResponse.json({ok:true,...result});
+    }
     if (body.action === "stage") {
       const result = await updateLeadStage(
         auth.principal,
@@ -102,6 +107,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true, ...result });
     }
 
+    if (body.action) return NextResponse.json({error:"Unknown lead action."},{status:400});
     const created = await createLead(auth.principal, body, env.DB);
     return NextResponse.json({ ok: true, ...created }, { status: 201 });
   } catch (err) {

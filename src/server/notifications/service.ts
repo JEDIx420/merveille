@@ -178,7 +178,7 @@ export class NotificationService {
       `SELECT f.*, e.contact_name FROM lead_followups f
        JOIN enquiries e ON e.id=f.enquiry_id
        WHERE f.org_id=? AND f.is_completed=0 AND f.due_date IS NOT NULL AND f.due_date<=?
-         AND e.lead_stage NOT IN ('WON','LOST')
+         AND e.status<>'TRASHED' AND e.lead_stage NOT IN ('WON','LOST')
        LIMIT 100`,
       [orgId, date],
     );
@@ -211,7 +211,7 @@ export class NotificationService {
         db,
         `SELECT e.id, e.contact_name, e.lead_manager_id
          FROM enquiries e
-         WHERE e.org_id=? AND e.lead_stage NOT IN ('WON','LOST')
+         WHERE e.org_id=? AND e.status<>'TRASHED' AND e.lead_stage NOT IN ('WON','LOST')
            AND (e.snoozed_until IS NULL OR e.snoozed_until <= ?)
            AND e.created_at <= ?
            AND e.lead_manager_id IS NOT NULL
@@ -411,7 +411,7 @@ export class NotificationService {
     if (n.source_entity_type === "LEAD_FOLLOWUP") {
       const f = await queryFirst<any>(
         db,
-        `SELECT f.is_completed, f.owner_user_id,f.due_date,e.lead_stage FROM lead_followups f JOIN enquiries e ON e.id=f.enquiry_id AND e.org_id=f.org_id WHERE f.id=? AND f.org_id=?`,
+        `SELECT f.is_completed, f.owner_user_id,f.due_date,e.lead_stage FROM lead_followups f JOIN enquiries e ON e.id=f.enquiry_id AND e.org_id=f.org_id WHERE e.status<>'TRASHED' AND f.id=? AND f.org_id=?`,
         [n.source_entity_id, n.org_id],
       );
       return (
@@ -425,7 +425,7 @@ export class NotificationService {
     if (n.source_entity_type === "LEAD_NEEDS_ATTENTION") {
       const e = await queryFirst<any>(
         db,
-        `SELECT lead_stage, lead_manager_id FROM enquiries e WHERE id=? AND org_id=? AND (snoozed_until IS NULL OR snoozed_until<=?) AND NOT EXISTS(SELECT 1 FROM lead_followups f WHERE f.enquiry_id=e.id AND f.is_completed=0)`,
+        `SELECT lead_stage, lead_manager_id FROM enquiries e WHERE e.status<>'TRASHED' AND id=? AND org_id=? AND (snoozed_until IS NULL OR snoozed_until<=?) AND NOT EXISTS(SELECT 1 FROM lead_followups f WHERE f.enquiry_id=e.id AND f.is_completed=0)`,
         [n.source_entity_id, n.org_id, Date.now()],
       );
       return (

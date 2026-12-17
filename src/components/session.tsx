@@ -3,7 +3,8 @@ import { createContext, useContext, useEffect, useState, useRef, useCallback } f
 import type { UserPrincipal } from "@/server/auth/principal";
 import { createWorkspaceReader, readWorkspaceJSON } from "./workspace-read";
 import { readSession, type SessionIssue } from "./session-read";
-import { STUDIO_RELEASE } from "@/shared/studio-release";
+import { useStudioUpdate } from "./studio-update";
+import { STUDIO_BUILD } from "@/shared/studio-release";
 
 const Context = createContext<{
   principal: UserPrincipal | null;
@@ -17,7 +18,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [principal, setPrincipal] = useState<UserPrincipal | null>(null);
   const [loading, setLoading] = useState(true);
   const [issue, setIssue] = useState<SessionIssue>();
-  const [updateAvailable, setUpdateAvailable] = useState(false);
+  const [nextBuild, setNextBuild] = useState<string>();
+  useStudioUpdate(principal && !issue ? nextBuild : undefined);
   const [reader] = useState(() => createWorkspaceReader());
   const current = useRef<AbortController | null>(null);
   const readWorkspace = useCallback((url: string, signal?: AbortSignal) => {
@@ -38,7 +40,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setPrincipal(known =>
         JSON.stringify(known) === JSON.stringify(result.principal) ? known : result.principal
       );
-      setUpdateAvailable(!!result.release && result.release !== STUDIO_RELEASE);
+      setNextBuild(result.release && result.release !== STUDIO_BUILD ? result.release : undefined);
     }
     setIssue(result.issue);
     setLoading(false);
@@ -53,18 +55,22 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const visible = () => {
       if (document.hidden) hiddenAt = Date.now();
       else if (hiddenAt) {
-        if (Date.now() - hiddenAt >= 60_000) resume();
+        resume();
         hiddenAt = 0;
       }
     };
     const restored = (event: PageTransitionEvent) => {
       if (event.persisted) resume();
     };
+    const timer = window.setInterval(() => {
+      if (!document.hidden) resume();
+    }, 5 * 60_000);
     window.addEventListener("workspace:changed", changed, true);
     window.addEventListener("online", resume);
     document.addEventListener("visibilitychange", visible);
     window.addEventListener("pageshow", restored);
     return () => {
+      window.clearInterval(timer);
       current.current?.abort();
       reader.clear();
       window.removeEventListener("workspace:changed", changed, true);
@@ -74,7 +80,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     };
   }, [refresh, reader]);
   return (
-    <Context.Provider value={{ principal, loading, issue, updateAvailable, refresh, readWorkspace }}>
+    <Context.Provider value={{ principal, loading, issue, updateAvailable: !!nextBuild, refresh, readWorkspace }}>
       {children}
     </Context.Provider>
   );

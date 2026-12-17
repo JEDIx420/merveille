@@ -95,13 +95,13 @@ export function StudioAppProvider({ children }: { children: React.ReactNode }) {
               <h3>iPhone or iPad</h3>
               <ol>
                 <li>In Safari, tap <Share size={16} aria-hidden /> <b>Share</b>. You may find it under More.</li>
-                <li>Choose <b>Add to Home Screen</b>.</li>
+                <li>Choose <b>Add to Home Screen</b>. Check for the gold Merveille logo.</li>
                 <li>Turn on <b>Open as Web App</b> if shown, then tap <b>Add</b>.</li>
               </ol>
             </section>
             <section><h3>Android</h3><p>In Chrome, open the menu and choose <b>Install and create shortcut</b> or <b>Add to Home screen</b>, then <b>Install</b>.</p></section>
             <section><h3>Computer</h3><p>Use the install option in your browser’s address bar or menu if available.</p></section>
-            <p className={styles.note}>Studio requires a connection. If asked, sign in with your invited email when you first open the app.</p>
+            <p className={styles.note}>Studio checks for updates when you return online. Finish any open edits before reloading. You can keep the same icon for future updates.</p>
           </div>
         </Dialog>
       )}

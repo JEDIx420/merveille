@@ -531,6 +531,29 @@ describe("Phase 06: Updates, Internal Notes, Announcements, and Permits", () => 
     expect((clientSanction as any).staffNotes).toBeUndefined();
   });
 
+  it("corrects internal permits with evidence and restricts withdrawal of shared records to the manager", async () => {
+    await PermitsService.ensureMilestones(db, testOrgId, testProjectId);
+    const permits = () => PermitsService.getProjectPermits(db, staffUser, testProjectId);
+    const [first,other] = await permits();
+    const input = {milestoneId:first.milestoneId,observedStatusText:"Review",lastCheckedDate:"2026-11-24",sourceDescription:"Local test"};
+    const {observationId:id} = await PermitsService.recordObservation(db,staffUser,{
+      ...input,files:[{fileId:"fil_permit_summary",isClientShared:false}]
+    });
+    await expect(PermitsService.recordObservation(db,staffUser,{...input,milestoneId:other.milestoneId,replaces:id})).rejects.toThrow();
+    await expect(PermitsService.removeObservation(db,clientUser,testProjectId,input.milestoneId,id)).rejects.toThrow();
+    const {observationId:next} = await PermitsService.recordObservation(db,staffUser,{...input,replaces:id,observedStatusText:"Corrected"});
+    await expect(PermitsService.submitObservationForSharing(db,staffUser,id)).rejects.toThrow();
+    const timeline = (await permits()).find(m=>m.milestoneId===input.milestoneId) as any;
+    expect(timeline.observations.find((o:any)=>o.id===next).files[0]).toMatchObject({id:"fil_permit_summary",is_client_shared:0});
+    await PermitsService.submitObservationForSharing(db,staffUser,next);
+    await PermitsService.reviewObservationSharing(db,managerUser,{observationId:next,decision:"APPROVE"});
+    await expect(PermitsService.removeObservation(db,staffUser,testProjectId,input.milestoneId,next)).rejects.toThrow();
+    await PermitsService.removeObservation(db,managerUser,testProjectId,input.milestoneId,next);
+    const client = await PermitsService.getProjectPermits(db,clientUser,testProjectId);
+    expect(client.some((m:any)=>m.hasPublishedRecord)).toBe(false);
+    await expect(PermitsService.submitObservationForSharing(db,staffUser,next)).rejects.toThrow();
+  });
+
   it("shows only a milestone’s own shared observation and still-authorized evidence", async () => {
     await PermitsService.ensureMilestones(db, testOrgId, testProjectId);
     const permits = () => PermitsService.getProjectPermits(db, clientUser, testProjectId);

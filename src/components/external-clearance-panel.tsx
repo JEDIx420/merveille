@@ -6,9 +6,14 @@ import { useSession } from "@/components/session";
 import { hasCapability } from "@/server/auth/principal";
 import { Button, Badge, readResponse } from "@/components/ui";
 
-export function ExternalClearancePanel({ projectId }: { projectId: string }) {
+export function ExternalClearancePanel({ projectId, quotations, archived }: {
+  projectId: string;
+  quotations: {id: string; title: string; version_number: number; status: string}[];
+  archived: boolean;
+}) {
   const { principal } = useSession();
-  const isAdmin = hasCapability(principal, "ADMIN");
+  const isAdmin = !archived && hasCapability(principal, "ADMIN");
+  const accepted = quotations.filter(q => q.status === "ACCEPTED");
   const [mode, setMode] = useState<string>("EXTERNAL");
   const [clearances, setClearances] = useState<any[]>([]);
   const [entityType, setEntityType] = useState<"QUOTATION" | "CHANGE_REQUEST">("QUOTATION");
@@ -99,7 +104,7 @@ export function ExternalClearancePanel({ projectId }: { projectId: string }) {
         <div>
           <h2 style={{ fontSize: "var(--type-section-title)", fontWeight: 600 }}>External Commercial Clearance</h2>
           <p className="text-muted" style={{ fontSize: "var(--type-small)" }}>
-            Billing &amp; payments are managed outside the portal. Historical records remain read-only; project activation and extra-work authorization require ADMIN-confirmed clearance tied to the accepted scope version.
+            Billing &amp; payments are managed outside the portal. Historical records remain read-only. Project activation and extra-work authorization require ADMIN-confirmed clearance tied to the accepted scope version.
           </p>
         </div>
         <Badge>{mode === "EXTERNAL" ? "External Billing Mode" : "Legacy Portal Mode"}</Badge>
@@ -138,19 +143,31 @@ export function ExternalClearancePanel({ projectId }: { projectId: string }) {
 
       {isAdmin && (
         <form onSubmit={handleRecord} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "0.5rem", alignItems: "end" }}>
-          <StudioSelect aria-label="Scope entity type" value={entityType} onChange={(e) => setEntityType(e.target.value as any)} style={{ padding: "0.4rem", borderRadius: "6px", border: "1px solid var(--merveille-border)" }}>
+          <StudioSelect aria-label="Scope entity type" value={entityType} onChange={(e) => { setEntityId(""); setVersionNumber("1"); setEntityType(e.target.value as any); }} style={{ padding: "0.4rem", borderRadius: "6px", border: "1px solid var(--merveille-border)" }}>
             <option value="QUOTATION">Quotation</option>
             <option value="CHANGE_REQUEST">Change Request</option>
           </StudioSelect>
-          <input type="text" required placeholder="Quote / CR ID *" value={entityId} onChange={(e) => setEntityId(e.target.value)} style={{ padding: "0.4rem", borderRadius: "6px", border: "1px solid var(--merveille-border)" }} />
-          <input type="number" min={1} required placeholder="Version #" value={versionNumber} onChange={(e) => setVersionNumber(e.target.value)} style={{ padding: "0.4rem", borderRadius: "6px", border: "1px solid var(--merveille-border)" }} />
+          {entityType === "QUOTATION" ? (
+            <StudioSelect required aria-label="Accepted quotation" value={entityId}
+              onChange={e => {
+                const quote = accepted.find(q => q.id === e.target.value);
+                setEntityId(quote?.id || "");
+                setVersionNumber(String(quote?.version_number || 1));
+              }}>
+              <option value="">{accepted.length ? "Select accepted quotation" : "Awaiting client acceptance"}</option>
+              {accepted.map(q => <option key={q.id} value={q.id}>{q.title} · v{q.version_number}</option>)}
+            </StudioSelect>
+          ) : <>
+            <input aria-label="Change request ID" required placeholder="Change request ID" value={entityId} onChange={e => setEntityId(e.target.value)} />
+            <input aria-label="Change request version" type="number" min={1} required value={versionNumber} onChange={e => setVersionNumber(e.target.value)} />
+          </>}
           <StudioSelect aria-label="Clearance type" value={clearanceType} onChange={(e) => setClearanceType(e.target.value as any)} style={{ padding: "0.4rem", borderRadius: "6px", border: "1px solid var(--merveille-border)" }}>
             <option value="ADVANCE_RECEIVED">Advance Received</option>
             <option value="PAYMENT_CLEARED">Payment Cleared</option>
             <option value="WAIVED">Waived</option>
           </StudioSelect>
           <input type="text" required placeholder="External Ref # *" value={externalReference} onChange={(e) => setExternalReference(e.target.value)} style={{ padding: "0.4rem", borderRadius: "6px", border: "1px solid var(--merveille-border)" }} />
-          <Button type="submit" disabled={saving}>
+          <Button type="submit" disabled={saving || !entityId}>
             {saving ? "Recording…" : "Confirm Clearance"}
           </Button>
         </form>
