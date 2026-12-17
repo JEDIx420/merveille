@@ -1,4 +1,5 @@
 "use client";
+import { directDelivery } from "@/shared/studio-delivery";
 
 import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -148,6 +149,7 @@ export default function ProjectOverviewPage({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             action,
+            ...(action === "ACTIVATE" && { expectedRevision: data?.project.revision }),
             ...((action === "archive" || action === "reopen") && {
               idempotencyKey: crypto.randomUUID(), expectedRevision: data?.project.revision,
             }),
@@ -195,7 +197,7 @@ export default function ProjectOverviewPage({
   const paused = project.status === "PAUSED";
   const draft = project.status === "DRAFT";
   const canActivate =
-    !!setup?.acceptedVersion && (setup.mode !== "EXTERNAL" || !!setup.cleared);
+    directDelivery || (!!setup?.acceptedVersion && (setup.mode !== "EXTERNAL" || !!setup.cleared));
   const completed = stages.filter((s) => s.status === "COMPLETED").length;
   const currentId = currentStage(stages,project.stage)?.id;
   const close = () => {
@@ -262,7 +264,7 @@ export default function ProjectOverviewPage({
             <h2>
               {paused
                 ? "Delivery paused"
-                : canActivate && setup.mode === "EXTERNAL"
+                : directDelivery || (canActivate && setup?.mode === "EXTERNAL")
                   ? "Ready to activate"
                   : "Before delivery"}
             </h2>
@@ -270,14 +272,17 @@ export default function ProjectOverviewPage({
               {paused
                 ? project.pause_reason ||
                   "Contact the assigned manager for the next step."
-                : setupStep(setup)}
+                : directDelivery
+                  ? manager ? "Activate when your team is ready. You can add stages at any time."
+                    : "The assigned project manager can activate this project."
+                  : setupStep(setup)}
             </p>
           </div>
-          {draft && setup && canSeeHistory && (
+          {draft && (directDelivery ? manager : setup && canSeeHistory) && (
             <div className={layout.actions}>
-              <Link href={"/projects/" + id + "/finance"}>
+              {!directDelivery && setup && <Link href={"/projects/" + id + "/finance"}>
                 {grant?.financeAuthor && !setup.acceptedVersion ? "Prepare quotation" : "Commercial history"}
-              </Link>
+              </Link>}
               {manager && canActivate && (
                 <Button
                   disabled={busy}
@@ -286,7 +291,7 @@ export default function ProjectOverviewPage({
                       await feedback.confirm(
                         "Activate delivery for " +
                           project.name +
-                          "? The accepted quotation and commercial clearance will be checked again.",
+                          (directDelivery ? "?" : "? The accepted quotation and commercial clearance will be checked again."),
                       )
                     )
                       await save("ACTIVATE", "Delivery activated.");
@@ -316,7 +321,7 @@ export default function ProjectOverviewPage({
             </header>
             {!manager && !archived && <p>{project.manager_name || "The assigned manager"} can edit the sequence, change dates and mark stages complete.</p>}
             {!stages.length ? (
-              <p>No stages recorded.</p>
+              <p>Stages are optional. Tasks can be created and completed without a stage.</p>
             ) : (
               <ol className={layout.stages}>
                 {stages.map((stage) => {

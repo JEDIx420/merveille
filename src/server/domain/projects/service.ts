@@ -1,6 +1,7 @@
+import { directDelivery } from "@/shared/studio-delivery";
 /**
  * Project portfolio, lifecycle, and guarded activation domain service for Merveille Designs.
- * Enforces strict role scopes, commercial activation gates, and optimistic concurrency.
+ * Enforces strict role scopes, deployment-specific activation rules, and optimistic concurrency.
  */
 
 import { UserPrincipal, hasCapability } from "@/server/auth/principal";
@@ -113,6 +114,7 @@ export async function listProjects(
     [principal.orgId],
   );
   return result.map(({ category_json, ...p }) => {
+    if (directDelivery) { delete p.quote_accepted_at; delete p.advance_confirmed_at; }
     if (canReadInternalNotes(principal, p.id))
       return {
         ...p,
@@ -224,14 +226,15 @@ export async function getProject(
     };
   const onboarding = await db
     .prepare(
-      "SELECT reported_start_date,handover_notes,commercial_notes,created_at FROM project_onboarding WHERE project_id=? AND org_id=?",
+      `SELECT reported_start_date,handover_notes,${directDelivery ? "" : "commercial_notes,"}created_at FROM project_onboarding WHERE project_id=? AND org_id=?`,
     )
     .bind(projectId, principal.orgId)
     .first();
   // Only the people responsible for activation need readiness. Do not
   // expose references, amounts, notes or the administrator's evidence.
+  if (directDelivery) { delete project.quote_accepted_at; delete project.advance_confirmed_at; }
   const setup =
-    options.includeSetup &&
+    !directDelivery && options.includeSetup &&
     !project.is_archived &&
     project.status === "DRAFT" &&
     (hasCapability(principal, "MANAGER", projectId) ||
@@ -277,14 +280,43 @@ export async function getProject(
 
 /**
  * Activate a project (REQ-PRJ-002, DEC-007, AC-010).
- * The finance service verifies acceptance and the applicable clearance mode.
+ * Studio activation records an operational decision only.
  */
 export async function activateProject(
   actor: UserPrincipal,
   projectId: string,
   db: D1Database,
+  expectedRevision?: number,
 ) {
-  return FinanceService.activateProject(db, actor, projectId);
+  if (!directDelivery) return FinanceService.activateProject(db, actor, projectId);
+  assertProjectAccess(actor, projectId);
+  const assigned = `EXISTS (SELECT 1 FROM project_memberships m
+    WHERE m.project_id=p.id AND m.org_id=p.org_id AND m.user_id=?
+    AND m.is_active=1 AND m.project_role='MANAGER')`;
+  const current = await queryFirst<{ status: string; revision: number }>(
+    db, `SELECT p.status,p.revision FROM projects p WHERE p.id=? AND p.org_id=?
+    AND p.is_archived=0 AND ${assigned}`, [projectId,actor.orgId,actor.id],
+  );
+  if (!current || !hasCapability(actor, "MANAGER", projectId))
+    throw new AuthorizationError("Only the assigned project manager can activate this project.", "FORBIDDEN");
+  if (current.status === "ACTIVE") return { projectId, status: "ACTIVE" };
+  if (current.status !== "DRAFT" || expectedRevision !== current.revision)
+    throw new AuthorizationError("The project changed. Review the latest overview.", "CONCURRENCY_CONFLICT");
+  const now = Date.now();
+  await FinanceService.commit(db, [
+    FinanceService.activeGuard(db, actor),
+    atomicGuard(db, `EXISTS (SELECT 1 FROM projects p WHERE p.id=? AND p.org_id=?
+      AND p.status='DRAFT' AND p.is_archived=0 AND p.revision=? AND ${assigned})`,
+      [projectId, actor.orgId, current.revision, actor.id]),
+    db.prepare("UPDATE projects SET status='ACTIVE',activated_at=?,activated_by_user_id=?,revision=revision+1 WHERE id=? AND org_id=?")
+      .bind(now, actor.id, projectId, actor.orgId),
+    db.prepare(`INSERT INTO project_events(id,project_id,actor_id,event_type,old_state,new_state,reason,created_at)
+      VALUES (?,?,?,'PROJECT_ACTIVATED','DRAFT','ACTIVE','Project activated by manager',?)`)
+      .bind(crypto.randomUUID(),projectId,actor.id,now),
+    FinanceService.audit(db, actor, "PROJECT", projectId, "PROJECT_ACTIVATED",
+      {from:"DRAFT",to:"ACTIVE",revision:current.revision,mode:"DIRECT"}),
+  ]);
+  return { projectId, status: "ACTIVE" };
 }
 
 /**

@@ -1,3 +1,4 @@
+import { directDelivery } from "@/shared/studio-delivery";
 import { helpArticles, type HelpArticle } from "./help";
 
 type Answer = { article: HelpArticle; text: string };
@@ -195,7 +196,7 @@ export function answerQuestion(question: string): Answer | null {
       "projects",
       task || /\btimeline\b/.test(q)
         ? "Open Timeline → By stage. The assigned manager can choose Add task in a stage or use Move to stage on an existing task. Use Schedule to check dates."
-        : "When creating a project, use Customize stages to edit suggestions or Start from scratch. For existing work, the assigned manager chooses Overview → Edit stages, selects the current stage and saves. Clients can see stage names.",
+        : "Projects start without stages. Choose Add stages and name each stage. Later, the assigned project manager can open Overview → Add stages or Edit stages. Clear stages removes unused stages when saved",
     );
   if (!client && !consultant && !drawing && !/\b(changes?|materials?|approvals?|access|leave|payments?)\b/.test(q)
     && (/\b(open request|withdraw (?:my |a |the )?request|request now|follow up on (?:my |a |the )?request)\b/.test(q)
@@ -281,7 +282,7 @@ export function answerQuestion(question: string): Answer | null {
   )
     return reply(
       "project-setup",
-      "The main client accepts the exact quotation or scope. An administrator confirms external clearance for that version. The project manager then reviews activation or additional work. Revisions need their own checks.",
+      directDelivery ? "The assigned project manager opens Overview and chooses Activate project. Stages are optional. For additional work, review the scope in Changes." : "The main client accepts the exact quotation or scope. An administrator confirms external clearance for that version. The project manager then reviews activation or additional work. Revisions need their own checks.",
     );
   if (
     /\b(income|payments?|expenses?|accounting|financ\w*|receipts?|commercial history|invoices?)\b/.test(
@@ -289,8 +290,8 @@ export function answerQuestion(question: string): Answer | null {
     )
   )
     return reply(
-      "commercial-history",
-      "Use the firm’s external accounting system for new income and expenses. Where access allows, find historical records under the project’s More → Commercial history. Issued invoices and confirmed receipts track different amounts.",
+      directDelivery ? "project-setup" : "commercial-history",
+      directDelivery ? "Studio tracks project work. Ask your team about records held outside the workspace." : "Use the firm’s external accounting system for new income and expenses. Where access allows, find historical records under the project’s More → Commercial history. Issued invoices and confirmed receipts track different amounts.",
     );
   if (
     /\b(files?|pdfs?|documents?|attachments?|download\w*)\b/.test(q) &&

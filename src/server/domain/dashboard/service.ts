@@ -1,3 +1,4 @@
+import { directDelivery } from "@/shared/studio-delivery";
 import { businessDateISO } from "@/shared/config";
 import { canAcceptContractualDecisions } from "@/server/auth/policy";
 import { assertProjectOrganisation } from "@/server/auth/policy";
@@ -373,114 +374,115 @@ export class DashboardService {
         });
       }
 
-      // Invoices awaiting manager review / approval
-      let invQuery = `
-        SELECT i.*, p.code as project_code, p.name as project_name
-        FROM invoices i
-        JOIN projects p ON p.id = i.project_id
-        WHERE i.status IN ('DRAFT', 'IN_REVIEW', 'PENDING_APPROVAL') AND p.status != 'ARCHIVED'
-      `;
-      const invParams: any[] = [];
-      if (options?.projectId) {
-        invQuery += ` AND i.project_id = ?`;
-        invParams.push(options.projectId);
-      }
-      const draftInvoices = await db
-        .prepare(invQuery)
-        .bind(...invParams)
-        .all<any>();
-      for (const i of draftInvoices.results || []) {
-        items.push({
-          id: `invoice_appr:${i.id}`,
-          entityType: "INVOICE_APPROVAL",
-          entityId: i.id,
-          projectId: i.project_id,
-          projectCode: i.project_code,
-          projectName: i.project_name,
-          title: `Invoice ${i.invoice_number || i.id}`,
-          description: `Invoice drafted or submitted for review. Approval required before issuing.`,
-          requiredAction: `Review & approve invoice ${i.invoice_number || i.id}`,
-          urgency: "HIGH",
-          isOverdue: false,
-          dueDate: i.due_date,
-          link: `/projects/${i.project_id}/finance?invoiceId=${i.id}`,
-          createdAt: i.created_at || Date.now(),
-        });
-      }
+      if (!directDelivery) {
+        // Invoices awaiting manager review / approval
+        let invQuery = `
+          SELECT i.*, p.code as project_code, p.name as project_name
+          FROM invoices i
+          JOIN projects p ON p.id = i.project_id
+          WHERE i.status IN ('DRAFT', 'IN_REVIEW', 'PENDING_APPROVAL') AND p.status != 'ARCHIVED'
+        `;
+        const invParams: any[] = [];
+        if (options?.projectId) {
+          invQuery += ` AND i.project_id = ?`;
+          invParams.push(options.projectId);
+        }
+        const draftInvoices = await db
+          .prepare(invQuery)
+          .bind(...invParams)
+          .all<any>();
+        for (const i of draftInvoices.results || []) {
+          items.push({
+            id: `invoice_appr:${i.id}`,
+            entityType: "INVOICE_APPROVAL",
+            entityId: i.id,
+            projectId: i.project_id,
+            projectCode: i.project_code,
+            projectName: i.project_name,
+            title: `Invoice ${i.invoice_number || i.id}`,
+            description: `Invoice drafted or submitted for review. Approval required before issuing.`,
+            requiredAction: `Review & approve invoice ${i.invoice_number || i.id}`,
+            urgency: "HIGH",
+            isOverdue: false,
+            dueDate: i.due_date,
+            link: `/projects/${i.project_id}/finance?invoiceId=${i.id}`,
+            createdAt: i.created_at || Date.now(),
+          });
+        }
 
-      // Change requests awaiting manager estimate
-      let crEstQuery = `
-        SELECT cr.*, COALESCE(cr.request_number, cr.id) as reference_number, p.code as project_code, p.name as project_name
-        FROM change_requests cr
-        JOIN projects p ON p.id = cr.project_id
-        WHERE cr.status IN ('REQUESTED', 'ESTIMATING', 'AWAITING_ESTIMATE') AND p.status != 'ARCHIVED'
-      `;
-      const crEstParams: any[] = [];
-      if (options?.projectId) {
-        crEstQuery += ` AND cr.project_id = ?`;
-        crEstParams.push(options.projectId);
-      }
-      const crEstimates = await db
-        .prepare(crEstQuery)
-        .bind(...crEstParams)
-        .all<any>();
-      for (const cr of crEstimates.results || []) {
-        items.push({
-          id: `cr_est:${cr.id}`,
-          entityType: "CHANGE_ESTIMATE",
-          entityId: cr.id,
-          projectId: cr.project_id,
-          projectCode: cr.project_code,
-          projectName: cr.project_name,
-          title: `${cr.reference_number}: ${cr.title}`,
-          description: `Change request submitted. Manager must prepare cost & schedule estimate.`,
-          requiredAction: `Prepare estimate for ${cr.reference_number}`,
-          urgency: "HIGH",
-          isOverdue: false,
-          dueDate: null,
-          link: `/projects/${cr.project_id}/changes?changeId=${cr.id}`,
-          createdAt: cr.created_at || Date.now(),
-        });
-      }
+        // Change requests awaiting manager estimate
+        let crEstQuery = `
+          SELECT cr.*, COALESCE(cr.request_number, cr.id) as reference_number, p.code as project_code, p.name as project_name
+          FROM change_requests cr
+          JOIN projects p ON p.id = cr.project_id
+          WHERE cr.status IN ('REQUESTED', 'ESTIMATING', 'AWAITING_ESTIMATE') AND p.status != 'ARCHIVED'
+        `;
+        const crEstParams: any[] = [];
+        if (options?.projectId) {
+          crEstQuery += ` AND cr.project_id = ?`;
+          crEstParams.push(options.projectId);
+        }
+        const crEstimates = await db
+          .prepare(crEstQuery)
+          .bind(...crEstParams)
+          .all<any>();
+        for (const cr of crEstimates.results || []) {
+          items.push({
+            id: `cr_est:${cr.id}`,
+            entityType: "CHANGE_ESTIMATE",
+            entityId: cr.id,
+            projectId: cr.project_id,
+            projectCode: cr.project_code,
+            projectName: cr.project_name,
+            title: `${cr.reference_number}: ${cr.title}`,
+            description: `Change request submitted. Manager must prepare cost & schedule estimate.`,
+            requiredAction: `Prepare estimate for ${cr.reference_number}`,
+            urgency: "HIGH",
+            isOverdue: false,
+            dueDate: null,
+            link: `/projects/${cr.project_id}/changes?changeId=${cr.id}`,
+            createdAt: cr.created_at || Date.now(),
+          });
+        }
 
-      // Change requests accepted by client awaiting manager final authorization
-      let crAuthQuery = `
-        SELECT cr.*, COALESCE(cr.request_number, cr.id) as reference_number,
-               crv.version_number, p.code as project_code, p.name as project_name
-        FROM change_requests cr
-        JOIN change_request_versions crv ON (crv.change_request_id = cr.id AND crv.version_number = cr.current_version_number)
-        JOIN projects p ON p.id = cr.project_id
-        WHERE cr.status IN ('PAYMENT_CONFIRMED', 'ACCEPTED_AWAITING_PAYMENT', 'CLIENT_ACCEPTED') AND p.status != 'ARCHIVED'
-      `;
-      const crAuthParams: any[] = [];
-      if (options?.projectId) {
-        crAuthQuery += ` AND cr.project_id = ?`;
-        crAuthParams.push(options.projectId);
+        // Change requests accepted by client awaiting manager final authorization
+        let crAuthQuery = `
+          SELECT cr.*, COALESCE(cr.request_number, cr.id) as reference_number,
+                 crv.version_number, p.code as project_code, p.name as project_name
+          FROM change_requests cr
+          JOIN change_request_versions crv ON (crv.change_request_id = cr.id AND crv.version_number = cr.current_version_number)
+          JOIN projects p ON p.id = cr.project_id
+          WHERE cr.status IN ('PAYMENT_CONFIRMED', 'ACCEPTED_AWAITING_PAYMENT', 'CLIENT_ACCEPTED') AND p.status != 'ARCHIVED'
+        `;
+        const crAuthParams: any[] = [];
+        if (options?.projectId) {
+          crAuthQuery += ` AND cr.project_id = ?`;
+          crAuthParams.push(options.projectId);
+        }
+        const crAuths = await db
+          .prepare(crAuthQuery)
+          .bind(...crAuthParams)
+          .all<any>();
+        for (const cr of crAuths.results || []) {
+          items.push({
+            id: `cr_auth:${cr.id}`,
+            entityType: "CHANGE_AUTHORIZATION",
+            entityId: cr.id,
+            entityVersion: cr.version_number,
+            projectId: cr.project_id,
+            projectCode: cr.project_code,
+            projectName: cr.project_name,
+            title: `${cr.reference_number} v${cr.version_number}: ${cr.title}`,
+            description: `Client accepted estimate. Ready for manager authorization.`,
+            requiredAction: `Authorize change request ${cr.reference_number}`,
+            urgency: "HIGH",
+            isOverdue: false,
+            dueDate: null,
+            link: `/projects/${cr.project_id}/changes?changeId=${cr.id}`,
+            createdAt: cr.created_at || Date.now(),
+          });
+        }
       }
-      const crAuths = await db
-        .prepare(crAuthQuery)
-        .bind(...crAuthParams)
-        .all<any>();
-      for (const cr of crAuths.results || []) {
-        items.push({
-          id: `cr_auth:${cr.id}`,
-          entityType: "CHANGE_AUTHORIZATION",
-          entityId: cr.id,
-          entityVersion: cr.version_number,
-          projectId: cr.project_id,
-          projectCode: cr.project_code,
-          projectName: cr.project_name,
-          title: `${cr.reference_number} v${cr.version_number}: ${cr.title}`,
-          description: `Client accepted estimate. Ready for manager authorization.`,
-          requiredAction: `Authorize change request ${cr.reference_number}`,
-          urgency: "HIGH",
-          isOverdue: false,
-          dueDate: null,
-          link: `/projects/${cr.project_id}/changes?changeId=${cr.id}`,
-          createdAt: cr.created_at || Date.now(),
-        });
-      }
-
       // Snags awaiting triage or verification
       let snagTriageQuery = `
         SELECT s.*, p.code as project_code, p.name as project_name
@@ -552,7 +554,7 @@ export class DashboardService {
     }
 
     // Receipt confirmation and explicitly granted invoice issue actions.
-    if (isAdmin || principal.projectMemberships.some((m) => m.invoiceIssue)) {
+    if (!directDelivery && (isAdmin || principal.projectMemberships.some((m) => m.invoiceIssue))) {
       // Reported receipts awaiting confirmation
       const repReceipts = await db
         .prepare(
@@ -621,42 +623,43 @@ export class DashboardService {
       if (projectIds.length > 0) {
         const placeholders = projectIds.map(() => "?").join(",");
 
-        // Change requests awaiting client acceptance (exact version)
-        let crCliQuery = `
-          SELECT cr.*, COALESCE(cr.request_number, cr.id) as reference_number,
-                 crv.version_number,
-                 COALESCE(crv.total_minor, crv.price_minor, 0) as cost_minor,
-                 COALESCE(crv.schedule_impact_days, 0) as timeline_impact_days,
-                 p.code as project_code, p.name as project_name
-          FROM change_requests cr
-          JOIN change_request_versions crv ON (crv.change_request_id = cr.id AND crv.version_number = cr.current_version_number)
-          JOIN projects p ON p.id = cr.project_id
-          WHERE cr.status = 'AWAITING_CLIENT' AND cr.project_id IN (${placeholders}) AND p.status != 'ARCHIVED'
-        `;
-        const crCliList = await db
-          .prepare(crCliQuery)
-          .bind(...projectIds)
-          .all<any>();
-        for (const cr of crCliList.results || []) {
-          items.push({
-            id: `cr_dec:${cr.id}`,
-            entityType: "CHANGE_DECISION",
-            entityId: cr.id,
-            entityVersion: cr.version_number,
-            projectId: cr.project_id,
-            projectCode: cr.project_code,
-            projectName: cr.project_name,
-            title: `${cr.reference_number} v${cr.version_number}: ${cr.title}`,
-            description: `Proposed scope adjustment: ₹${((cr.cost_minor || 0) / 100).toLocaleString("en-IN")}, ${cr.timeline_impact_days || 0} days impact.`,
-            requiredAction: `Accept or decline estimate v${cr.version_number}`,
-            urgency: "HIGH",
-            isOverdue: false,
-            dueDate: null,
-            link: `/projects/${cr.project_id}/changes?changeId=${cr.id}&version=${cr.version_number}`,
-            createdAt: cr.created_at || Date.now(),
-          });
+        if (!directDelivery) {
+          // Change requests awaiting client acceptance (exact version)
+          let crCliQuery = `
+            SELECT cr.*, COALESCE(cr.request_number, cr.id) as reference_number,
+                   crv.version_number,
+                   COALESCE(crv.total_minor, crv.price_minor, 0) as cost_minor,
+                   COALESCE(crv.schedule_impact_days, 0) as timeline_impact_days,
+                   p.code as project_code, p.name as project_name
+            FROM change_requests cr
+            JOIN change_request_versions crv ON (crv.change_request_id = cr.id AND crv.version_number = cr.current_version_number)
+            JOIN projects p ON p.id = cr.project_id
+            WHERE cr.status = 'AWAITING_CLIENT' AND cr.project_id IN (${placeholders}) AND p.status != 'ARCHIVED'
+          `;
+          const crCliList = await db
+            .prepare(crCliQuery)
+            .bind(...projectIds)
+            .all<any>();
+          for (const cr of crCliList.results || []) {
+            items.push({
+              id: `cr_dec:${cr.id}`,
+              entityType: "CHANGE_DECISION",
+              entityId: cr.id,
+              entityVersion: cr.version_number,
+              projectId: cr.project_id,
+              projectCode: cr.project_code,
+              projectName: cr.project_name,
+              title: `${cr.reference_number} v${cr.version_number}: ${cr.title}`,
+              description: `Proposed scope adjustment: ₹${((cr.cost_minor || 0) / 100).toLocaleString("en-IN")}, ${cr.timeline_impact_days || 0} days impact.`,
+              requiredAction: `Accept or decline estimate v${cr.version_number}`,
+              urgency: "HIGH",
+              isOverdue: false,
+              dueDate: null,
+              link: `/projects/${cr.project_id}/changes?changeId=${cr.id}&version=${cr.version_number}`,
+              createdAt: cr.created_at || Date.now(),
+            });
+          }
         }
-
         // Material selections awaiting decision
         let matQuery = `
           SELECT msi.*, msi.needed_by_date as due_date, p.code as project_code, p.name as project_name
@@ -688,69 +691,72 @@ export class DashboardService {
           });
         }
 
-        // Quotations awaiting acceptance
-        let quoteQuery = `
-          SELECT q.*, p.code as project_code, p.name as project_name
-          FROM quotations q
-          JOIN projects p ON p.id = q.project_id
-          WHERE q.status IN ('SENT', 'ISSUED') AND q.project_id IN (${placeholders}) AND p.status != 'ARCHIVED'
-        `;
-        const quotes = await db
-          .prepare(quoteQuery)
-          .bind(...projectIds)
-          .all<any>();
-        for (const q of quotes.results || []) {
-          const qName = q.title || `Quotation v${q.version_number}`;
-          items.push({
-            id: `quote_dec:${q.id}`,
-            entityType: "QUOTE_DECISION",
-            entityId: q.id,
-            projectId: q.project_id,
-            projectCode: q.project_code,
-            projectName: q.project_name,
-            title: qName,
-            description: `Project quotation issued for review and acceptance.`,
-            requiredAction: `Review and accept ${qName}`,
-            urgency: "HIGH",
-            isOverdue: false,
-            dueDate: null,
-            link: `/projects/${q.project_id}/finance`,
-            createdAt: q.created_at || Date.now(),
-          });
+        if (!directDelivery) {
+          // Quotations awaiting acceptance
+          let quoteQuery = `
+            SELECT q.*, p.code as project_code, p.name as project_name
+            FROM quotations q
+            JOIN projects p ON p.id = q.project_id
+            WHERE q.status IN ('SENT', 'ISSUED') AND q.project_id IN (${placeholders}) AND p.status != 'ARCHIVED'
+          `;
+          const quotes = await db
+            .prepare(quoteQuery)
+            .bind(...projectIds)
+            .all<any>();
+          for (const q of quotes.results || []) {
+            const qName = q.title || `Quotation v${q.version_number}`;
+            items.push({
+              id: `quote_dec:${q.id}`,
+              entityType: "QUOTE_DECISION",
+              entityId: q.id,
+              projectId: q.project_id,
+              projectCode: q.project_code,
+              projectName: q.project_name,
+              title: qName,
+              description: `Project quotation issued for review and acceptance.`,
+              requiredAction: `Review and accept ${qName}`,
+              urgency: "HIGH",
+              isOverdue: false,
+              dueDate: null,
+              link: `/projects/${q.project_id}/finance`,
+              createdAt: q.created_at || Date.now(),
+            });
+          }
+
+          // Issued invoices with balance due (payment expectations)
+          let payDueQuery = `
+            SELECT i.*, p.code as project_code, p.name as project_name,
+                   i.outstanding_minor as remaining_balance_minor
+            FROM invoices i
+            JOIN projects p ON p.id = i.project_id
+            WHERE i.status = 'ISSUED' AND i.outstanding_minor > 0
+              AND i.project_id IN (${placeholders}) AND p.status != 'ARCHIVED'
+          `;
+          const dueInvoices = await db
+            .prepare(payDueQuery)
+            .bind(...projectIds)
+            .all<any>();
+          for (const i of dueInvoices.results || []) {
+            const isOverdue = !!(i.due_date && i.due_date < nowIso);
+            items.push({
+              id: `pay_due:${i.id}`,
+              entityType: "PAYMENT_DUE",
+              entityId: i.id,
+              projectId: i.project_id,
+              projectCode: i.project_code,
+              projectName: i.project_name,
+              title: `Invoice ${i.invoice_number} Payment`,
+              description: `Payment due: ₹${((i.remaining_balance_minor || 0) / 100).toLocaleString("en-IN")}`,
+              requiredAction: `View invoice & bank payment instructions`,
+              urgency: isOverdue ? "URGENT" : "NORMAL",
+              isOverdue,
+              dueDate: i.due_date,
+              link: `/projects/${i.project_id}/finance`,
+              createdAt: i.created_at || Date.now(),
+            });
+          }
         }
 
-        // Issued invoices with balance due (payment expectations)
-        let payDueQuery = `
-          SELECT i.*, p.code as project_code, p.name as project_name,
-                 i.outstanding_minor as remaining_balance_minor
-          FROM invoices i
-          JOIN projects p ON p.id = i.project_id
-          WHERE i.status = 'ISSUED' AND i.outstanding_minor > 0
-            AND i.project_id IN (${placeholders}) AND p.status != 'ARCHIVED'
-        `;
-        const dueInvoices = await db
-          .prepare(payDueQuery)
-          .bind(...projectIds)
-          .all<any>();
-        for (const i of dueInvoices.results || []) {
-          const isOverdue = !!(i.due_date && i.due_date < nowIso);
-          items.push({
-            id: `pay_due:${i.id}`,
-            entityType: "PAYMENT_DUE",
-            entityId: i.id,
-            projectId: i.project_id,
-            projectCode: i.project_code,
-            projectName: i.project_name,
-            title: `Invoice ${i.invoice_number} Payment`,
-            description: `Payment due: ₹${((i.remaining_balance_minor || 0) / 100).toLocaleString("en-IN")}`,
-            requiredAction: `View invoice & bank payment instructions`,
-            urgency: isOverdue ? "URGENT" : "NORMAL",
-            isOverdue,
-            dueDate: i.due_date,
-            link: `/projects/${i.project_id}/finance`,
-            createdAt: i.created_at || Date.now(),
-          });
-        }
       }
     }
 
@@ -1180,7 +1186,7 @@ export class DashboardService {
     // 3. Billing & Payment Summary
     // Client representative without financial read grant receives null billing
     let billingSummary = null;
-    const canReadFinance = canViewFinancials(
+    const canReadFinance = !directDelivery && canViewFinancials(
       principal,
       projectId,
       "CLIENT_COMMERCIAL",
@@ -1253,7 +1259,11 @@ export class DashboardService {
             .all<any>()
         : { results: [] };
 
-    const crRes = canDecide
+    const crRes = canDecide && directDelivery
+      ? await db.prepare(`SELECT id,COALESCE(request_number,id) AS reference_number,title,current_version_number AS version_number
+          FROM change_requests WHERE project_id=? AND org_id=? AND status='SCOPE_REVIEW'`)
+          .bind(projectId, principal.orgId).all<any>()
+      : canDecide
       ? await db
           .prepare(
             `SELECT cr.id, COALESCE(cr.request_number, cr.id) as reference_number, cr.title,
@@ -1350,7 +1360,7 @@ export class DashboardService {
 
     // Firm finance numbers (separate invoiced vs received - REQ-DAS-002)
     let firmFinance: any = null;
-    if (isAdmin || isOwner) {
+    if (!directDelivery && (isAdmin || isOwner)) {
       const invTotal = await db
         .prepare(
           `SELECT SUM(COALESCE(total_minor, 0)) as total_invoiced,

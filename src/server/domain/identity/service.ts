@@ -1,3 +1,4 @@
+import { directDelivery } from "@/shared/studio-delivery";
 import {
   UserPrincipal,
   UserRole,
@@ -201,6 +202,8 @@ export async function inviteUser(
     (input.projectId && input.role
       ? [{ projectId: input.projectId, roles: [input.role] }]
       : []);
+  if (directDelivery && projects.some((p: ProjectAccess) => p.financeAccess || p.financeAuthor || p.invoiceIssue))
+    throw new AuthorizationError("Unsupported project permissions.", "INVALID_INPUT");
   await validateGrants(db, actor.orgId, roles, projects);
   if (roles.some((r) => ["ADMIN", "OWNER"].includes(r)))
     recent(actor, input.confirmElevation);
@@ -269,6 +272,7 @@ function grantStatements(
   roles: UserRole[],
   projects: ProjectAccess[],
   actorId: string,
+  previous: {project_id: string; project_role: string; finance_access: number; finance_author: number; invoice_issue: number}[] = [],
 ) {
   const now = Date.now();
   const statements: D1PreparedStatement[] = [];
@@ -282,6 +286,8 @@ function grantStatements(
     );
   for (const p of projects)
     for (const role of p.roles) {
+      // Studio may preserve a historical grant only for the same user, project and role.
+      const prior = previous.find(row => row.project_id === p.projectId && row.project_role === role);
       statements.push(
         db
           .prepare(
@@ -294,9 +300,9 @@ function grantStatements(
             userId,
             role,
             now,
-            Number(!!p.financeAccess),
-            Number(!!p.financeAuthor),
-            Number(!!p.invoiceIssue),
+            directDelivery ? (prior?.finance_access ?? 0) : Number(!!p.financeAccess),
+            directDelivery ? (prior?.finance_author ?? 0) : Number(!!p.financeAuthor),
+            directDelivery ? (prior?.invoice_issue ?? 0) : Number(!!p.invoiceIssue),
           ),
       );
       if (role === "MAIN_CLIENT" && p.contractualAuthority)
@@ -530,6 +536,7 @@ export async function updateGrants(
       input.roles,
       input.projects,
       actor.id,
+      beforeProjects,
     ),
     auditStatement(db, {
       orgId: actor.orgId,

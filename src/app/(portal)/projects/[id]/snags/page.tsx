@@ -1,4 +1,5 @@
 "use client";
+import { directDelivery } from "@/shared/studio-delivery";
 import { StudioDate } from "@/components/ui/studio-date";
 import { StudioSelect } from "@/components/workspace/view-controls";
 import { LoadingState } from "@/components/ui";
@@ -219,7 +220,7 @@ export default function SnagsPage() {
           severity: triageSeverity,
           isClientShared: triageClientShared,
           isChargedWork: triageChargedWork,
-          internalCostMinor: costMinor,
+          ...(!directDelivery && {internalCostMinor: costMinor}),
           internalNotes: triageNotes || undefined,
         }),
       });
@@ -592,7 +593,7 @@ export default function SnagsPage() {
                               "text-xs uppercase px-2 py-0.5 bg-amber-100 text-amber-900 font-sans font-bold",
                             )}
                           >
-                            Extra Paid Scope
+                            Additional scope
                           </span>
                         )}
                       </div>
@@ -694,7 +695,7 @@ export default function SnagsPage() {
 
                   {/* Confidential Internal Remediation Notes (Stripped for clients, */}
                   {(activeSnag.internal_notes ||
-                    activeSnag.internal_cost_minor !== undefined) && (
+                    (!directDelivery && activeSnag.internal_cost_minor !== undefined)) && (
                     <div
                       className={cx(
                         "mt-4 p-3 bg-stone-50 border-l-2 border-amber-600 text-xs font-sans",
@@ -709,7 +710,7 @@ export default function SnagsPage() {
                           PRACTICE CONFIDENTIAL REMEDIATION NOTE (HIDDEN FROM
                           CLIENT)
                         </span>
-                        {activeSnag.internal_cost_minor !== undefined && (
+                        {(!directDelivery && activeSnag.internal_cost_minor !== undefined) && (
                           <span>
                             Cost:{" "}
                             {formatCurrency(activeSnag.internal_cost_minor)}
@@ -1249,7 +1250,7 @@ export default function SnagsPage() {
                     checked={triageChargedWork}
                     onChange={(e) => setTriageChargedWork(e.target.checked)}
                   />
-                  Requires Work Outside Scope (Enforces Change Gates)
+                  Additional work requiring a scope review
                 </label>
               </div>
 
@@ -1265,7 +1266,7 @@ export default function SnagsPage() {
                 >
                   Practice Confidential
                 </span>
-                <div>
+                {!directDelivery && <div>
                   <label
                     className={cx("block text-xs text-stone-600 mb-1")}
                     htmlFor="triageCost"
@@ -1281,7 +1282,7 @@ export default function SnagsPage() {
                     )}
                     id="triageCost"
                   />
-                </div>
+                </div>}
                 <div>
                   <label
                     className={cx("block text-xs text-stone-600 mb-1")}
@@ -1296,7 +1297,7 @@ export default function SnagsPage() {
                     className={cx(
                       "w-full px-2 py-1.5 border border-stone-300 text-sm bg-white",
                     )}
-                    placeholder="Backcharge or contractor defect notes..."
+                    placeholder="Internal notes about the issue…"
                     id="triageNotes"
                   />
                 </div>

@@ -1,3 +1,4 @@
+import { directDelivery } from "@/shared/studio-delivery";
 import { publicError } from "@/server/http/errors";
 import { NextRequest, NextResponse } from "next/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
@@ -23,7 +24,7 @@ export async function GET(
       auth.principal,
       id,
     );
-    return NextResponse.json({ ok: true, ...data });
+    return NextResponse.json({ ok: true, ...data, ...(directDelivery ? {unpaidInvoices: []} : {}) });
   } catch (err: any) {
     const status =
       err instanceof AuthorizationError ||
@@ -82,7 +83,7 @@ export async function POST(
       return NextResponse.json({ ok: true, result });
     }
 
-    if (action === "settle") {
+    if (!directDelivery && action === "settle") {
       const result = await ArchiveService.settleArchivedInvoice(
         env.DB,
         auth.principal,

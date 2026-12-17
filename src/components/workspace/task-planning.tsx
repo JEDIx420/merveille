@@ -606,7 +606,7 @@ export function ProjectTimeline({ projectId }: { projectId: string }) {
                   : "No stages yet"}
             </p>
             <Link href={`/projects/${projectId}/overview#project-stages`}>
-              {manager ? "Edit stages" : "Project stages"}
+              {manager ? (stages.length ? "Edit stages" : "Add stages") : "Project stages"}
               <ArrowUpRight size={14} />
             </Link>
           </div>

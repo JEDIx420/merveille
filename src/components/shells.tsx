@@ -1,4 +1,5 @@
 "use client";
+import { directDelivery } from "@/shared/studio-delivery";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -277,7 +278,7 @@ function Workspace({ children }: { children: React.ReactNode }) {
       tools.push(["/enquiries", "Leads", Building2]);
     tools.push(["/archive", "Archive", Archive]);
     if (owner) tools.push(["/performance", "Performance", ChartNoAxesCombined]);
-    if (admin || owner) tools.push(["/finance", "Commercial History", Wallet]);
+    if (!directDelivery && (admin || owner)) tools.push(["/finance", "Commercial History", Wallet]);
     tools.push(["/trash", "Trash", Trash2]);
   }
   function isCurrent([href]: SidebarLink) {
@@ -637,7 +638,7 @@ export function ProjectShell({
   if (internal)
     sections.splice(2, 0, ["progress", "Progress"], ["timeline", "Timeline"]);
   if (internal) sections.push(["automations", "Automations"]);
-  if (finance) sections.splice(5, 0, ["finance", "Finance"]);
+  if (!directDelivery && finance) sections.splice(5, 0, ["finance", "Finance"]);
   const primary = [
     "overview",
     "tasks",

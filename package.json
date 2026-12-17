@@ -9,7 +9,7 @@
     "company:access": "node scripts/company-access.mjs",
     "dev": "next dev",
     "build": "next build",
-    "build:studio": "NEXT_PUBLIC_STUDIO_ICON_BASE=https://raw.githubusercontent.com/JEDIx420/merveille/b28ef144c633b79256228047b655168558e6463d/public/app npm run build:worker",
+    "build:studio": "NEXT_PUBLIC_STUDIO_DELIVERY=direct NEXT_PUBLIC_STUDIO_ICON_BASE=https://raw.githubusercontent.com/JEDIx420/merveille/b28ef144c633b79256228047b655168558e6463d/public/app npm run build:worker",
     "build:worker": "NEXT_PUBLIC_STUDIO_BUILD=$(node -p 'Date.now()') opennextjs-cloudflare build",
     "preview": "wrangler dev",
     "test": "vitest run",

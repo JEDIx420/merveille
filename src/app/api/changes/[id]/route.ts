@@ -1,3 +1,4 @@
+import { directDelivery } from "@/shared/studio-delivery";
 import { publicError } from "@/server/http/errors";
 import { NextRequest, NextResponse } from "next/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
@@ -22,6 +23,13 @@ export async function GET(
       auth.principal,
       changeId,
     );
+    if (directDelivery) {
+      const {versions, currentVersion, readiness, ...record} = detail;
+      return NextResponse.json({ ok: true, change: {
+        ...record, scopeSummary: currentVersion?.scope_summary,
+        exclusions: currentVersion?.exclusions, impactDays: currentVersion?.schedule_impact_days,
+      }});
+    }
     return NextResponse.json({ ok: true, change: detail });
   } catch (err: any) {
     const status =

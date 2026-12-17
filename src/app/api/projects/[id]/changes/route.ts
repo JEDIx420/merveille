@@ -1,7 +1,9 @@
+import { directDelivery } from "@/shared/studio-delivery";
 import { publicError } from "@/server/http/errors";
 import { NextRequest, NextResponse } from "next/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { getSessionPrincipal } from "@/server/auth/session";
+import { advanceStudioScope } from "@/server/domain/changes/studio-scope";
 import { ChangesService } from "@/server/domain/changes/service";
 import { assertProjectAccess } from "@/server/auth/policy";
 
@@ -58,6 +60,10 @@ export async function POST(
     const body = (await request.json()) as any;
     const action = body.action;
 
+    if (directDelivery && action !== "create" && action !== "comment") {
+      const result = await advanceStudioScope(env.DB, auth.principal, projectId, body);
+      return NextResponse.json({ ok: true, result });
+    }
     switch (action) {
       case "create": {
         const result = await ChangesService.createChangeRequest(

@@ -80,9 +80,25 @@ describe("Project-specific stage plans", () => {
     const data = await getProject(admin, existing.projectId, db);
     expect(data.project).toMatchObject({ stage: "Joinery", status: "DRAFT", activated_at: null });
     expect(data.stages.every((s) => s.status === "PENDING")).toBe(true);
-    expect(projectStageNames(undefined)).toHaveLength(6);
-    for (const input of [[], [" "], ["Survey", "SURVEY "], ["a_b", "a b"], [1]])
+    expect(projectStageNames(undefined)).toEqual([]);
+    for (const input of [null, [" "], ["Survey", "SURVEY "], ["a_b", "a b"], [1]])
       expect(() => projectStageNames(input)).toThrow();
+  });
+  it("starts with no template and lets the manager add and clear unused stages later", async () => {
+    const empty = await createProjectDraft(admin, {
+      requestKey: "empty_draft", name: "Unplanned", managerUserId: manager.id,
+    }, db);
+    project = empty.projectId;
+    manager.projectMemberships = [{projectId: project, roles: ["MANAGER"]}];
+    const initial = await read();
+    expect(initial.stages).toEqual([]);
+    expect((await getProject(manager, project, db)).project.stage).toBe("");
+    await saveProjectStages(db, manager, project, {...initial, stages:[{name:"Site walk"}]});
+    const plan = await read();
+    expect(plan.stages.map(s=>s.name)).toEqual(["Site walk"]);
+    await saveProjectStages(db, manager, project, {...plan, stages:[], currentIndex:-1});
+    expect((await read()).stages).toEqual([]);
+    expect((await getProject(manager, project, db)).project.stage).toBe("");
   });
   it("changes order and current stage without dropping stage IDs, task links or deadlines", async () => {
     const p = await read();

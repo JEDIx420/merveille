@@ -1,3 +1,4 @@
+import { directDelivery } from "@/shared/studio-delivery";
 import { hasCapability, type UserPrincipal } from "@/server/auth/principal";
 
 export type Step = [target: string, title: string, body: string];
@@ -201,7 +202,7 @@ export const chapters: Record<string, Chapter> = {
       [
         "customize-stages",
         "Choose the stages for this project",
-        "Keep the suggested stages or choose Start from scratch. Add and arrange stages, select the current one, then choose Use stages. Clients can see stage names.",
+        "Stages are optional. Add your own now or later from Overview. Suggested stages are available if useful. Clients can see stage names.",
       ],
       [
         "main form summary",
@@ -216,7 +217,7 @@ export const chapters: Record<string, Chapter> = {
       [
         'main textarea[name="handover"]',
         "Document what remains",
-        "Record both the work completed and the first outstanding actions. Handover notes alone cannot confirm approval or payment.",
+        "Record both the work completed and the first outstanding actions. Handover notes alone cannot confirm approval.",
       ],
     ],
   },
@@ -627,9 +628,9 @@ const projectSteps: Record<string, Step[]> = {
       "Attach the agreement and supporting documents. Check each audience before sharing.",
     ],
     [
-      'main ol a[href$="/finance"]',
-      "Verify the accepted version",
-      "For external billing, the administrator confirms clearance against the exact quotation the main client accepted. The assigned manager reviews activation separately.",
+      directDelivery ? 'main ol a[href$="/overview"]' : 'main ol a[href$="/finance"]',
+      directDelivery ? "Activate the project" : "Verify the accepted version",
+      directDelivery ? "The assigned project manager can activate this project from Overview when the team is ready." : "For external billing, the administrator confirms clearance against the exact quotation the main client accepted. The assigned manager reviews activation separately.",
     ],
   ],
   overview: [
@@ -694,12 +695,12 @@ const projectSteps: Record<string, Step[]> = {
     [
       heading,
       "Review the scope",
-      "Check what the request adds or removes and whether it affects the schedule. Review the current estimate before making any formal decision.",
+      "Check what the request adds or removes and whether it affects the schedule.",
     ],
     [
       'main [aria-label="Request details"]',
       "Check the exact revision",
-      "Compare the description, price and time impact with the agreed scope. The manager authorises additional work after the required acceptance and clearance.",
+      directDelivery ? "The main client can accept or decline the scope. Once accepted, the project manager can authorize the work." : "Compare the description, price and time impact with the agreed scope. The manager authorises additional work after the required acceptance and clearance.",
     ],
   ],
   snags: [
@@ -806,7 +807,7 @@ export function chapterFor(path: string, user: UserPrincipal): Chapter {
     (path.startsWith("/people") && !admin) ||
     (path.startsWith("/enquiries") &&
       !(team && (owner || admin || user.intakeAccess))) ||
-    (path === "/finance" && !owner && !admin)
+    (path === "/finance" && (directDelivery || (!owner && !admin)))
   ) {
     return {
       title: "Workspace access",
@@ -855,7 +856,7 @@ export function chapterFor(path: string, user: UserPrincipal): Chapter {
         ...(projectTeam && project[2] === "overview" ? [[
           "project-stages",
           "Set the order of work",
-          "The assigned manager can choose Edit stages to name and reorder stages for this project. Use Tasks by stage to organize the work on the timeline.",
+          "The assigned manager can choose Add stages or Edit stages to name and reorder stages for this project. Use Tasks by stage to organize the work on the timeline.",
         ] as Step] : []),
         ...(projectTeam ? [clientShare] : []),
         ...(projectSteps[project[2]] || []),
@@ -949,7 +950,7 @@ export function tourRoutes(user: UserPrincipal) {
       : []),
     ...(hasCapability(user, "ADMIN") ? ["/people", "/projects/new"] : []),
     ...(hasCapability(user, "OWNER") ? ["/performance"] : []),
-    ...(hasCapability(user, "OWNER") || hasCapability(user, "ADMIN")
+    ...(!directDelivery && (hasCapability(user, "OWNER") || hasCapability(user, "ADMIN"))
       ? ["/finance"]
       : []),
     "/help",

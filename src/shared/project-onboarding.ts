@@ -15,8 +15,8 @@ export const stageKey = (name: string) =>
     .trim()
     .toLowerCase();
 export function stageNamesError(names: readonly string[]) {
-  if (!names.length || names.length > MAX_PROJECT_STAGES)
-    return `Choose between 1 and ${MAX_PROJECT_STAGES} project stages.`;
+  if (names.length > MAX_PROJECT_STAGES)
+    return `Choose up to ${MAX_PROJECT_STAGES} project stages.`;
   if (
     names.some(
       (name) =>
@@ -37,6 +37,7 @@ export interface ProjectStage {
   name: string;
   status: "PENDING" | "IN_PROGRESS" | "COMPLETED";
   revision: number;
+  planned_start_date?: string | null;
   planned_completion_date: string | null;
   actual_completion_date: string | null;
 }

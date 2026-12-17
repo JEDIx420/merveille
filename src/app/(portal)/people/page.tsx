@@ -410,12 +410,11 @@ export default function People() {
               <>
                 <p>
                   Add an employee using their own sign-in email. Choose only the
-                  projects and permissions needed for their work; no payroll,
-                  profit or performance access is granted by default.
+                  projects and permissions needed for their work.
                 </p>
                 <Field
                   label="Default role for newly selected projects"
-                  help="Choose a project below to apply this role. You can customise each selected project's roles and finance permissions separately."
+                  help="Choose a project below to apply this role. You can customise each selected project's roles separately."
                 >
                   <StudioSelect
                     value={employeeRole}

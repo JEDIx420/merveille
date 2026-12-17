@@ -1,3 +1,4 @@
+import { directDelivery } from "@/shared/studio-delivery";
 import { assertProjectOrganisation } from "@/server/auth/policy";
 /**
  * Site Issues and Snag Tracking Domain Service.
@@ -267,7 +268,7 @@ export class SnagsService {
             params.isClientShared ? 1 : 0,
             params.isChargedWork ? 1 : 0,
             params.changeRequestId || null,
-            params.internalCostMinor !== undefined
+            directDelivery ? (snag.internal_cost_minor ?? null) : params.internalCostMinor !== undefined
               ? params.internalCostMinor
               : null,
             params.internalNotes || null,
@@ -349,6 +350,7 @@ export class SnagsService {
     if (snag.is_charged_work) {
       if (!snag.change_request_id) {
         throw new AuthorizationError(
+          directDelivery ? "The manager must authorize this change before work can start." :
           "Charged snag remediation requires an authorized change request before starting work",
           "CHANGE_REQUEST_REQUIRED",
         );
@@ -367,6 +369,7 @@ export class SnagsService {
           cr.status !== "COMPLETED")
       ) {
         throw new AuthorizationError(
+          directDelivery ? "The manager must authorize this change before work can start." :
           "Charged snag remediation work remains blocked until change request is authorized and paid",
           "CHANGE_REQUEST_NOT_AUTHORIZED",
         );
@@ -860,7 +863,7 @@ export class SnagsService {
     return {
       ...snag,
       internal_notes: canSeeInternal ? snag.internal_notes : undefined,
-      internal_cost_minor: canSeeInternal
+      internal_cost_minor: !directDelivery && canSeeInternal
         ? snag.internal_cost_minor
         : undefined,
       attachments,
@@ -910,7 +913,7 @@ export class SnagsService {
     return rows.map((r) => ({
       ...r,
       internal_notes: canSeeInternal ? r.internal_notes : undefined,
-      internal_cost_minor: canSeeInternal ? r.internal_cost_minor : undefined,
+      internal_cost_minor: !directDelivery && canSeeInternal ? r.internal_cost_minor : undefined,
     }));
   }
 }

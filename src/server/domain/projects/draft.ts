@@ -26,12 +26,12 @@ export async function createProjectDraft(
       "Enter a project name and choose its manager.",
       "INVALID_INPUT",
     );
-  const stageNames = projectStageNames(input.stageNames);
+  const stageNames = projectStageNames(input.stageNames ?? (input.stage ? [input.stage] : []));
   const name = input.name.trim(),
-    stage = input.stage || stageNames[0],
+    stage = input.stage || stageNames[0] || "",
     site = input.siteLocation || "";
   if (
-    !stageNames.includes(stage) ||
+    (stageNames.length ? !stageNames.includes(stage) : stage !== "") ||
     typeof site !== "string" ||
     site.length > 250
   )

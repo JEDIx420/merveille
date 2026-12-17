@@ -1,3 +1,4 @@
+import { directDelivery } from "@/shared/studio-delivery";
 import { assertProjectOrganisation } from "../../auth/policy";
 /**
  * Client References, Material Selections, and Execution Readiness Domain Service.
@@ -322,6 +323,8 @@ export class MaterialsService {
             "INVALID_INPUT",
           );
       }
+      if (directDelivery && option.costImplicationMinor)
+        throw new AuthorizationError("Use a scope review for additional work.", "INVALID_INPUT");
       if (!Number.isSafeInteger(option.costImplicationMinor ?? 0))
         throw new AuthorizationError(
           "Material cost must use integer minor units.",
@@ -555,7 +558,7 @@ export class MaterialsService {
       id: params.selectionItemId,
       status: "SELECTED",
       selectedOptionId: params.optionId,
-      costImplicationMinor: option.cost_implication_minor,
+      ...(!directDelivery && {costImplicationMinor: option.cost_implication_minor}),
       requiresChangeRequest: option.cost_implication_minor > 0,
     };
   }
@@ -609,6 +612,7 @@ export class MaterialsService {
     if (option.cost_implication_minor > 0) {
       if (!item.change_request_id) {
         throw new AuthorizationError(
+          directDelivery ? "The manager must authorize this change before work can start." :
           "Cost-impacting selection requires an authorized change request before execution readiness",
           "CHANGE_REQUEST_REQUIRED",
         );
@@ -803,7 +807,9 @@ export class MaterialsService {
     return {
       ...item,
       internal_notes: canSeeInternal ? item.internal_notes : undefined,
-      options,
+      options: directDelivery ? options.map(({cost_implication_minor, ...option}) => ({
+        ...option, requiresChangeRequest: cost_implication_minor > 0,
+      })) : options,
       suggestions,
     };
   }
@@ -837,7 +843,7 @@ export class MaterialsService {
       db
         .prepare(
           `SELECT o.selection_item_id, o.id, o.version_number, o.option_label, o.description,
-        o.is_recommended, o.cost_implication_minor, o.schedule_implication_days
+        o.is_recommended, ${directDelivery ? "(o.cost_implication_minor>0) AS requiresChangeRequest" : "o.cost_implication_minor"}, o.schedule_implication_days
         FROM material_selection_options o
         JOIN material_selection_items m ON m.id=o.selection_item_id
         WHERE ${visible}

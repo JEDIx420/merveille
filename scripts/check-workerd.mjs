@@ -43,6 +43,8 @@ const child = spawn(
   [
     wrangler,
     "dev",
+    ...(process.env.CHECK_STUDIO_DELIVERY === "1"
+      ? ["--define", 'process.env.NEXT_PUBLIC_STUDIO_DELIVERY:"direct"'] : []),
     "--local",
     "--config",
     config,
@@ -78,6 +80,8 @@ try {
   );
   console.log(JSON.stringify(result, null, 2));
   if (!response.ok || !result.ok) process.exitCode = 1;
+  if (process.env.CHECK_STUDIO_DELIVERY === "1" && result.mode !== "direct")
+    throw new Error("Studio verification did not run");
 } finally {
   child.kill("SIGTERM");
   await writeFile(path.join(state, "wrangler.log"), logs);

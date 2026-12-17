@@ -716,7 +716,7 @@ export function LeadsWorkspace() {
             <input
               type="text"
               required
-              placeholder="Next action (e.g. Call back with concept estimate)"
+              placeholder="Next action (e.g. Call back about the concept)"
               value={fuText}
               onChange={(e) => setFuText(e.target.value)}
               style={{ padding: "0.45rem 0.65rem", borderRadius: "6px", border: "1px solid var(--merveille-border)" }}

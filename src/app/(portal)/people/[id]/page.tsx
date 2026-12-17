@@ -1,4 +1,5 @@
 "use client";
+import { directDelivery } from "@/shared/studio-delivery";
 import { cx } from "@/components/utilities";
 import { use, useState, useEffect } from "react";
 import Link from "next/link";
@@ -131,11 +132,11 @@ export default function Person({
             const labels = roles
               .filter(Boolean)
               .map((r: string) => r.replaceAll("_", " ").toLowerCase());
-            if (grant.financeAccess || grant.finance_access)
+            if (!directDelivery && (grant.financeAccess || grant.finance_access))
               labels.push("financial view");
-            if (grant.financeAuthor || grant.finance_author)
+            if (!directDelivery && (grant.financeAuthor || grant.finance_author))
               labels.push("finance author");
-            if (grant.invoiceIssue || grant.invoice_issue)
+            if (!directDelivery && (grant.invoiceIssue || grant.invoice_issue))
               labels.push("invoice issue");
             return name + ": " + labels.join(", ");
           }),

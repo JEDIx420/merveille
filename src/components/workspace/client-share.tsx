@@ -222,8 +222,7 @@ function ClientAccess({
           >
             <h3>Invite a client representative</h3>
             <p>
-              This invitation adds access to this project only, with no new
-              financial access or contract approval rights.
+              This invitation covers this project only. The main client keeps authority over scope decisions.
             </p>
             <Field label="Full name">
               <input

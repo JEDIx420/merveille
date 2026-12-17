@@ -1,4 +1,5 @@
 "use client";
+import { directDelivery } from "@/shared/studio-delivery";
 import { Field, ui } from "./ui";
 export interface AccessProject {
   projectId: string;
@@ -47,7 +48,7 @@ export function AccessGrants({
         <legend>Project assignments</legend>
         <p className={ui.meta}>
           No project access is granted by default. Select each project and its
-          specific permissions. Team members see internal project work; consultants see assigned review work and client commercial history; clients see released and published records.
+          specific permissions. Team members see internal project work. Consultants see assigned reviews. Clients see released and published records.
         </p>
         {options.map((option) => {
           const grant = projects.find((p) => p.projectId === option.id);
@@ -108,10 +109,10 @@ export function AccessGrants({
                       </label>
                     ))}
                   </fieldset>
-                  {grant.financeAuthor && !grant.financeAccess && grant.roles.includes("TEAM_MEMBER") && !grant.roles.includes("MANAGER") && (
+                  {!directDelivery && grant.financeAuthor && !grant.financeAccess && grant.roles.includes("TEAM_MEMBER") && !grant.roles.includes("MANAGER") && (
                     <p className={ui.meta}>To review or revise existing quotations, this author also needs permission to read commercial history.</p>
                   )}
-                  {(
+                  {!directDelivery && (
                     ["financeAccess", "financeAuthor", "invoiceIssue"] as const
                   ).map((key, i) =>
                     key !== "financeAccess" &&

@@ -1,4 +1,5 @@
 "use client";
+import { directDelivery } from "@/shared/studio-delivery";
 import { StudioDate } from "@/components/ui/studio-date";
 import { StudioSelect } from "@/components/workspace/view-controls";
 import { useReviewLink } from "@/features/review-link";
@@ -33,6 +34,7 @@ interface SelectionOption {
   file_name?: string;
   external_link?: string;
   cost_implication_minor: number;
+  requiresChangeRequest?: boolean;
   schedule_implication_days: number;
   is_recommended: number;
 }
@@ -153,7 +155,7 @@ export default function SelectionsPage() {
         {
           label: opt1Label,
           description: opt1Desc,
-          costImplicationMinor: Math.round(parseFloat(opt1Cost || "0") * 100),
+          ...(!directDelivery && {costImplicationMinor: Math.round(parseFloat(opt1Cost || "0") * 100)}),
           isRecommended: true,
         },
       ];
@@ -161,7 +163,7 @@ export default function SelectionsPage() {
         options.push({
           label: opt2Label,
           description: opt2Desc,
-          costImplicationMinor: Math.round(parseFloat(opt2Cost || "0") * 100),
+          ...(!directDelivery && {costImplicationMinor: Math.round(parseFloat(opt2Cost || "0") * 100)}),
           isRecommended: false,
         });
       }
@@ -537,7 +539,7 @@ export default function SelectionsPage() {
                 >
                   {item.options?.map((opt) => {
                     const isSelected = item.selected_option_id === opt.id;
-                    const hasCost = opt.cost_implication_minor > 0;
+                    const hasCost = directDelivery ? opt.requiresChangeRequest : opt.cost_implication_minor > 0;
                     return (
                       <div
                         key={opt.id}
@@ -593,7 +595,7 @@ export default function SelectionsPage() {
                                 : "text-stone-500",
                             )}
                           >
-                            {hasCost
+                            {directDelivery ? (hasCost ? "Scope review required" : "Standard scope") : hasCost
                               ? `+ ${formatCurrency(opt.cost_implication_minor)} (Requires Change Approval)`
                               : "Included in Scope"}
                           </span>
@@ -938,7 +940,7 @@ export default function SelectionsPage() {
                     )}
                     placeholder="Description"
                   />
-                  <div className={cx("flex items-center gap-2")}>
+                  {!directDelivery && <div className={cx("flex items-center gap-2")}>
                     <span className={cx("text-xs font-sans text-stone-500")}>
                       Extra Cost (₹):
                     </span>
@@ -950,7 +952,7 @@ export default function SelectionsPage() {
                         "w-28 px-2 py-1 border border-stone-300 text-sm",
                       )}
                     />
-                  </div>
+                  </div>}
                 </div>
               </div>
 
@@ -981,7 +983,7 @@ export default function SelectionsPage() {
                     )}
                     placeholder="Description"
                   />
-                  <div className={cx("flex items-center gap-2")}>
+                  {!directDelivery && <div className={cx("flex items-center gap-2")}>
                     <span className={cx("text-xs font-sans text-stone-500")}>
                       Extra Cost (₹):
                     </span>
@@ -993,7 +995,7 @@ export default function SelectionsPage() {
                         "w-28 px-2 py-1 border border-stone-300 text-sm",
                       )}
                     />
-                  </div>
+                  </div>}
                 </div>
               </div>
 
@@ -1065,7 +1067,7 @@ export default function SelectionsPage() {
                   {activeItem.options?.map((opt) => (
                     <option key={opt.id} value={opt.id}>
                       {opt.option_label}{" "}
-                      {opt.cost_implication_minor > 0
+                      {!directDelivery && opt.cost_implication_minor > 0
                         ? `(+ ${formatCurrency(opt.cost_implication_minor)})`
                         : ""}
                     </option>
@@ -1134,8 +1136,7 @@ export default function SelectionsPage() {
           >
             <p>{activeItem.question}</p>
             <p className="text-muted">
-              Confirming records your binding choice. Any extra cost still needs
-              separate approval.
+              Confirming records your binding choice. Additional work requires separate approval.
             </p>
             <form onSubmit={handleSelectOption} className={cx("space-y-4")}>
               <div>
@@ -1169,7 +1170,7 @@ export default function SelectionsPage() {
                         >
                           {opt.option_label}
                         </div>
-                        {opt.cost_implication_minor > 0 ? (
+                        {directDelivery ? (opt.requiresChangeRequest && <p>Scope review required</p>) : opt.cost_implication_minor > 0 ? (
                           <div
                             className={cx(
                               "text-xs text-amber-800 font-medium mt-0.5",

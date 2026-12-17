@@ -200,7 +200,7 @@ export async function closeEnquiry(
 }
 
 /**
- * Convert an enquiry into a project record with default architectural stage templates.
+ * Convert an enquiry into a project record without imposing a stage plan.
  */
 export async function convertEnquiryToProject(
   actor: UserPrincipal,
@@ -254,7 +254,7 @@ export async function convertEnquiryToProject(
     db
       .prepare(
         `INSERT INTO projects (id, org_id, code, name, site_location, main_client_user_id, manager_user_id, stage, status, is_archived, revision, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'SCHEMATIC_DESIGN', 'DRAFT', 0, 1, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, '', 'DRAFT', 0, 1, ?)`,
       )
       .bind(
         ...[
@@ -269,28 +269,6 @@ export async function convertEnquiryToProject(
         ],
       ),
   );
-
-  // 2. Insert standard architectural practice stages
-  const defaultStages = [
-    { order: 1, name: "Schematic Design" },
-    { order: 2, name: "Design Development" },
-    { order: 3, name: "Statutory & Permit Drawings" },
-    { order: 4, name: "Tender Documentation & GFC" },
-    { order: 5, name: "Site Execution & Supervision" },
-    { order: 6, name: "Handover & Project Closeout" },
-  ];
-
-  for (const s of defaultStages) {
-    const stageId = `stg_${projectId}_${s.order}`;
-    plan.push(
-      db
-        .prepare(
-          `INSERT INTO project_stages (id, project_id, stage_order, name, status, revision)
-       VALUES (?, ?, ?, ?, 'PENDING', 1)`,
-        )
-        .bind(...[stageId, projectId, s.order, s.name]),
-    );
-  }
 
   // 3. Bind Main Client and Manager to project memberships
   plan.push(

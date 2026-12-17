@@ -524,7 +524,7 @@ export default function EnquiryDetailPage({
                 <textarea
                   required
                   rows={3}
-                  placeholder="Detail the commercial or logistical reason..."
+                  placeholder="Explain why this enquiry is being closed…"
                   value={closeReason}
                   onChange={(e) => setCloseReason(e.target.value)}
                   className={cx(layout.block65)}
@@ -564,10 +564,7 @@ export default function EnquiryDetailPage({
               Convert Enquiry to Project Record
             </h3>
             <p className={cx(["text-muted", layout.block70].join(" "))}>
-              Creates a draft architectural project with standard stages.
-              Client acceptance and manager activation remain separate. For
-              external-billing projects, an administrator confirms commercial
-              clearance for the exact accepted quotation version.
+              Create a draft without preset stages. The assigned manager can add stages and activate the project from Overview.
             </p>
             <form onSubmit={handleConvertSubmit}>
               <div className={cx(layout.block71)}>

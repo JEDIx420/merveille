@@ -4,14 +4,14 @@ import { AuthorizationError } from "@/server/auth/policy";
 import { query, queryFirst } from "@/server/db";
 import { atomicGuard } from "@/server/db/atomic";
 import { FinanceService } from "../finance/service";
-import { PROJECT_STAGES, stageNamesError, type ProjectStage } from "@/shared/project-onboarding";
+import { stageNamesError, type ProjectStage } from "@/shared/project-onboarding";
 
 const invalid = (message: string) => new AuthorizationError(message, "INVALID_INPUT");
 const stale = () =>
   new AuthorizationError("The project changed. Refresh before editing stages.", "CONCURRENCY_CONFLICT");
 
 export function projectStageNames(input: unknown): string[] {
-  if (input === undefined) return [...PROJECT_STAGES];
+  if (input === undefined) return [];
   if (!Array.isArray(input)) throw invalid("Choose the project's stages.");
   const error = stageNamesError(input);
   if (error) throw invalid(error);
@@ -58,14 +58,15 @@ export async function saveProjectStages(
     return { id, name };
   });
   const current = rows[input.currentIndex];
+  const stage = current?.name ?? "";
   if (
     !Number.isInteger(input.currentIndex) ||
-    !current ||
-    existing.some((s) => s.id === current.id && s.status === "COMPLETED")
+    (rows.length === 0 ? input.currentIndex !== -1 : !current ||
+      existing.some((s) => s.id === current.id && s.status === "COMPLETED"))
   )
     throw invalid("Choose an open stage as the current stage.");
-  if ([...remaining.values()].some((s) => s.status !== "PENDING" || s.actual_completion_date))
-    throw invalid("Only unused, pending stages can be removed.");
+  if ([...remaining.values()].some((s) => s.status !== "PENDING" || s.actual_completion_date || s.planned_completion_date || s.planned_start_date))
+    throw invalid("Only unused, pending stages with no dates can be removed.");
   const payload = JSON.stringify(rows);
   // A commercial schedule may reference a stage by name, even on an older project.
   const inUse = `SELECT 1 FROM project_stages s LEFT JOIN json_each(?) j ON s.id=json_extract(j.value,'$.id')
@@ -115,10 +116,10 @@ export async function saveProjectStages(
         status=CASE WHEN status='IN_PROGRESS' AND id<>? THEN 'PENDING' ELSE status END
       WHERE project_stages.project_id=excluded.project_id`,
       )
-      .bind(projectId, payload, current.id),
+      .bind(projectId, payload, current?.id ?? null),
     db
       .prepare("UPDATE projects SET stage=?, revision=revision+1 WHERE id=? AND org_id=?")
-      .bind(current.name, projectId, actor.orgId),
+      .bind(stage, projectId, actor.orgId),
     db
       .prepare(
         "INSERT INTO project_events(id,project_id,actor_id,event_type,old_state,new_state,reason,created_at) VALUES (?,?,?,'STAGES_EDITED',?,?,?,?)",
@@ -128,16 +129,16 @@ export async function saveProjectStages(
         projectId,
         actor.id,
         project.stage,
-        current.name,
-        "Stage plan updated. Current stage · " + current.name,
+        stage,
+        stage ? "Stage plan updated. Current stage · " + stage : "Unused stages cleared",
         now,
       ),
     FinanceService.audit(db, actor, "PROJECT", projectId, "STAGES_EDITED", {
       from: existing.map(({ id, name }) => ({ id, name })),
       to: rows,
-      current: current.id,
+      current: current?.id ?? null,
     }),
   ];
   await FinanceService.commit(db, plan);
-  return { stage: current.name, revision: project.revision + 1 };
+  return { stage: stage, revision: project.revision + 1 };
 }

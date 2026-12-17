@@ -313,7 +313,7 @@ function ProjectPortfolio() {
                 className={styles.reviewStage}
                 href={`/projects/${p.id}/overview#project-stages`}
               >
-                Review stage <ArrowUpRight size={13} aria-hidden />
+                {p.stage ? "Review stage" : "Add stages"} <ArrowUpRight size={13} aria-hidden />
               </Link>
             )}
           </div>

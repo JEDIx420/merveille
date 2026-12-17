@@ -22,11 +22,6 @@ interface Row {
 }
 
 type Plan = { rows: Row[]; current: string };
-const suggested = (): Plan => ({
-  rows: PROJECT_STAGES.map((name) => ({ key: name, name })),
-  current: PROJECT_STAGES[0],
-});
-
 function Editor({
   initial,
   label,
@@ -44,13 +39,14 @@ function Editor({
   const [error, setError] = useState("");
   const names = rows.map((row) => row.name.trim());
   const invalid = stageNamesError(names);
+  const clearable = rows.length > 0 && rows.every((row) => !row.id || row.status === "PENDING");
   const suggestions = PROJECT_STAGES.filter(
     (name) => !names.some((item) => stageKey(item) === stageKey(name)),
   );
-  function add(name = "", reset = false) {
+  function add(name = "") {
     const key = crypto.randomUUID();
-    setRows([...(reset ? [] : rows), { key, name }]);
-    if (reset || !current) setCurrent(key);
+    setRows([...rows, { key, name }]);
+    if (!current) setCurrent(key);
     setError("");
     requestAnimationFrame(() => document.getElementById(key)?.focus());
   }
@@ -79,7 +75,7 @@ function Editor({
         disabled={busy}
       >
         <p>
-          Arrange the stages in order. Clients can see the stage names. Tasks stay private to your team.
+          {rows.length ? "Arrange stages in order. Clients can see their names." : "Add only the steps your team needs. Tasks work without stages."}
         </p>
         <div className={styles.rows}>
           {rows.map((row, i) => {
@@ -140,9 +136,9 @@ function Editor({
             <Plus size={15} />
             Add stage
           </Button>
-          {!initial.rows.some((r) => r.id) && (
-            <button type="button" className={styles.link} onClick={() => add("", true)}>
-              Start from scratch
+          {clearable && (
+            <button type="button" className={styles.link} onClick={() => { setRows([]); setCurrent(""); setError(""); }}>
+              Clear stages
             </button>
           )}
         </div>
@@ -157,6 +153,7 @@ function Editor({
             ))}
           </details>
         )}
+        {rows.length > 0 && <>
         <Field label="Current stage">
           <StudioSelect
             value={current}
@@ -172,6 +169,8 @@ function Editor({
           </StudioSelect>
         </Field>
         <p>Choosing the current stage leaves earlier work and approvals unchanged.</p>
+        </>}
+        {rows.length === 0 && initial.rows.length > 0 && <p>Saving removes unused stages. Stages linked to work, dates or history are protected.</p>}
         {(error || invalid) && (
           <div className={styles.error} role="alert">
             {invalid || error}
@@ -183,7 +182,7 @@ function Editor({
           </Button>
           <Button
             type="button"
-            disabled={busy || !!invalid || !current}
+            disabled={busy || !!invalid || (rows.length > 0 ? !current : !initial.rows.length)}
             onClick={async () => {
               setBusy(true);
               setError("");
@@ -206,14 +205,14 @@ function Editor({
 }
 
 export function SetupStages() {
-  const [plan, setPlan] = useState(suggested);
+  const [plan, setPlan] = useState<Plan>({rows: [], current: ""});
   const [edit, setEdit] = useState(false);
   return (
     <div className={styles.setup}>
       {plan.rows.map((row) => (
         <input type="hidden" name="stageNames" value={row.name} key={row.key} />
       ))}
-      <Field label="Current stage">
+      {plan.rows.length ? <Field label="Current stage">
         <StudioSelect
           name="stage"
           value={plan.rows.find((row) => row.key === plan.current)?.name}
@@ -227,9 +226,9 @@ export function SetupStages() {
             </option>
           ))}
         </StudioSelect>
-      </Field>
+      </Field> : <div className={styles.optional}><strong>Project stages</strong><span>Optional · You can add stages later.</span></div>}
       <button data-tour="customize-stages" className={styles.link} type="button" onClick={() => setEdit(true)}>
-        Customize stages ({plan.rows.length})
+        {plan.rows.length ? `Customize stages (${plan.rows.length})` : <><Plus size={16} aria-hidden /> Add stages</>}
       </button>
       {edit && (
         <Editor
@@ -256,7 +255,7 @@ export function EditStages({
   return (
     <>
       <Button type="button" secondary onClick={() => setEdit(true)}>
-        Edit stages
+        {stages.length ? "Edit stages" : "Add stages"}
       </Button>
       {edit && (
         <Editor

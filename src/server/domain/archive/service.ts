@@ -1,3 +1,4 @@
+import { directDelivery } from "@/shared/studio-delivery";
 import type { UserPrincipal } from "@/server/auth/principal";
 import { hasCapability } from "@/server/auth/principal";
 import {
@@ -311,7 +312,7 @@ export class ArchiveService {
         ORDER BY uv.published_at DESC`,
       [projectId, p.orgId],
     );
-    const unpaidInvoices = canViewFinancials(p, projectId, "CLIENT_COMMERCIAL")
+    const unpaidInvoices = !directDelivery && canViewFinancials(p, projectId, "CLIENT_COMMERCIAL")
       ? await query<any>(
           db,
           "SELECT id,invoice_number,total_minor,allocated_minor,outstanding_minor,due_date,status,settlement_status FROM invoices WHERE project_id=? AND org_id=? AND status='ISSUED' AND outstanding_minor>0 ORDER BY due_date",

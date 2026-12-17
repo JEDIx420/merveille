@@ -117,3 +117,11 @@
     gap: 6px;
   }
 }
+
+.optional {
+  display: grid;
+  gap: 4px;
+  font-size: var(--type-small);
+}
+.optional span { color: var(--ui-text-secondary); }
+.setup > .link { color: var(--studio-teal); padding-inline: 10px; background: var(--studio-teal-bg); border-radius: 12px; }

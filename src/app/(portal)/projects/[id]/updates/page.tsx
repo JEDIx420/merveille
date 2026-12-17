@@ -614,7 +614,7 @@ export default function UpdatesPage() {
                   htmlFor="confidential-check"
                   className={cx(layout.block69)}
                 >
-                  Mark as confidential (finance / sensitive management)
+                  Mark as confidential (sensitive management information)
                 </label>
               </div>
 

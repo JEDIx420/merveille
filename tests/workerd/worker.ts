@@ -1,3 +1,7 @@
+import { directDelivery } from "../../src/shared/studio-delivery";
+import { createProjectDraft } from "../../src/server/domain/projects/draft";
+import { activateProject, getProject } from "../../src/server/domain/projects/service";
+import { saveProjectStages } from "../../src/server/domain/projects/stages";
 import { entryDrill } from "./entry-drill";
 import { planningDrill } from "./planning-drill";
 import { manualRoutineDrill } from "./manual-routine-drill";
@@ -114,6 +118,35 @@ export default {
     try {
       await identityDrill(env.IDENTITY_DB, passed);
       await seed(env.DB);
+      if (directDelivery) {
+        const {projectId} = await createProjectDraft(admin, {
+          name:"Local studio project", requestKey:"workerd_studio", managerUserId:manager.id,
+        }, env.DB);
+        const lead = {...manager,projectMemberships:[{projectId,roles:["MANAGER" as const]}]};
+        const draft = await getProject(lead,projectId,env.DB,{includeSetup:true});
+        check(!draft.stages.length && !draft.project.stage && !draft.setup, "Unexpected setup or template");
+        passed.push("Studio starts with no stages and no financial setup");
+        let denied = false;
+        try { await activateProject(admin,projectId,env.DB,draft.project.revision); } catch { denied = true; }
+        check(denied,"Unassigned admin activated a project");
+        await activateProject(lead,projectId,env.DB,draft.project.revision);
+        const row = await env.DB.prepare(
+          "SELECT status,revision,quote_accepted_at,advance_confirmed_at FROM projects WHERE id=?"
+        ).bind(projectId).first<any>();
+        check(row.status==="ACTIVE" && !row.quote_accepted_at && !row.advance_confirmed_at, "Bad activation");
+        passed.push("Assigned manager activates without setting acceptance or payment dates");
+        const saved = await saveProjectStages(env.DB,lead,projectId,{
+          expectedRevision:row.revision,currentIndex:0,stages:[{name:"Mockup"}],
+        });
+        check(saved.stage==="Mockup","Failed to add first stage");
+        await saveProjectStages(env.DB,lead,projectId,{
+          expectedRevision:saved.revision,currentIndex:-1,stages:[],
+        });
+        const after = await getProject(lead,projectId,env.DB);
+        check(!after.stages.length && !after.project.stage && after.project.status==="ACTIVE","Failed to clear stages");
+        passed.push("Add and clear a stage after activation");
+        return Response.json({ok:true,runtime:"workerd",mode:"direct",passed});
+      }
       await savePreferences(env.DB,staff,{view:'BOARD',favorites:[project]});
       check((await preferences(env.DB,staff)).view==='BOARD','Workspace view did not persist in D1');
       const personal=await createPersonalTask(staff,{title:'Fictional private workerd note'},env.DB);

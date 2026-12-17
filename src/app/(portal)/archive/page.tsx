@@ -1,4 +1,5 @@
 "use client";
+import { directDelivery } from "@/shared/studio-delivery";
 import { StudioSelect } from "@/components/workspace/view-controls";
 import { LoadingState } from "@/components/ui";
 import { PermissionGate } from "@/components/permission-gate";
@@ -263,7 +264,7 @@ export default function ArchivePage() {
 
   return (
     <div className={ui.page}>
-      <PageHeader title="Archive" description="Completed projects and their retained drawings, updates and payment records." />
+      <PageHeader title="Archive" description="Completed projects, released drawings and published updates." />
 
       {error && (
         <div
@@ -365,7 +366,7 @@ export default function ArchivePage() {
                       )}
                     >
                       <span>{p.drawing_count} released drawings</span>
-                      {p.unpaid_invoices_count > 0 ? (
+                      {!directDelivery && (p.unpaid_invoices_count > 0 ? (
                         <span className={cx("text-destructive font-medium")}>
                           {formatRupees(p.total_unpaid_minor)} due
                         </span>
@@ -373,7 +374,7 @@ export default function ArchivePage() {
                         <span className={cx("text-emerald-600 font-medium")}>
                           All settled
                         </span>
-                      )}
+                      ))}
                     </div>
                   </div>
                 );
@@ -394,8 +395,7 @@ export default function ArchivePage() {
                 Select an archived project
               </p>
               <p className={cx("text-xs text-muted-foreground mt-1 max-w-sm")}>
-                View released drawing registers, published client updates, and
-                historical payment obligations.
+                View released drawings and published client updates.
               </p>
             </div>
           ) : loadingDetails ? (
@@ -434,7 +434,7 @@ export default function ArchivePage() {
                       Archived — view and download
                     </span>
                     <span className={cx("mx-2")}>•</span>
-                    Operational changes, task edits, and new invoice drafts are
+                    Operational changes and task edits are
                     disabled.
                   </div>
                   {selectedProjectData.project.archiveReason && (
@@ -505,7 +505,7 @@ export default function ArchivePage() {
               )}
 
               {/* Unpaid Financial Obligations */}
-              {selectedProjectData.unpaidInvoices.length > 0 && (
+              {!directDelivery && selectedProjectData.unpaidInvoices.length > 0 && (
                 <div
                   className={cx(
                     "p-4 bg-amber-500/10 border border-amber-500/20 rounded-lg space-y-3",
@@ -746,7 +746,7 @@ export default function ArchivePage() {
       </div>
 
       {/* Settle Balance Modal (ADMIN only) */}
-      {settleInvoice && (
+      {!directDelivery && settleInvoice && (
         <Dialog
           title="Settle Archived Obligation"
           onClose={() => setSettleInvoice(null)}

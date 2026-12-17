@@ -1,4 +1,5 @@
 "use client";
+import { directDelivery } from "@/shared/studio-delivery";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -372,12 +373,12 @@ export function ClientOverview({ projectId }: { projectId: string }) {
       href: "changes?change=" + encodeURIComponent(m.id),
       title: m.title,
       action: "Review additional work",
-      text:
+      text: directDelivery ? "Review the requested scope" :
         `Revision ${m.versionNumber} · ${m.currency && m.currency !== "INR" ? m.currency + " " + (m.costMinor / 100).toFixed(2) : formatRupees(m.costMinor)}` +
         (m.timelineImpactDays ? ` · ${m.timelineImpactDays} days` : ""),
       Icon: Ruler,
     })),
-    ...(pending?.quotations || []).map((m) => ({
+    ...(!directDelivery && pending?.quotations || []).map((m) => ({
       href: "finance?quote=" + encodeURIComponent(m.id),
       title: m.title,
       action: "Review quotation",
@@ -385,7 +386,7 @@ export function ClientOverview({ projectId }: { projectId: string }) {
       Icon: FileText,
     })),
   ];
-  const billing = canViewFinancials(principal, projectId, "CLIENT_COMMERCIAL")
+  const billing = !directDelivery && canViewFinancials(principal, projectId, "CLIENT_COMMERCIAL")
     ? data.billingSummary
     : null;
   const first = principal.name.trim().split(/\s+/)[0];

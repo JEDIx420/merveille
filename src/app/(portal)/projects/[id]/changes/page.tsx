@@ -1,6 +1,10 @@
 "use client";
+import { directDelivery } from "@/shared/studio-delivery";
 import { StudioSelect } from "@/components/workspace/view-controls";
-import { LoadingState } from "@/components/ui";
+import { useSession } from "@/components/session";
+import { hasCapability } from "@/server/auth/principal";
+import { canAcceptContractualDecisions } from "@/server/auth/policy";
+import { Button, LoadingState } from "@/components/ui";
 import { ProjectMutation } from "@/components/project-mutation";
 import { PermissionGate } from "@/components/permission-gate";
 import { cx } from "@/components/utilities";
@@ -52,6 +56,9 @@ interface ChangeRequestDetail {
   requested_by_user_id: string;
   requester_name: string;
   created_at: number;
+  scopeSummary?: string;
+  exclusions?: string;
+  impactDays?: number;
   versions: ChangeVersion[];
   comments: ChangeComment[];
   currentVersion?: ChangeVersion;
@@ -65,9 +72,16 @@ interface ChangeRequestDetail {
 
 export default function ChangesPage() {
   const feedback = useFeedback();
+  const { principal } = useSession();
+  const [deciding, setDeciding] = useState(false);
   const params = useParams();
   const projectId = params?.id as string;
 
+  const manager = hasCapability(principal, "MANAGER", projectId);
+  const client = canAcceptContractualDecisions(principal, projectId);
+  const statusLabel = (value: string) => directDelivery &&
+    ["PAYMENT_CONFIRMED", "ACCEPTED_AWAITING_PAYMENT"].includes(value)
+    ? "SCOPE ACCEPTED" : directDelivery && value === "ESTIMATING" ? "REQUESTED" : value.replace(/_/g," ");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [changesList, setChangesList] = useState<any[]>([]);
@@ -338,6 +352,21 @@ export default function ChangesPage() {
     }
   };
 
+  async function decide(action: string, label: string) {
+    if (!activeChange || deciding || !await feedback.confirm(label + " for “" + activeChange.title + "”?")) return;
+    setDeciding(true);
+    setError(null);
+    try {
+      await readResponse(await fetch(`/api/projects/${projectId}/changes`, {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({action, changeRequestId:activeChange.id,
+          expectedStatus:activeChange.status, versionNumber:activeChange.current_version_number}),
+      }));
+      await Promise.all([loadChangeDetail(activeChange.id),loadChanges()]);
+      window.dispatchEvent(new Event("workspace:changed"));
+    } catch (err) { setError(err instanceof Error ? err.message : "Check the current request."); }
+    finally { setDeciding(false); }
+  }
   const handleAuthorizeWork = async () => {
     if (!selectedChangeId) return;
     try {
@@ -443,8 +472,8 @@ export default function ChangesPage() {
             Additional work
           </h1>
           <p className={cx("text-sm text-stone-600 mt-1")}>
-            Work can start once the main client accepts the estimate, commercial
-            clearance is confirmed and the manager authorizes it.
+            {directDelivery ? "The main client reviews the scope. The assigned manager authorizes the work."
+              : "Work can start once the main client accepts the estimate, commercial clearance is confirmed and the manager authorizes it."}
           </p>
         </div>
         <ProjectMutation>
@@ -543,7 +572,7 @@ export default function ChangesPage() {
                           }`,
                         )}
                       >
-                        {cr.status.replace(/_/g, " ")}
+                        {statusLabel(cr.status)}
                       </span>
                     </div>
 
@@ -578,8 +607,8 @@ export default function ChangesPage() {
                 )}
               >
                 {selectedChangeId && !error
-                  ? "Opening the estimate…"
-                  : "Choose a request to see the estimate."}
+                  ? "Opening the request…"
+                  : "Choose a request to see its details."}
               </div>
             ) : (
               <div
@@ -641,7 +670,7 @@ export default function ChangesPage() {
                         }`,
                       )}
                     >
-                      {activeChange.status.replace(/_/g, " ")}
+                      {statusLabel(activeChange.status)}
                     </span>
                   </div>
 
@@ -672,7 +701,29 @@ export default function ChangesPage() {
                   </div>
                 </div>
 
-                {/* THREE-CONDITION READINESS PANEL (Primary Gate) */}
+                {directDelivery ? (
+                  <section className={cx("bg-white border border-stone-200 p-6 shadow-sm space-y-3")}>
+                    <h3>Scope and next steps</h3>
+                    {activeChange.scopeSummary && <p>{activeChange.scopeSummary}</p>}
+                    {activeChange.exclusions && <p>Excluded · {activeChange.exclusions}</p>}
+                    {!!activeChange.impactDays && <p>Schedule impact · {activeChange.impactDays} days</p>}
+                    <ProjectMutation>
+                      {["REQUESTED","ESTIMATING","AWAITING_CLIENT"].includes(activeChange.status) &&
+                        (manager ? <Button disabled={deciding} onClick={()=>decide("request_review","Request client review")}>Request client review</Button> : <p>Waiting for the project manager to request review.</p>)}
+                      {activeChange.status === "SCOPE_REVIEW" && (client ?
+                        <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+                          <Button disabled={deciding} onClick={()=>decide("accept_scope","Accept scope")}>Accept scope</Button>
+                          <Button secondary disabled={deciding} onClick={()=>decide("decline_scope","Decline scope")}>Decline scope</Button>
+                        </div> : <p>Waiting for the main client to review the scope.</p>)}
+                      {["SCOPE_ACCEPTED","PAYMENT_CONFIRMED","ACCEPTED_AWAITING_PAYMENT"].includes(activeChange.status) &&
+                        (manager ? <Button disabled={deciding} onClick={()=>decide("authorize","Authorize work")}>Authorize work</Button> : <p>Waiting for manager authorization.</p>)}
+                      {activeChange.status === "AUTHORIZED" && (manager || hasCapability(principal, "TEAM_MEMBER", projectId)) &&
+                        <Button disabled={deciding} onClick={()=>decide("start_work","Start work")}>Start work</Button>}
+                      {activeChange.status === "IN_PROGRESS" && manager &&
+                        <Button disabled={deciding} onClick={()=>decide("complete_work","Complete work")}>Complete work</Button>}
+                    </ProjectMutation>
+                  </section>
+                ) : <>
                 <div
                   className={cx(
                     "bg-white border border-stone-200 p-6 shadow-sm",
@@ -1052,6 +1103,7 @@ export default function ChangesPage() {
                   </div>
                 </div>
 
+                </>}
                 {/* Discussion & Comments */}
                 <div
                   className={cx(

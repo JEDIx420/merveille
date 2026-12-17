@@ -60,7 +60,7 @@ export async function POST(
 
     switch (action) {
       case "ACTIVATE": {
-        const result = await activateProject(auth.principal, id, env.DB);
+        const result = await activateProject(auth.principal, id, env.DB, body.expectedRevision);
         return NextResponse.json({ ok: true, ...result });
       }
       case "SAVE_STAGES": {

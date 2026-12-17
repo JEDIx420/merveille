@@ -1,3 +1,4 @@
+import { directDelivery } from "@/shared/studio-delivery";
 import { UserPrincipal, hasCapability } from "@/server/auth/principal";
 import { AuthorizationError } from "@/server/auth/policy";
 import { FinanceService } from "../finance/service";
@@ -6,9 +7,9 @@ import { projectStageNames } from "./stages";
 
 export interface ExistingProjectInput {
   requestKey: string; code: string; name: string; siteLocation: string;
-  stageNames?: string[]; stage: string; managerUserId: string; mainClientUserId?: string;
+  stageNames?: string[]; stage?: string; managerUserId: string; mainClientUserId?: string;
   teamUserIds?: string[]; reportedStartDate?: string;
-  handoverNotes: string; commercialNotes: string;
+  handoverNotes: string; commercialNotes?: string;
 }
 const invalid = (message: string) => new AuthorizationError(message, "INVALID_INPUT");
 function text(value: unknown, label: string, max: number, optional = false) {
@@ -23,20 +24,20 @@ export async function onboardExistingProject(actor: UserPrincipal, input: Existi
     WHERE u.id=? AND u.status='ACTIVE' AND m.org_id=? AND m.is_active=1 AND r.role='ADMIN' AND r.scope='GLOBAL' AND r.revoked_at IS NULL`).bind(actor.id, actor.orgId).first();
   if (!currentAdmin) throw new AuthorizationError("Administrator access has changed. Sign in again.", "FORBIDDEN");
   if (!input || typeof input !== "object" || Array.isArray(input)) throw invalid("Supply project details.");
-  const stageNames = projectStageNames(input.stageNames);
+  const stageNames = projectStageNames(input.stageNames ?? (input.stage ? [input.stage] : []));
   const v = {
     ...(input.stageNames !== undefined ? {stageNames} : {}),
     requestKey: text(input.requestKey, "Request reference", 100),
     code: text(input.code, "Project code", 40), name: text(input.name, "Project name", 160),
-    siteLocation: text(input.siteLocation, "Site location", 250), stage: text(input.stage, "Current stage", 80),
+    siteLocation: text(input.siteLocation, "Site location", 250), stage: text(input.stage ?? stageNames[0] ?? "", "Current stage", 80, !stageNames.length),
     managerUserId: text(input.managerUserId, "Project manager", 100),
     mainClientUserId: text(input.mainClientUserId ?? "", "Client", 100, true),
     reportedStartDate: text(input.reportedStartDate ?? "", "Start date", 10, true),
     handoverNotes: text(input.handoverNotes, "Work completed and handover notes", 5000),
-    commercialNotes: text(input.commercialNotes, "Commercial handover", 5000),
+    commercialNotes: directDelivery ? "" : text(input.commercialNotes, "Commercial handover", 5000),
     teamUserIds: input.teamUserIds ?? [],
   };
-  if (!stageNames.includes(v.stage as any)) throw invalid("Choose a supported project stage.");
+  if (stageNames.length ? !stageNames.includes(v.stage) : v.stage !== "") throw invalid("Choose a supported project stage.");
   if (!/^[a-zA-Z0-9][a-zA-Z0-9._/-]*$/.test(v.code)) throw invalid("Use letters, numbers, dots, hyphens or slashes for the project code.");
   if (v.reportedStartDate && (!/^\d{4}-\d{2}-\d{2}$/.test(v.reportedStartDate) || !Number.isFinite(Date.parse(v.reportedStartDate)) || new Date(v.reportedStartDate).toISOString().slice(0,10)!==v.reportedStartDate || v.reportedStartDate > new Date().toISOString().slice(0,10))) throw invalid("Enter a valid start date that is not in the future.");
   if (!Array.isArray(v.teamUserIds) || v.teamUserIds.length > 100 || v.teamUserIds.some(id=>typeof id!=="string" || id.length>100)) throw invalid("Choose active team members.");

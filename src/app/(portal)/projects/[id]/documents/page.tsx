@@ -1,4 +1,5 @@
 "use client";
+import { directDelivery } from "@/shared/studio-delivery";
 import { uploadProjectFile } from "@/components/project-upload";
 import { StudioSelect } from "@/components/workspace/view-controls";
 import { LoadingState } from "@/components/ui";
@@ -39,7 +40,7 @@ export default function ProjectDocumentsPage({
   const project = useProject();
   const { principal } = useSession();
   const archived = project?.is_archived === 1 || project?.status === "ARCHIVED";
-  const settlementUpload = archived && hasCapability(principal, "ADMIN");
+  const settlementUpload = !directDelivery && archived && hasCapability(principal, "ADMIN");
   const { id: projectId } = use(params);
   const canUploadInternal = canReadInternalNotes(principal, projectId);
   const canDelete =

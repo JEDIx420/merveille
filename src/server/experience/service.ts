@@ -1,3 +1,4 @@
+import { directDelivery } from "@/shared/studio-delivery";
 import { UserPrincipal } from "@/server/auth/principal";
 import { AuthorizationError } from "@/server/auth/policy";
 import {
@@ -50,6 +51,7 @@ const eligible = `FROM celebration_events e JOIN projects p ON p.id=e.project_id
  WHERE e.org_id=?1 AND e.created_at>=?3 AND p.is_archived=0
  AND EXISTS(SELECT 1 FROM users u JOIN organization_memberships om ON om.user_id=u.id WHERE u.id=?2 AND u.status='ACTIVE' AND om.org_id=e.org_id AND om.is_active=1)
  AND ${projectAccess}
+ ${directDelivery ? "AND e.kind NOT IN ('receipt_confirmed','invoice_settled','quote_accepted','estimate_accepted')" : ""}
  AND e.rowid=(SELECT MAX(latest.rowid) FROM celebration_events latest WHERE latest.org_id=e.org_id AND latest.kind=e.kind AND latest.resource_id=e.resource_id)
  AND NOT EXISTS(SELECT 1 FROM celebration_consumptions c WHERE c.org_id=e.org_id AND c.user_id=?2 AND c.event_id=e.id)
  AND CASE e.kind

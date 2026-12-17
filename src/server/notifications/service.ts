@@ -1,3 +1,4 @@
+import { directDelivery } from "@/shared/studio-delivery";
 import { businessDateISO } from "@/shared/config";
 import type { UserPrincipal } from "@/server/auth/principal";
 import { currentInboxContext } from "./inbox-context";
@@ -113,7 +114,7 @@ export class NotificationService {
       `SELECT commercial_mode FROM organizations WHERE id=?`,
       [orgId],
     );
-    if (orgModeRow?.commercial_mode !== "EXTERNAL") {
+    if (!directDelivery && orgModeRow?.commercial_mode !== "EXTERNAL") {
       const invoices = await query<any>(
         db,
         `SELECT i.*,p.main_client_user_id FROM invoices i JOIN projects p ON p.id=i.project_id WHERE i.org_id=? AND i.status='ISSUED' AND i.outstanding_minor>0 AND i.due_date<=? LIMIT 100`,
@@ -484,6 +485,7 @@ export class NotificationService {
         [n.project_id,n.org_id,n.user_id]));
     }
     if (n.source_entity_type === "INVOICE") {
+      if (directDelivery) return false;
       const i = await queryFirst<any>(
         db,
         `SELECT i.status,i.outstanding_minor,i.due_date,p.main_client_user_id FROM invoices i JOIN projects p ON p.id=i.project_id WHERE i.id=? AND i.project_id=?`,

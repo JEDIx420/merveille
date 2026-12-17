@@ -1,4 +1,5 @@
 "use client";
+import { directDelivery } from "@/shared/studio-delivery";
 import { StudioDate } from "@/components/ui/studio-date";
 import { businessDateISO } from "@/shared/config";
 import { StudioSelect } from "@/components/workspace/view-controls";
@@ -61,7 +62,7 @@ export default function AddProject() {
             teamUserIds: form.getAll("team"),
             reportedStartDate: form.get("startDate"),
             handoverNotes: form.get("handover"),
-            commercialNotes: form.get("commercial"),
+            ...(!directDelivery && { commercialNotes: form.get("commercial") }),
           }),
         }),
       );
@@ -82,7 +83,7 @@ export default function AddProject() {
         title={existing ? "Onboard an existing project" : "Add project"}
         description={
           existing
-            ? "Bring ongoing work into your workspace, with its current stage and a traceable handover."
+            ? "Bring ongoing work into your workspace, with a record of work already completed."
             : "A name and a manager. Add the rest as the project takes shape."
         }
       />
@@ -156,8 +157,7 @@ export default function AddProject() {
                   </Field>
                 </details>
                 <p className={ui.meta}>
-                  Start with tasks. Client acceptance and project activation
-                  remain separate setup steps.
+                  Start with tasks. The project manager can activate the project from Overview.
                 </p>
                 <Button disabled={busy}>
                   {busy ? "Creating…" : "Create project"}
@@ -179,7 +179,7 @@ export default function AddProject() {
                   <h2>New enquiry</h2>
                   <p>
                     A potential commission, starting with requirements,
-                    feasibility and a quotation.
+                    a site and a follow-up.
                   </p>
                   <Link className={ui.button} href="/enquiries/new">
                     Create enquiry
@@ -190,9 +190,7 @@ export default function AddProject() {
                 <section className={ui.panel}>
                   <h2>Existing project</h2>
                   <p>
-                    Work already underway. Record the current stage, assign the
-                    team and reconcile its commercial records without creating a
-                    lead.
+                    Record work already underway, assign the team and add stages only if useful.
                   </p>
                   <Button onClick={() => setExisting(true)}>
                     Onboard existing project
@@ -211,7 +209,7 @@ export default function AddProject() {
         <>
           <p className={ui.meta}>
             This creates a project in <strong>Setup pending</strong>. It does
-            not approve drawings, confirm payments or activate work.
+            not approve drawings or activate work.
           </p>
           {!ready ? (
             <LoadingState label="Loading available people…" />
@@ -297,8 +295,7 @@ export default function AddProject() {
                   <legend>Employees on this project</legend>
                   <p className={ui.meta}>
                     Selected employees receive Team member access on this
-                    project. Finance preparation and issuing are separate
-                    grants, available in People & access.
+                    project.
                   </p>
                   {people.map((p) => (
                     <label className={ui.checkbox} key={p.id}>
@@ -308,7 +305,7 @@ export default function AddProject() {
                   ))}
                 </fieldset>
               </section>
-              <section className={`${ui.panel} ${styles.section}`}>
+              {!directDelivery && <section className={`${ui.panel} ${styles.section}`}>
                 <h2>Commercial handover</h2>
                 <Field
                   label="Quotation, payments and outstanding balances"
@@ -329,7 +326,7 @@ export default function AddProject() {
                   checks pass. Handover notes do not post transactions or verify
                   payments.
                 </p>
-              </section>
+              </section>}
               <div className={ui.actions}>
                 <Button type="submit" disabled={busy}>
                   {busy

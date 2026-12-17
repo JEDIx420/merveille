@@ -1,3 +1,4 @@
+import { directDelivery } from "@/shared/studio-delivery";
 /**
  * Private Documents and Media Storage Domain Service for Merveille Designs.
  * Enforces server-assigned immutable storage keys, bounded multipart uploads,
@@ -159,6 +160,8 @@ export async function initUploadSession(
     throw new AuthorizationError("Project not found.", "NOT_FOUND");
   }
 
+  if (directDelivery && (input.isSettlementEvidence || input.referenceType === "INVOICE"))
+    throw new AuthorizationError("This upload type is unavailable.", "FORBIDDEN");
   // Archived projects reject new content uploads except ADMIN settlement-evidence (REQ-FIL-001)
   if (project.is_archived === 1) {
     if (!hasCapability(actor, "ADMIN") || !input.isSettlementEvidence) {
@@ -652,6 +655,8 @@ export async function listProjectFiles(
     WHERE f.project_id = ? AND f.status = 'READY'
   `;
   const params: any[] = [projectId];
+  if (directDelivery)
+    sql += " AND COALESCE(f.reference_type,'') NOT IN ('INVOICE','RECEIPT','BANK_EVIDENCE','PAYROLL','SALARY')";
 
   // Internal files hidden from clients and consultants
   if (
