@@ -12,7 +12,7 @@
     "docs/remediation/manifest.json",
     "docs/implementation/manifest.json"
   ],
-  "status": "Installable Studio is on the protected preview. Chrome offered installation behind Access. Compiled phone and reconnect checks passed. Team UAT allocation unchanged. Physical installations, other mailbox, live Google sign-in, company setup, migration, populated recovery, Free capacity measurements and team acceptance pending.",
+  "status": "Studio launch recovery is live on the protected preview. Compiled phone profiles and signed-in Chrome checked launch and navigation. Physical-device and multi-person acceptance remain open.",
   "constraints": {
     "cloudflarePlan": "free",
     "paidFallback": false,
@@ -505,6 +505,26 @@
     "geminiEnabled": false,
     "evidence": [
       "docs/next-phase/evidence/studio-pwa.md"
+    ]
+  },
+  "studioLaunch": {
+    "date": "2026-12-17",
+    "branch": "codex/studio-workspace",
+    "sourceCommit": "c43432b",
+    "previewDeployment": "a10c8de2-43b9-4817-9abe-73ed71e8124d",
+    "preview": "https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview?release=20261217-1",
+    "release": "2026.12.17.1",
+    "originalUatUnchanged": true,
+    "implementation": "passed",
+    "onlineOnly": true,
+    "localVerification": "423 tests, 19 workerd groups, 20 phone launch and session cases, 58 loading assertions, 152 phone route checks, 180 touch screens and three consecutive installation and reconnect runs. Identity flows used fictional fixtures.",
+    "hostedVerification": "32 Access redirects. Signed-in Chrome verified the release label, install guide, four phone-width launches and navigation at 390 pixels.",
+    "physicalDeviceVerification": "not-run",
+    "teamAcceptance": "not-run",
+    "scheduledSharedExecutionEnabled": false,
+    "geminiEnabled": false,
+    "evidence": [
+      "docs/next-phase/evidence/studio-launch.md"
     ]
   }
 }

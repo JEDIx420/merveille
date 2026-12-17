@@ -1,6 +1,10 @@
+# Studio launch recovery · 17 December 2026
+
+[Protected Studio](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview?release=20261217-1) runs `c43432b`. Open the menu to verify **Studio · 2026.12.17.1** above the account. The original team deployment is unchanged. Interrupted starts and transient session reads recover automatically within bounded retries. Reopening can recheck permissions and offer a newer build without discarding drafts. [Launch evidence and remaining device checks](docs/next-phase/evidence/studio-launch.md).
+
 # Installable Studio · 16 December 2026
 
-[Protected Studio](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview) runs `44c7984`. The workspace can open from a Home Screen icon and still requires a connection and an authorized identity. Open **Install Merveille** in the menu or profile. The [phone walkthrough](walkthrough.md) covers navigation, the task view sheet, search and reconnect. The [verification record](docs/next-phase/evidence/studio-pwa.md) separates compiled tests, protected preview checks and pending device tests. Team UAT and production remain separate.
+[Protected Studio](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview) previously ran `44c7984`. The workspace can open from a Home Screen icon and still requires a connection and an authorized identity. Open **Install Merveille** in the menu or profile. The [phone walkthrough](walkthrough.md) covers navigation, the task view sheet, search and reconnect. The [verification record](docs/next-phase/evidence/studio-pwa.md) separates compiled tests, protected preview checks and pending device tests. Team UAT and production remain separate.
 
 # Studio on mobile · 16 December 2026
 

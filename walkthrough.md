@@ -1,3 +1,10 @@
+# Check the current phone build · 17 December 2026
+
+1. Open [Studio](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview?release=20261217-1) directly in Safari on iPhone or Chrome on Android. Use the email address on your invitation if asked to sign in.
+2. Tap ☰ and look above your account for **Studio · 2026.12.17.1**. If an older icon takes you to the separate team address, add Studio from this link using the steps below. Keep the old shortcut if you still need that environment.
+3. Switch between Home, My Tasks, Inbox, Projects and Search. In a project, try Overview and Tasks. Clients see only their permitted destinations.
+4. Leave Studio in the background for at least one minute and reopen it. A temporary connection failure offers Retry. If a new version is available, save edits before choosing Reload. If sign-in has expired, Continue securely returns you to your page.
+
 # Add Studio to a phone · 16 December 2026
 
 Open [the protected preview](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview) with your invited email. The menu beside the logo and your profile both have an **Install Merveille** guide. Choose **Install app** if offered.

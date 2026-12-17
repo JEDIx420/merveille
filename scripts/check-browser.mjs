@@ -97,6 +97,15 @@ let celebrationEvents=[];const claimedCelebrations=new Set();
 await page.addInitScript(v=>localStorage.setItem('merveille-appearance',JSON.stringify(v)),appearance);
 
 async function visit(url) {
+  // The celebration read is intentionally deferred past networkidle. Let
+  // the phone fixture finish it before tearing down the entire document.
+  const path = new URL(url).pathname;
+  const expectsCelebrations = profile && (path === "/" ||
+    /^\/(projects|overview|waiting|finance)(\/|$)/.test(path));
+  const celebrations = expectsCelebrations && page.waitForResponse(
+    r => new URL(r.url()).pathname === "/api/celebrations" && r.ok(),
+    { timeout: 15000 },
+  );
   try {
     await page.goto(url, { waitUntil: "domcontentloaded" });
   } catch (e) {
@@ -111,9 +120,10 @@ async function visit(url) {
     { timeout: 10000 },
   );
   await page.evaluate(() => document.fonts.ready);
-  // A full document navigation tears down any in-flight reads. Finish
-  // the current route before auditing the next, including slower WebKit.
-  if (profile) await page.waitForLoadState("networkidle");
+  if (profile) {
+    if (celebrations) await (await celebrations).finished();
+    await page.waitForLoadState("networkidle");
+  }
 }
 async function buttonContrast(selector='body') {
   return page.locator(selector).evaluate(root=>{
