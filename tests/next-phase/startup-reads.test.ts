@@ -64,3 +64,37 @@ describe("bounded private workspace reads", () => {
     expect(await readWorkspaceJSON("/api/session", undefined, 15000, (async () => Response.json({ principal: null })) as typeof fetch)).toEqual({ principal: null });
   });
 });
+
+describe("workspace navigation", () => {
+  const url = "/api/notifications?view=inbox";
+  it("starts both Inbox reads on navigation and hands a fast result to its destination once", async () => {
+    vi.useFakeTimers();
+    let revision = 0;
+    const fetcher = vi.fn(async () => Response.json({ revision: ++revision }));
+    const reader = createWorkspaceReader(fetcher as typeof fetch);
+    reader.navigate("org:one", "/notifications", true);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(100);
+    const read = (user: string, path: string) => reader.read(user, url, undefined, path);
+    expect(await read("org:two", "/notifications")).toEqual({ revision: 3 });
+    expect(await read("org:one", "/other")).toEqual({ revision: 4 });
+    expect(await read("org:one", "/notifications")).toEqual({ revision: 1 });
+    expect(await read("org:one", "/notifications")).toEqual({ revision: 5 });
+    reader.clear();
+  });
+  it.each(["mutation", "back", "changed destination", "expired", "error"])("discards a completed navigation read after %s", async (reason) => {
+    vi.useFakeTimers();
+    let attempt = 0;
+    const reader = createWorkspaceReader(async () => {
+      if (++attempt === 1 && reason === "error") throw new Error("offline");
+      return Response.json({ attempt });
+    });
+    reader.navigate("org:one", "/notifications", true);
+    await vi.advanceTimersByTimeAsync(reason === "expired" ? 3000 : 50);
+    if (reason === "mutation") reader.clear();
+    if (reason === "back") reader.cancelNavigation();
+    if (reason === "changed destination") reader.navigate("org:one", "/archive", false);
+    expect(await reader.read("org:one", url, undefined, "/notifications")).toEqual({ attempt: 3 });
+    reader.clear();
+  });
+});

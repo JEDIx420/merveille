@@ -12,8 +12,9 @@ const Context = createContext<{
   issue?: SessionIssue;
   updateAvailable: boolean;
   refresh: () => Promise<void>;
+  startNavigation: (path: string, internal: boolean) => void;
   readWorkspace: (url: string, signal?: AbortSignal) => Promise<any>;
-}>({ principal: null, loading: true, updateAvailable: false, refresh: async () => {}, readWorkspace: (url, signal) => readWorkspaceJSON(url, signal) });
+}>({ principal: null, loading: true, updateAvailable: false, startNavigation: () => {}, refresh: async () => {}, readWorkspace: (url, signal) => readWorkspaceJSON(url, signal) });
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [principal, setPrincipal] = useState<UserPrincipal | null>(null);
   const [loading, setLoading] = useState(true);
@@ -24,7 +25,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const current = useRef<AbortController | null>(null);
   const readWorkspace = useCallback((url: string, signal?: AbortSignal) => {
     if (!principal) return Promise.reject(new Error("Sign in to load your workspace."));
-    return reader.read(`${principal.orgId}:${principal.id}`, url, signal);
+    return reader.read(`${principal.orgId}:${principal.id}`, url, signal, location.pathname);
+  }, [reader, principal?.orgId, principal?.id]);
+  const startNavigation = useCallback((path: string, internal: boolean) => {
+    if (principal && path !== location.pathname && !current.current) {
+      reader.navigate(`${principal.orgId}:${principal.id}`, path, internal);
+    } else reader.cancelNavigation();
   }, [reader, principal?.orgId, principal?.id]);
   const refresh = useCallback(async () => {
     current.current?.abort();
@@ -67,6 +73,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     }, 5 * 60_000);
     window.addEventListener("workspace:changed", changed, true);
     window.addEventListener("online", resume);
+    window.addEventListener("popstate", reader.cancelNavigation);
     document.addEventListener("visibilitychange", visible);
     window.addEventListener("pageshow", restored);
     return () => {
@@ -75,12 +82,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       reader.clear();
       window.removeEventListener("workspace:changed", changed, true);
       window.removeEventListener("online", resume);
+      window.removeEventListener("popstate", reader.cancelNavigation);
       document.removeEventListener("visibilitychange", visible);
       window.removeEventListener("pageshow", restored);
     };
   }, [refresh, reader]);
   return (
-    <Context.Provider value={{ principal, loading, issue, updateAvailable: !!nextBuild, refresh, readWorkspace }}>
+    <Context.Provider value={{ principal, loading, issue, updateAvailable: !!nextBuild, refresh, readWorkspace, startNavigation }}>
       {children}
     </Context.Provider>
   );

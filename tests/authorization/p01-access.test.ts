@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
 import { generateKeyPair, exportJWK, SignJWT } from "jose";
 import { setupMigratedTestDb } from "../test-db";
+import { NotificationService } from "@/server/notifications/service";
 import { validateAccessJwt } from "@/server/auth/jwt";
 import {
   getSessionPrincipal,
@@ -65,6 +66,26 @@ describe("Real identities and independent capabilities", () => {
     );
   });
   afterEach(() => vi.unstubAllGlobals());
+  it("uses the recipient index and reads the Inbox in display order", async () => {
+    const statements = vi.spyOn(db, "prepare");
+    await NotificationService.listUserNotifications(db, admin);
+    const sql = statements.mock.calls[0][0];
+    statements.mockRestore();
+    const plan = await db.prepare("EXPLAIN QUERY PLAN " + sql)
+      .bind(admin.id, admin.orgId).all<{detail: string}>();
+    const detail = plan.results.map(row => row.detail).join("\n");
+    expect(detail).toContain("workspace_inbox");
+    expect(detail).not.toContain("TEMP B-TREE");
+  });
+  it("explains expired admin approval and never creates an elevated invitation", async () => {
+    const input = { email: "new@example.test", displayName: "Example", roles: ["ADMIN" as const] };
+    const stale = { ...admin, authenticatedAt: Date.now() - 16 * 60_000 };
+    await expect(inviteUser(stale, { ...input, confirmElevation: true }, db))
+      .rejects.toThrow(/sign back in.*15 minutes/i);
+    await expect(inviteUser({ ...admin, authenticatedAt: Date.now() }, input, db))
+      .rejects.toThrow(/Confirm the administrator/);
+    expect(await db.prepare("SELECT id FROM invitations WHERE email=?").bind(input.email).first()).toBeNull();
+  });
   it("AC-008 verifies rotating JWKS signatures, issuer/audience/expiry and human identity", async () => {
     const keys = await generateKeyPair("RS256");
     const jwk = await exportJWK(keys.publicKey);
@@ -87,7 +108,23 @@ describe("Real identities and independent capabilities", () => {
     `);
     const session = (token: string) => getSessionPrincipal(
       new Request("https://example.test/api/session", { headers: {"cf-access-jwt-assertion": token} }), env);
-    expect((await session(good)).principal?.id).toBe("bound");
+    await db.exec("INSERT INTO role_assignments(id,org_id,user_id,role,scope,granted_at) VALUES('grant','org_merveille_main','bound','OWNER','GLOBAL',1)");
+    const statements = vi.spyOn(db, "prepare");
+    const bound = await session(good);
+    expect(bound.principal).toMatchObject({ id: "bound", roles: ["OWNER"] });
+    expect(statements).toHaveBeenCalledTimes(1);
+    const sql = statements.mock.calls[0][0];
+    statements.mockRestore();
+    const plan = await db.prepare("EXPLAIN QUERY PLAN " + sql)
+      .bind(issuer, "subject", "person@example.test").all<{detail: string}>();
+    const detail = plan.results.map(row => row.detail).join("\n");
+    for (const index of ["workspace_active_org", "workspace_active_roles", "workspace_active_projects"])
+      expect(detail).toContain(index);
+    await db.exec("UPDATE role_assignments SET revoked_at=2 WHERE id='grant'");
+    expect((await session(good)).principal?.roles).toEqual([]);
+    await db.exec("UPDATE organization_memberships SET is_active=0 WHERE user_id='bound'");
+    expect(await session(good)).toEqual({ status: "DISABLED", principal: null });
+    await db.exec("UPDATE organization_memberships SET is_active=1 WHERE user_id='bound'");
     expect((await session(await sign(identity("other@example.test")))).principal).toBeNull();
     expect((await session(await sign(identity("person@example.test", "unbound")))).principal).toBeNull();
     const parts = good.split(".");

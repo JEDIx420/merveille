@@ -3,6 +3,7 @@ import {
   UserPrincipal,
   UserRole,
   hasCapability,
+  hasRecentSignIn,
 } from "@/server/auth/principal";
 import {
   canManagePeopleAndAccess,
@@ -66,13 +67,11 @@ function admin(actor: UserPrincipal) {
     );
 }
 function recent(actor: UserPrincipal, confirmed?: boolean) {
-  if (
-    !confirmed ||
-    !actor.authenticatedAt ||
-    Date.now() - actor.authenticatedAt > 15 * 60 * 1000
-  )
+  if (!confirmed || !hasRecentSignIn(actor))
     throw new AuthorizationError(
-      "Confirm the elevation after signing in again.",
+      !confirmed
+        ? "Confirm the administrator or owner access before continuing."
+        : "Sign out, sign back in and confirm this access within 15 minutes. No changes were saved.",
       "RECENT_AUTH_REQUIRED",
     );
 }

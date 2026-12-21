@@ -32,7 +32,7 @@ async function fixturePage({ theme = "dark", width = 1440, motion = "full", redu
   const page = await context.newPage();
   if (clock) await page.clock.install();
   page.on("pageerror", error => errors.push(error.message));
-  const requests = { session: 0, tasks: 0, projects: 0, progress: 0 };
+  const requests = { session: 0, tasks: 0, projects: 0, progress: 0, inbox: 0, announcements: 0 };
   await page.route("**/api/**", async route => {
     const url = new URL(route.request().url()), path = url.pathname;
     let data = { ok: true };
@@ -40,6 +40,8 @@ async function fixturePage({ theme = "dark", width = 1440, motion = "full", redu
     else if (path === "/api/my-tasks") { requests.tasks++; if (controller.block.tasks) return controller.hold("tasks", route); data={items:[item],internalProjects:[project],teamMembers:[]}; }
     else if (path === "/api/projects") { requests.projects++; if (controller.block.projects) return controller.hold("projects", route); data={projects:[project]}; }
     else if (path.endsWith("/progress")) { requests.progress++; if (controller.block.progress) return controller.hold("progress", route); data=progress; }
+    else if (path === "/api/notifications" && url.search === "?view=inbox") { requests.inbox++; data={notifications:[]}; }
+    else if (path === "/api/announcements") { requests.announcements++; data={announcements:[]}; }
     else if (path === "/api/preferences/appearance") data={theme,celebrations:motion};
     else if (path === "/api/celebrations") data={events:[]};
     else if (path === "/api/workspace") data={view:"LIST",favorites:[]};
@@ -112,6 +114,25 @@ try {
         await page.keyboard.press('Escape');
         await search.waitFor({state:'hidden'});
       }
+
+      // Hold the route (never the API) until both fast reads finish. A serial
+      // page-then-data implementation will time out at this point.
+      check(`${tag}: Inbox is not fetched by an idle sidebar or dock`, !requests.inbox && !requests.announcements);
+      let releaseRoute;
+      const routeReady = new Promise(resolve => { releaseRoute = resolve; });
+      await page.route(base + "/notifications?**", async route => {
+        await routeReady;
+        await route.continue().catch(() => {});
+      });
+      try {
+        const responses = ["/api/notifications?view=inbox", "/api/announcements"].map(endpoint =>
+          page.waitForResponse(r => r.url() === base + endpoint, {timeout: 5000}).then(r => r.finished())
+        );
+        await Promise.all([...responses, page.getByRole("link", {name:"Inbox", exact:true}).first().click({noWaitAfter:true})]);
+      } finally { releaseRoute(); }
+      await page.getByRole("heading", {name:"You're up to date",exact:true}).waitFor();
+      check(`${tag}: Inbox consumes one read per source across the route transition`, requests.inbox === 1 && requests.announcements === 1);
+      await page.screenshot({path:`${out}/${tag}-inbox.png`, animations:"disabled"});
     } catch(error) {
       await page.screenshot({path:`${out}/${tag}-failure.png`,fullPage:true,animations:'disabled'});
       await fs.writeFile(`${out}/${tag}-failure.html`,await page.content());

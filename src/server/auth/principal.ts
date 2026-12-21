@@ -30,6 +30,9 @@ export interface UserPrincipal {
   authenticatedAt?: number;
   isSynthetic?: boolean;
 }
+export function hasRecentSignIn(actor: UserPrincipal) {
+  return !!actor.authenticatedAt && Date.now() - actor.authenticatedAt <= 15 * 60 * 1000;
+}
 export function hasCapability(
   p: UserPrincipal | null | undefined,
   role: UserRole,

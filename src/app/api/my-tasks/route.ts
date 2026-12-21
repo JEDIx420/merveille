@@ -36,11 +36,6 @@ export async function GET(request: NextRequest) {
         { error: "Choose a valid task scope." },
         { status: 400 },
       );
-    const data = await getMyTasksUnified(
-      auth.principal,
-      env.DB,
-      scope as "MY_WORK" | "ASSIGNED" | "CREATED" | "FOLLOWING",
-    );
     const isInternal =
       hasCapability(auth.principal, "ADMIN") ||
       hasCapability(auth.principal, "OWNER") ||
@@ -57,24 +52,28 @@ export async function GET(request: NextRequest) {
         ),
       );
 
-    let teamMembers: { id: string; name: string }[] = [];
-    let internalProjects: { id: string; code: string; name: string }[] = [];
-
-    if (isInternal) {
-      teamMembers = await query<{ id: string; name: string }>(
+    // All three reads depend only on the current authenticated principal.
+    const [data, teamMembers, internalProjects] = await Promise.all([
+      getMyTasksUnified(
+        auth.principal,
         env.DB,
-        `SELECT DISTINCT u.id, u.display_name as name
-         FROM users u
-         JOIN organization_memberships om ON om.user_id = u.id AND om.org_id = ? AND om.is_active = 1
-         JOIN project_memberships pm ON pm.user_id = u.id AND pm.is_active = 1
-           AND pm.project_role IN ('MANAGER', 'PROJECT_MANAGER', 'TEAM_MEMBER', 'STAFF', 'ARCHITECT', 'DIRECTOR')
-         WHERE u.status = 'ACTIVE' AND u.id != ?
-         ORDER BY u.display_name ASC`,
-        [auth.principal.orgId, auth.principal.id],
-      );
-
-      internalProjects = await listTaskDestinations(auth.principal, env.DB);
-    }
+        scope as "MY_WORK" | "ASSIGNED" | "CREATED" | "FOLLOWING",
+      ),
+      isInternal
+        ? query<{ id: string; name: string }>(
+            env.DB,
+            `SELECT DISTINCT u.id, u.display_name as name
+           FROM users u
+           JOIN organization_memberships om ON om.user_id = u.id AND om.org_id = ? AND om.is_active = 1
+           JOIN project_memberships pm ON pm.user_id = u.id AND pm.org_id = om.org_id AND pm.is_active = 1
+             AND pm.project_role IN ('MANAGER', 'PROJECT_MANAGER', 'TEAM_MEMBER', 'STAFF', 'ARCHITECT', 'DIRECTOR')
+           WHERE u.status = 'ACTIVE' AND u.id != ?
+           ORDER BY u.display_name ASC`,
+            [auth.principal.orgId, auth.principal.id],
+          )
+        : [],
+      isInternal ? listTaskDestinations(auth.principal, env.DB) : [],
+    ]);
 
     return NextResponse.json({
       ok: true,

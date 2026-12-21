@@ -110,7 +110,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
 function Workspace({ children }: { children: React.ReactNode }) {
   const path = usePathname();
-  const { principal, loading, issue, refresh } = useSession();
+  const { principal, loading, issue, refresh, startNavigation } = useSession();
   useEffect(() => {
     window.dispatchEvent(new Event("studio:mounted"));
   }, []);
@@ -289,7 +289,8 @@ function Workspace({ children }: { children: React.ReactNode }) {
   function sidebarLink(item: SidebarLink) {
     const [href, label, Icon] = item;
     return (
-      <Link key={href} href={href} prefetch={false} aria-current={isCurrent(item) ? "page" : undefined}>
+      <Link key={href} href={href} prefetch={false} onNavigate={() => startNavigation(href, internal)}
+        aria-current={isCurrent(item) ? "page" : undefined}>
         <Icon aria-hidden="true" />
         {label}
       </Link>
@@ -301,7 +302,7 @@ function Workspace({ children }: { children: React.ReactNode }) {
     const [href, label, Icon] = item;
     return (
       <Link key={href} href={href} aria-current={isCurrent(item) ? "page" : undefined}
-        aria-label={label} prefetch={false}>
+        aria-label={label} prefetch={false} onNavigate={() => startNavigation(href, internal)}>
         <Icon size={23} aria-hidden />
         {href === "/projects" ? "Projects" : label}
       </Link>

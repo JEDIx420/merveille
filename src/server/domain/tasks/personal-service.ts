@@ -564,7 +564,7 @@ export async function getMyTasksUnified(
   db: D1Database,
   scope: "MY_WORK" | "ASSIGNED" | "CREATED" | "FOLLOWING" = "MY_WORK",
 ) {
-  const projectTasks = await query<any>(
+  const projectRead = query<any>(
     db,
     `SELECT DISTINCT t.*,
        CASE WHEN t.status='PENDING_ASSIGNMENT' THEN EXISTS(
@@ -599,8 +599,10 @@ export async function getMyTasksUnified(
     ],
   );
 
-  const personal =
-    scope === "FOLLOWING" ? [] : await listPersonalTasks(actor, db);
+  const [projectTasks, personal] = await Promise.all([
+    projectRead,
+    scope === "FOLLOWING" ? [] : listPersonalTasks(actor, db),
+  ]);
 
   const items = [
     ...projectTasks.map((t) => ({

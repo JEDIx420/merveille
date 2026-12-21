@@ -1,5 +1,7 @@
 "use client";
 import { directDelivery } from "@/shared/studio-delivery";
+import { hasRecentSignIn } from "@/server/auth/principal";
+import { useSession } from "./session";
 import { Field, ui } from "./ui";
 export interface AccessProject {
   projectId: string;
@@ -30,6 +32,8 @@ export function AccessGrants({
   confirm: boolean;
   setConfirm: (v: boolean) => void;
 }) {
+  const { principal } = useSession();
+  const needsSignIn = principal && !hasRecentSignIn(principal);
   function update(projectId: string, patch: any) {
     if (
       patch.roles &&
@@ -163,7 +167,7 @@ export function AccessGrants({
       <fieldset>
         <legend>Organisation-wide access (optional)</legend>
         <p className={ui.meta}>
-          Employees usually need only project assignments below. Administrator includes payroll and profit; Owner includes individual performance. Neither grants project manager approval authority.
+          Employees usually need only project assignments. Administrators manage access and can see restricted records. Owners can see individual performance. Project approvals require a separate manager assignment.
         </p>
         {["ADMIN", "OWNER", "TEAM_MEMBER", "MANAGER"].map((role) => (
           <label className={ui.checkbox} key={role}>
@@ -181,7 +185,9 @@ export function AccessGrants({
             {
               (
                 {
-                  ADMIN: "Administrator — people, receipts, payroll and profit",
+                  ADMIN: directDelivery
+                    ? "Administrator — people and workspace access"
+                    : "Administrator — people, receipts, payroll and profit",
                   OWNER: "Owner — individual performance reporting",
                   TEAM_MEMBER: "Enquiry intake",
                   MANAGER: "Company announcement publishing and enquiry intake",
@@ -192,16 +198,23 @@ export function AccessGrants({
         ))}
       </fieldset>
       {roles.some((r) => ["ADMIN", "OWNER"].includes(r)) && (
-        <label className={ui.checkbox}>
-          <input
-            type="checkbox"
-            checked={confirm}
-            required
-            onChange={(e) => setConfirm(e.target.checked)}
-          />
-          I confirm this elevated access is intentional. A recent sign-in
-          is required.
-        </label>
+        <>
+          {needsSignIn && (
+            <p role="alert">
+              This change needs a fresh sign-in. <a href="/api/auth/logout">Sign out</a>,
+              sign back in and return to People &amp; access. Signing out discards this form.
+            </p>
+          )}
+          <label className={ui.checkbox}>
+            <input
+              type="checkbox"
+              checked={confirm}
+              required
+              onChange={(e) => setConfirm(e.target.checked)}
+            />
+            I confirm this elevated access is intentional. Save within 15 minutes of signing in.
+          </label>
+        </>
       )}
     </>
   );
