@@ -1,3 +1,7 @@
+# Company Studio · 21 December 2026
+
+[Studio 2026.12.21.1](docs/next-phase/evidence/studio-workspace-speed.md) is live on the private company installation. It reduces page load time and clarifies administrator sign-in requirements. Use the company address distributed privately. The former staging addresses below are retired. Physical-device sign-in, multi-person acceptance and populated recovery are still open.
+
 # Studio delivery · 17 December 2026
 
 [Studio 2026.12.17.5](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview?release=20261217-5) runs `3415c21` with optional stages and direct manager activation. Commercial workflows are retired in Studio. Existing records and the separate team deployment were preserved. See [checks and remaining gates](docs/next-phase/evidence/studio-direct.md), [company installation](docs/operations/company-install.md) and [data transfer](docs/operations/company-transfer.md).

@@ -12,7 +12,18 @@
     "docs/remediation/manifest.json",
     "docs/implementation/manifest.json"
   ],
-  "status": "Studio 2026.12.17.5 is live with optional project stages and direct manager activation. Commercial workflows are retired in Studio with history preserved. Physical-device and multi-person acceptance remain open.",
+  "status": "Studio 2026.12.21.1 is live on the company web Worker. Earlier staging addresses are retired. Optional stages, direct activation and restricted historical records remain. Physical-device and multi-person acceptance remain open.",
+  "studioWorkspaceSpeed": {
+    "date": "2026-12-21",
+    "sourceCommit": "fac44a4",
+    "branch": "codex/studio-workspace",
+    "release": "2026.12.21.1",
+    "evidence": "docs/next-phase/evidence/studio-workspace-speed.md",
+    "companyWeb": "deployed",
+    "migration": "0034_workspace_read_indexes.sql",
+    "physicalDeviceVerification": "not-run",
+    "teamAcceptance": "not-run"
+  },
   "constraints": {
     "cloudflarePlan": "free",
     "paidFallback": false,

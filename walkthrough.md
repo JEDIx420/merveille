@@ -1,4 +1,8 @@
-# Check the current phone build · 17 December 2026
+# Verify the company build · 21 December 2026
+
+Use the current company address and an invited account. Confirm **Studio · 2026.12.21.1** in the sidebar. Open Inbox, My Tasks, Inbox and Home in sequence. Check that real entries appear once and that the greeting uses the saved name. For an elevated invitation, sign in again and confirm within 15 minutes. See the [measurements and remaining checks](docs/next-phase/evidence/studio-workspace-speed.md). Earlier staging links in the historical walkthrough are retired.
+
+# Historical phone build · 17 December 2026
 
 1. Open [Studio](https://studio-merveille-web-staging.rhelo-bible.workers.dev/overview?release=20261217-5) directly in Safari on iPhone or Chrome on Android. Use the email address on your invitation if asked to sign in.
 2. Tap ☰ and look above your account for **Studio · 2026.12.17.5**. If an older icon takes you to the separate team address, add Studio from this link using the steps below. Keep the old shortcut if you still need that environment.
