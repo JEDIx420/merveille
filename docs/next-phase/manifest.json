@@ -12,7 +12,7 @@
     "docs/remediation/manifest.json",
     "docs/implementation/manifest.json"
   ],
-  "status": "Studio 2026.12.21.1 is live on the company web Worker. Earlier staging addresses are retired. Optional stages, direct activation and restricted historical records remain. Physical-device and multi-person acceptance remain open.",
+  "status": "Studio 2026.12.21.1 is live on the company web Worker. The original protected staging Worker runs Studio 2026.12.22.1 with Preview URLs disabled. Both installations use manual invitation links. Physical-device and multi-person acceptance remain open.",
   "studioInvitationMail": {
     "date": "2026-12-22",
     "branch": "codex/studio-workspace",
@@ -20,6 +20,9 @@
     "evidence": "docs/next-phase/evidence/studio-invitation-mail.md",
     "migration": "0035_invitation_mail.sql",
     "localVerification": "passed-with-simulated-providers",
+    "stagingWeb": "restored-protected",
+    "stagingSource": "8342d94",
+    "stagingVerification": "existing-admin-and-policy-checked-12-signed-out-probes-passed",
     "companyDeployment": "pending",
     "resendDelivery": "not-verified",
     "physicalDeviceVerification": "not-run",

@@ -36,11 +36,13 @@
     "staging": {
       "name": "merveille-web-staging",
       "workers_dev": true,
-      "preview_urls": true,
+      "preview_urls": false,
       "vars": {
         "APP_ENV": "staging",
         "APP_ORIGIN": "https://merveille-web-staging.rhelo-bible.workers.dev",
         "ACCESS_ISSUER": "https://plain-dream-04be.cloudflareaccess.com",
+        "AUTOMATIONS_ENABLED": "false",
+        "GEMINI_FREE_VERIFIED": "false",
         "ACCESS_AUDIENCE": "d5c2fdd855f563798727eff578e69c9ce3d808cb3fbf476b4477c73ca80caa30",
         "BUSINESS_TIMEZONE": "Asia/Kolkata",
         "WHATSAPP_MODE": "disabled",

@@ -1,3 +1,7 @@
+# Verify the restored staging workspace · 22 December 2026
+
+Open the original staging address without the old `studio-` prefix. Use the existing invited address and its email login code. Confirm **Studio · 2026.12.22.1** and **People & access**. Invitations still use manual links. The company installation is separate and retains the previous build.
+
 # Test invitation delivery · Studio 2026.12.22.1
 
 After deployment, use **People & access** as an existing administrator.

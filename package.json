@@ -15,7 +15,7 @@
     "preview": "wrangler dev",
     "test": "vitest run",
     "test:watch": "vitest",
-    "deploy:staging": "opennextjs-cloudflare build && wrangler deploy --env staging",
+    "deploy:staging": "npm run build:studio && wrangler deploy --env staging --keep-vars",
     "deploy:production": "opennextjs-cloudflare build && wrangler deploy --env production",
     "migrate:staging": "wrangler d1 migrations apply DB --env staging",
     "migrate:production": "wrangler d1 migrations apply DB --env production",
