@@ -16,6 +16,9 @@
   "whiteLabel": {
     "release": "2026.12.22.2",
     "basedOn": "217a757",
+    "source": "a977305",
+    "personalStaging": "verified-live",
+    "companyFork": "unchanged",
     "evidence": "docs/next-phase/evidence/white-label.md",
     "organizationMode": "single",
     "automaticMail": false
