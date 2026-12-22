@@ -12,7 +12,7 @@
     "docs/remediation/manifest.json",
     "docs/implementation/manifest.json"
   ],
-  "status": "Studio 2026.12.21.1 is live on the company web Worker. The original protected staging Worker runs Studio 2026.12.22.1 with Preview URLs disabled. Both installations use manual invitation links. Physical-device and multi-person acceptance remain open.",
+  "status": "Company and staging web and jobs Workers run Studio 2026.12.22.1. Preview URLs stay disabled. Both installations use manual invitation links. Physical-device and multi-person acceptance remain open.",
   "studioInvitationMail": {
     "date": "2026-12-22",
     "branch": "codex/studio-workspace",
@@ -23,8 +23,11 @@
     "stagingWeb": "restored-protected",
     "stagingSource": "8342d94",
     "stagingVerification": "existing-admin-and-policy-checked-12-signed-out-probes-passed",
-    "companyDeployment": "pending",
-    "resendDelivery": "not-verified",
+    "stagingJobs": "deployed-direct-studio",
+    "companyDeployment": "web-and-jobs-deployed",
+    "companySource": "344a88d",
+    "companyVerification": "bindings-and-migration-checked-12-signed-out-probes-passed",
+    "resendDelivery": "disabled-by-request",
     "physicalDeviceVerification": "not-run",
     "teamAcceptance": "not-run"
   },

@@ -36,7 +36,12 @@
       "name": "merveille-jobs-staging",
       "workers_dev": false,
       "preview_urls": false,
+      "define": { "process.env.NEXT_PUBLIC_STUDIO_DELIVERY": "\"direct\"" },
       "vars": {
+        "APP_ORIGIN": "https://merveille-web-staging.rhelo-bible.workers.dev",
+        "ACCESS_ISSUER": "https://plain-dream-04be.cloudflareaccess.com",
+        "ACCESS_AUDIENCE": "d5c2fdd855f563798727eff578e69c9ce3d808cb3fbf476b4477c73ca80caa30",
+        "AUTOMATIONS_ENABLED": "false",
         "WHATSAPP_MODE": "disabled",
         "ACCESS_ACCOUNT_ID": "2dbda19c8f37c5d767acfd842321c4a5",
         "ACCESS_APP_ID": "eb44e1d8-bd9c-437d-8bac-c5a8da71d60c",

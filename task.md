@@ -1,10 +1,10 @@
-# Restored Studio staging · 22 December 2026
+# Company and staging release · 22 December 2026
 
-[Studio 2026.12.22.1](docs/next-phase/evidence/studio-invitation-mail.md) is live on the original protected staging Worker. Its old Preview URL remains off. Use `npm run deploy:staging` for this installation only. The separate company installation still runs 2026.12.21.1.
+[Studio 2026.12.22.1](docs/next-phase/evidence/studio-invitation-mail.md) is live on both protected installations, including their background Workers. Both have migration 0035. Keep using manual invitation links. Automatic mail is deferred. Use `npm run deploy:staging` only for the original staging web Worker and the company installation guide for the independent company resources.
 
 # Invitation delivery · 22 December 2026
 
-[Studio 2026.12.22.1](docs/next-phase/evidence/studio-invitation-mail.md) passed local checks. Administrator verification can resume an invitation draft. Company delivery needs migration 0035, both company Workers and a verified sender. Use manual invitation links on both installations until mail delivery is connected.
+Administrator verification can resume an invitation draft. The next hosted check is a signed-in walkthrough with an approved recipient. Sender setup and delivery tests require a separate decision to resume mail integration.
 
 # Company Studio · 21 December 2026
 

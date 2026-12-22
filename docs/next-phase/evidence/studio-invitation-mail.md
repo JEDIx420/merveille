@@ -1,6 +1,14 @@
 # Studio invitation delivery · 22 December 2026
 
-Studio 2026.12.22.1 on `codex/studio-workspace` is locally verified. Production rollout, sender domain verification, hosted sign-in return and actual recipient delivery remain open. The previous release created a private link for manual sharing. Cloudflare login codes and signing in with Google did not send that link.
+Studio 2026.12.22.1 on `codex/studio-workspace` is deployed on the company and original staging installations. Both use manual invitation links. Sender integration is deferred. Cloudflare login codes and Google sign-in remain independent of invitation delivery.
+
+## Company rollout and staging parity · 22 December 2026
+
+- Synchronized the company's Studio branch to `344a88d`. The web source matches the staging web build from `8342d94`. Company and staging each use their own origin, identity settings, database, private storage and queue.
+- Verified the company account and existing bindings, captured a D1 recovery bookmark, then applied the sole pending migration, 0035. No migrations remained. The mail table was empty and both company Workers lacked a sending secret.
+- Deployed company jobs and web at 100% each. Compressed sizes were 25.06 KiB and 1,880.85 KiB respectively. The existing schedule, queue and Access configuration were retained. The temporary deployment session was logged out.
+- Updated the existing staging jobs Worker at 100% with direct Studio enabled. Verified its account, D1, queue, sign-in configuration and disabled mail. The version deployment preserved existing triggers. No changes to account plans, DNS, roles or login methods.
+- All 12 signed-out page, API and PWA checks per installation reached the expected Access issuer and audience. The company page offered Google and email codes. Staging offered email codes. No authenticated invitation was created. Hosted draft recovery, physical devices and team acceptance still need a separate walkthrough.
 
 ## Behavior
 

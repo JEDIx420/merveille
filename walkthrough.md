@@ -1,10 +1,10 @@
-# Verify the restored staging workspace · 22 December 2026
+# Verify either workspace · 22 December 2026
 
-Open the original staging address without the old `studio-` prefix. Use the existing invited address and its email login code. Confirm **Studio · 2026.12.22.1** and **People & access**. Invitations still use manual links. The company installation is separate and retains the previous build.
+Open the company address or the original staging address without the old `studio-` prefix. Use an invited account for that installation. The company login offers Google and email codes. Staging uses email codes. Confirm **Studio · 2026.12.22.1** and, for an administrator, **People & access**. Invitations still use manual links. The installations keep separate users and records.
 
 # Test invitation delivery · Studio 2026.12.22.1
 
-After deployment, use **People & access** as an existing administrator.
+Use **People & access** as an existing administrator. While delivery is disabled, send the private link directly to the approved recipient. Defer provider-specific checks until a sender is connected.
 
 1. Select **Add employee** for an administrator or **Invite client or consultant** for project access. Enter the exact address and review permissions.
 2. For administrator or owner access, confirm the change. If **Verify and resume invitation** appears, tap it now. It signs you out across this Cloudflare team. Return in the same tab with the same account within ten minutes and review the restored draft. Confirm again and submit. There is no waiting period. A consultant assignment by itself needs no extra verification.
