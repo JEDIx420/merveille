@@ -1,3 +1,7 @@
+# Invitation delivery · 22 December 2026
+
+[Studio 2026.12.22.1](docs/next-phase/evidence/studio-invitation-mail.md) passed local checks. Administrator verification can resume an invitation draft. Automatic delivery needs migration 0035, both company Workers and the approved Gmail sender. Keep the copy-link fallback available until the provider is connected. Live verification and delivery are pending.
+
 # Company Studio · 21 December 2026
 
 [Studio 2026.12.21.1](docs/next-phase/evidence/studio-workspace-speed.md) is live on the private company installation. It reduces page load time and clarifies administrator sign-in requirements. Use the company address distributed privately. The former staging addresses below are retired. Physical-device sign-in, multi-person acceptance and populated recovery are still open.

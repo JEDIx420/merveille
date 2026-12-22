@@ -17,11 +17,36 @@ export type InvitationReceipt = {
   invitationUrl?: string;
   expiresAt: number;
   admissionStatus: string;
+  deliveryStatus?:
+    | "COPY_LINK"
+    | "SENT"
+    | "QUEUED"
+    | "SENDING"
+    | "FAILED"
+    | "UNKNOWN";
   email: string;
 };
 
+export function mailNotice(status: InvitationReceipt["deliveryStatus"]) {
+  switch (status) {
+    case "SENT":
+      return "Gmail accepted the invitation. The recipient can sign in and choose Accept invitation.";
+    case "SENDING":
+      return "Sending the invitation through Gmail.";
+    case "QUEUED":
+      return "Email queued. Merveille will send it once sign-in is ready.";
+    case "FAILED":
+      return "Email failed. Check the Gmail connection before reissuing, or share the link privately.";
+    case "UNKNOWN":
+      return "Gmail did not confirm sending. Check with the recipient before reissuing.";
+    default:
+      return "";
+  }
+}
+
 export function canShareInvitation(invitation: InvitationReceipt) {
   return (
+    !["SENT", "SENDING", "QUEUED"].includes(invitation.deliveryStatus ?? "") &&
     invitation.admissionStatus === "READY" &&
     invitation.expiresAt > Date.now() &&
     /^\/invite\/accept#token=[a-f0-9]{64}$/.test(invitation.invitationUrl ?? "")
@@ -40,7 +65,7 @@ export async function checkInvitationAccess(id: string) {
     throw new Error("Check the invitation in People & access before sharing.");
   return receipt as Pick<
     InvitationReceipt,
-    "invitationId" | "admissionStatus" | "expiresAt"
+    "invitationId" | "admissionStatus" | "expiresAt" | "deliveryStatus"
   >;
 }
 
@@ -141,6 +166,14 @@ export function InvitationDelivery({
     return () => clearTimeout(timer);
   }, [expiresAt]);
   const ready = !expired && canShareInvitation(invitation);
+  const mail = mailNotice(invitation.deliveryStatus);
+  const automatic =
+    !expired &&
+    expiresAt > Date.now() &&
+    !ready &&
+    admissionStatus === "READY" &&
+    ["SENT", "SENDING", "QUEUED"].includes(invitation.deliveryStatus ?? "");
+  const sent = automatic && invitation.deliveryStatus === "SENT";
   const needsLink =
     expired ||
     expiresAt <= Date.now() ||
@@ -156,6 +189,7 @@ export function InvitationDelivery({
         ...invitation,
         ...(next.expiresAt !== expiresAt ? { invitationUrl: undefined } : {}),
         admissionStatus: next.admissionStatus,
+        deliveryStatus: next.deliveryStatus ?? invitation.deliveryStatus,
         expiresAt: next.expiresAt,
       });
       if (next.admissionStatus !== "READY")
@@ -172,27 +206,38 @@ export function InvitationDelivery({
       setBusy(false);
     }
   }
-  const Icon = ready ? CircleCheck : Clock3;
+  const Icon = ready || sent ? CircleCheck : Clock3;
   return (
     <section className={styles.delivery} aria-label="Invitation delivery">
-      <div className={styles.status} data-ready={ready} role="status">
+      <div className={styles.status} data-ready={ready || sent} role="status">
         <Icon size={18} aria-hidden />
         <div>
           <strong>
-            {ready
-              ? "Ready to share"
-              : needsLink
-                ? "Link unavailable"
-                : "Sign-in pending"}
+            {automatic
+              ? sent
+                ? "Invitation emailed"
+                : "Email pending"
+              : ready
+                ? "Ready to share"
+                : needsLink
+                  ? "Link unavailable"
+                  : "Sign-in pending"}
           </strong>
           <p>{email}</p>
         </div>
       </div>
-      {ready ? (
+      {automatic ? (
+        <>
+          <p>{mail}</p>
+          <p className={styles.note}>
+            Single use · Expires {new Date(expiresAt).toLocaleString("en-GB")}
+          </p>
+        </>
+      ) : ready ? (
         <>
           <p>
-            No invitation email was sent. Share this private link only with the
-            address above.
+            {mail ||
+              "No invitation email was sent. Share this private link only with the address above."}
           </p>
           <CopyLink
             invitation
@@ -225,8 +270,7 @@ export function InvitationDelivery({
         <>
           <p>
             The invitation is saved. Cloudflare hasn’t confirmed sign-in for
-            this address, so the link isn’t ready to share. No invitation email
-            was sent.
+            this address yet. {mail || "No invitation email was sent."}
           </p>
           {error && <p role="alert">{error}</p>}
           <Button type="button" onClick={retry} disabled={busy}>
@@ -234,8 +278,9 @@ export function InvitationDelivery({
             {busy ? "Checking access…" : "Retry sign-in setup"}
           </Button>
           <p className={styles.note}>
-            Retry keeps the same link. If you close this window before copying
-            it, choose Reissue in People &amp; access when sign-in is ready.
+            Retry keeps the same link.{" "}
+            {!mail &&
+              "If you close this window before copying it, choose Reissue in People & access when sign-in is ready."}
           </p>
         </>
       )}

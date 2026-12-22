@@ -21,8 +21,10 @@ export function AccessGrants({
   setConfirm,
   defaultProjectRole,
   employeeOnly = false,
+  verifyInvitation,
 }: {
   employeeOnly?: boolean;
+  verifyInvitation?: () => void;
   defaultProjectRole?: "TEAM_MEMBER" | "MANAGER";
   roles: string[];
   setRoles: (v: string[]) => void;
@@ -52,7 +54,9 @@ export function AccessGrants({
         <legend>Project assignments</legend>
         <p className={ui.meta}>
           No project access is granted by default. Select each project and its
-          specific permissions. Team members see internal project work. Consultants see assigned reviews. Clients see released and published records.
+          specific permissions. Team members see internal project work.
+          Consultants see assigned reviews. Clients see released and published
+          records.
         </p>
         {options.map((option) => {
           const grant = projects.find((p) => p.projectId === option.id);
@@ -69,7 +73,9 @@ export function AccessGrants({
                             ...projects,
                             {
                               projectId: option.id,
-                              roles: defaultProjectRole ? [defaultProjectRole] : [],
+                              roles: defaultProjectRole
+                                ? [defaultProjectRole]
+                                : [],
                               financeAccess: false,
                               financeAuthor: false,
                               invoiceIssue: false,
@@ -92,55 +98,73 @@ export function AccessGrants({
                       ["CONSULTANT", "Consultant"],
                       ["MAIN_CLIENT", "Main client"],
                       ["CLIENT_REP", "Client representative"],
-                    ].filter(([role]) => !employeeOnly || ["MANAGER","TEAM_MEMBER"].includes(role)).map(([role, label]) => (
-                      <label className={ui.checkbox} key={role}>
-                        <input
-                          type="checkbox"
-                          checked={grant.roles.includes(role)}
-                          onChange={(e) =>
-                            update(option.id, {
-                              roles: e.target.checked
-                                ? [...grant.roles, role]
-                                : grant.roles.filter((r) => r !== role),
-                              contractualAuthority:
-                                role === "MAIN_CLIENT" && !e.target.checked
-                                  ? false
-                                  : grant.contractualAuthority,
-                            })
-                          }
-                        />
-                        {label}
-                      </label>
-                    ))}
+                    ]
+                      .filter(
+                        ([role]) =>
+                          !employeeOnly ||
+                          ["MANAGER", "TEAM_MEMBER"].includes(role),
+                      )
+                      .map(([role, label]) => (
+                        <label className={ui.checkbox} key={role}>
+                          <input
+                            type="checkbox"
+                            checked={grant.roles.includes(role)}
+                            onChange={(e) =>
+                              update(option.id, {
+                                roles: e.target.checked
+                                  ? [...grant.roles, role]
+                                  : grant.roles.filter((r) => r !== role),
+                                contractualAuthority:
+                                  role === "MAIN_CLIENT" && !e.target.checked
+                                    ? false
+                                    : grant.contractualAuthority,
+                              })
+                            }
+                          />
+                          {label}
+                        </label>
+                      ))}
                   </fieldset>
-                  {!directDelivery && grant.financeAuthor && !grant.financeAccess && grant.roles.includes("TEAM_MEMBER") && !grant.roles.includes("MANAGER") && (
-                    <p className={ui.meta}>To review or revise existing quotations, this author also needs permission to read commercial history.</p>
-                  )}
-                  {!directDelivery && (
-                    ["financeAccess", "financeAuthor", "invoiceIssue"] as const
-                  ).map((key, i) =>
-                    key !== "financeAccess" &&
-                    !grant.roles.some((r) =>
-                      ["TEAM_MEMBER", "MANAGER"].includes(r),
-                    ) ? null : (
-                      <label key={key} className={ui.checkbox}>
-                        <input
-                          type="checkbox"
-                          checked={grant[key]}
-                          onChange={(e) =>
-                            update(option.id, { [key]: e.target.checked })
+                  {!directDelivery &&
+                    grant.financeAuthor &&
+                    !grant.financeAccess &&
+                    grant.roles.includes("TEAM_MEMBER") &&
+                    !grant.roles.includes("MANAGER") && (
+                      <p className={ui.meta}>
+                        To review or revise existing quotations, this author
+                        also needs permission to read commercial history.
+                      </p>
+                    )}
+                  {!directDelivery &&
+                    (
+                      [
+                        "financeAccess",
+                        "financeAuthor",
+                        "invoiceIssue",
+                      ] as const
+                    ).map((key, i) =>
+                      key !== "financeAccess" &&
+                      !grant.roles.some((r) =>
+                        ["TEAM_MEMBER", "MANAGER"].includes(r),
+                      ) ? null : (
+                        <label key={key} className={ui.checkbox}>
+                          <input
+                            type="checkbox"
+                            checked={grant[key]}
+                            onChange={(e) =>
+                              update(option.id, { [key]: e.target.checked })
+                            }
+                          />
+                          {
+                            [
+                              "Read client quotation and payment history",
+                              "Prepare quotations and invoices",
+                              "Issue manager-approved invoices",
+                            ][i]
                           }
-                        />
-                        {
-                          [
-                            "Read client quotation and payment history",
-                            "Prepare quotations and invoices",
-                            "Issue manager-approved invoices",
-                          ][i]
-                        }
-                      </label>
-                    ),
-                  )}
+                        </label>
+                      ),
+                    )}
                   {grant.roles.includes("MAIN_CLIENT") && (
                     <label className={ui.checkbox}>
                       <input
@@ -161,13 +185,18 @@ export function AccessGrants({
           );
         })}
         {!options.length && (
-          <p>No projects yet. You can add this employee now, then assign Team member or Project manager access after creating a project.</p>
+          <p>
+            No projects yet. You can add this employee now, then assign Team
+            member or Project manager access after creating a project.
+          </p>
         )}
       </fieldset>
       <fieldset>
         <legend>Organisation-wide access (optional)</legend>
         <p className={ui.meta}>
-          Employees usually need only project assignments. Administrators manage access and can see restricted records. Owners can see individual performance. Project approvals require a separate manager assignment.
+          Employees usually need only project assignments. Administrators manage
+          access and can see restricted records. Owners can see individual
+          performance. Project approvals require a separate manager assignment.
         </p>
         {["ADMIN", "OWNER", "TEAM_MEMBER", "MANAGER"].map((role) => (
           <label className={ui.checkbox} key={role}>
@@ -199,21 +228,41 @@ export function AccessGrants({
       </fieldset>
       {roles.some((r) => ["ADMIN", "OWNER"].includes(r)) && (
         <>
-          {needsSignIn && (
-            <p role="alert">
-              This change needs a fresh sign-in. <a href="/api/auth/logout">Sign out</a>,
-              sign back in and return to People &amp; access. Signing out discards this form.
-            </p>
+          {verifyInvitation ? (
+            <div role="status">
+              <p>
+                Verify your account to grant administrator or owner access. You
+                can do this now. Cloudflare signs you out of other apps on this
+                team. Return with the same account to review this draft.
+              </p>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={verifyInvitation}
+              >
+                Verify and resume invitation
+              </button>
+            </div>
+          ) : (
+            needsSignIn && (
+              <p role="alert">
+                This change needs a fresh sign-in.{" "}
+                <a href="/api/auth/logout">Sign out</a>, sign back in and return
+                to People &amp; access. Signing out discards this form.
+              </p>
+            )
           )}
-          <label className={ui.checkbox}>
-            <input
-              type="checkbox"
-              checked={confirm}
-              required
-              onChange={(e) => setConfirm(e.target.checked)}
-            />
-            I confirm this elevated access is intentional. Save within 15 minutes of signing in.
-          </label>
+          {!verifyInvitation && (
+            <label className={ui.checkbox}>
+              <input
+                type="checkbox"
+                checked={confirm}
+                required
+                onChange={(e) => setConfirm(e.target.checked)}
+              />
+              I confirm this elevated access is intentional.
+            </label>
+          )}
         </>
       )}
     </>

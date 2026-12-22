@@ -107,6 +107,7 @@ export async function createRecoveryCheckpoint(
       "identity_bindings",
       "bootstrap_state",
       "bootstrap_setup",
+      "invitation_mail",
       "access_admission_jobs",
       "access_admission_sync_locks",
       "bootstrap_invitations",

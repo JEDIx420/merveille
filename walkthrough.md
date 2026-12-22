@@ -1,3 +1,14 @@
+# Test invitation delivery · Studio 2026.12.22.1
+
+After deployment, use **People & access** as an existing administrator.
+
+1. Select **Add employee** for an administrator or **Invite client or consultant** for project access. Enter the exact address and review permissions.
+2. For administrator or owner access, confirm the change. If **Verify and resume invitation** appears, tap it now. It signs you out across this Cloudflare team. Return in the same tab with the same account within ten minutes and review the restored draft. Confirm again and submit. There is no waiting period. A consultant assignment by itself needs no extra verification.
+3. Check the delivery status. **Invitation emailed** means Gmail accepted the message. If sign-in is pending, retry setup for the same invitation. If sending is uncertain, check with the recipient before reissuing. Reissue replaces the previous link. If email is disconnected, share the private link directly with the intended person.
+4. Open the email on the recipient’s device. Sign in with that exact address and select **Accept invitation**. Confirm the new access in People. Test an already-used link and an unrelated identity separately. Neither should grant access.
+
+See [verification status](docs/next-phase/evidence/studio-invitation-mail.md) before testing.
+
 # Verify the company build · 21 December 2026
 
 Use the current company address and an invited account. Confirm **Studio · 2026.12.21.1** in the sidebar. Open Inbox, My Tasks, Inbox and Home in sequence. Check that real entries appear once and that the greeting uses the saved name. For an elevated invitation, sign in again and confirm within 15 minutes. See the [measurements and remaining checks](docs/next-phase/evidence/studio-workspace-speed.md). Earlier staging links in the historical walkthrough are retired.

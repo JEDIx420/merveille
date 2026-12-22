@@ -151,7 +151,23 @@ export async function identityDrill(db: D1Database, passed: string[]) {
       confirmElevation: true,
     },
     db,
+    {
+      DB: db,
+      APP_ORIGIN: "https://isolated.example.invalid",
+      INVITATION_GMAIL: JSON.stringify({
+        sender: "sender.fixture@gmail.com",
+        origin: "https://isolated.example.invalid",
+        clientId: "fixture", clientSecret: "fixture", refreshToken: "fixture",
+        encryptionKey: "12".repeat(32),
+      }),
+    } as CloudflareEnv,
   );
+  const pendingMail = () => db.prepare(
+    "SELECT status, envelope FROM invitation_mail WHERE invitation_id=?",
+  ).bind(invitation.invitationId).first<{status:string; envelope:string}>();
+  const queued = await pendingMail();
+  check(queued?.status === "QUEUED" && !!queued.envelope &&
+    !queued.envelope.includes(invitation.invitationUrl.split("=")[1]), "Missing sealed mail");
   // Isolated provider fixture. Production readiness requires a policy sync.
   await db.prepare("UPDATE invitations SET admission_status='READY' WHERE id=?").bind(invitation.invitationId).run();
   const link = new URL(
@@ -165,6 +181,8 @@ export async function identityDrill(db: D1Database, passed: string[]) {
     claims(secondEmail, "second-subject"),
     db,
   );
+  check(!(await pendingMail()), "Accepted invitation left mail pending");
+  passed.push("D1 commits an encrypted invitation envelope with the invite and removes it at acceptance");
   const second: UserPrincipal = {
     id: secondAccepted.userId,
     email: secondEmail,

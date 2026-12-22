@@ -245,8 +245,7 @@ function ClientAccess({
               />
             </Field>
             <p>
-              Use the exact address they’ll sign in with. Once sign-in is ready,
-              copy the private link and send it yourself.
+              Use the exact address they’ll sign in with. If invitation email is connected, Merveille will send a private link when sign-in is ready. Otherwise, you can copy it here.
             </p>
             {error && <p role="alert">{error}</p>}
             <div className={styles.actions}>

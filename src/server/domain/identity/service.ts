@@ -1,3 +1,4 @@
+import { mailStatement } from "../../auth/invitation-mail";
 import { directDelivery } from "@/shared/studio-delivery";
 import {
   UserPrincipal,
@@ -184,6 +185,7 @@ export async function inviteUser(
   actor: UserPrincipal,
   input: InviteUserInput,
   db: D1Database,
+  mailEnv?: CloudflareEnv,
 ) {
   admin(actor);
   await rateLimit(db, `invite:${actor.id}`);
@@ -221,6 +223,7 @@ export async function inviteUser(
     invitationId = id("inv"),
     now = Date.now(),
     expiresAt = now + 72 * 3600000;
+  const mail = await mailStatement(db, mailEnv, actor.orgId, invitationId, email, expiresAt, raw);
   await db.batch([
     assertion(
       db,
@@ -242,6 +245,7 @@ export async function inviteUser(
         now,
         JSON.stringify({ roles, projects }),
       ),
+    ...mail,
     db
       .prepare(
         `INSERT INTO access_admission_jobs(id,org_id,email,desired_state,created_at) VALUES(?,?,?,'ALLOW',?)`,
@@ -261,7 +265,7 @@ export async function inviteUser(
     invitationUrl: `/invite/accept#token=${raw}`,
     expiresAt,
     admissionStatus: "PENDING_SETUP",
-    deliveryStatus: "COPY_LINK",
+    deliveryStatus: mail.length ? "QUEUED" : "COPY_LINK",
   };
 }
 function grantStatements(
@@ -718,6 +722,7 @@ export async function manageInvitation(
   invitationId: string,
   action: string,
   db: D1Database,
+  mailEnv?: CloudflareEnv,
 ) {
   admin(actor);
   const inv = await queryFirst<any>(
@@ -754,6 +759,7 @@ export async function manageInvitation(
   }
   const raw = revoke ? "" : token();
   const expiresAt = Math.max(now + 72 * 3600000, inv.expires_at + 1);
+  const mail = revoke ? [] : await mailStatement(db, mailEnv, actor.orgId, invitationId, inv.email, expiresAt, raw);
   await db.batch([
     currentAdminGuard(db, actor),
     assertion(db, "EXISTS(SELECT 1 FROM invitations WHERE id=? AND org_id=? AND token=? AND status=?)",
@@ -762,6 +768,7 @@ export async function manageInvitation(
       ? db.prepare("UPDATE invitations SET status='REVOKED',admission_status='PENDING_SETUP' WHERE id=?").bind(inv.id)
       : db.prepare("UPDATE invitations SET token=?,status='PENDING',expires_at=?,admission_status='PENDING_SETUP' WHERE id=?")
           .bind(await digestToken(raw), expiresAt, inv.id),
+    ...mail,
     db.prepare(
       "INSERT INTO access_admission_jobs(id,org_id,email,desired_state,created_at) VALUES(?,?,?,?,?)",
     ).bind(id("edge"), actor.orgId, inv.email, revoke ? "REVOKE" : "ALLOW", now),
@@ -779,6 +786,6 @@ export async function manageInvitation(
     invitationId,
     expiresAt,
     invitationUrl: `/invite/accept#token=${raw}`,
-    deliveryStatus: "COPY_LINK",
+    deliveryStatus: mail.length ? "QUEUED" : "COPY_LINK",
   };
 }

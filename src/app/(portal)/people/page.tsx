@@ -2,9 +2,12 @@
 import {
   canShareInvitation,
   checkInvitationAccess,
+  mailNotice,
   InvitationDelivery,
   type InvitationReceipt,
 } from "@/components/workspace/invitation-delivery";
+import { useSession } from "@/components/session";
+import { hasRecentSignIn } from "@/server/auth/principal";
 import { StudioSelect } from "@/components/workspace/view-controls";
 import { useState, useEffect } from "react";
 import Link from "next/link";
@@ -32,9 +35,12 @@ type InvitationRow = {
   expires_at: number;
   status: string;
   admission_status: string;
+  mail_status?: InvitationReceipt["deliveryStatus"];
 };
 
+const draftKey = "merveille.invitation.resume";
 export default function People() {
+  const { principal } = useSession();
   const feedback = useFeedback();
   const [data, setData] = useState<any>(null);
   const [error, setError] = useState("");
@@ -44,6 +50,7 @@ export default function People() {
     "TEAM_MEMBER",
   );
   function openInvite(employee: boolean) {
+    setRestored(false);
     setEmployeeMode(employee);
     setRoles([]);
     setProjects([]);
@@ -63,6 +70,77 @@ export default function People() {
   const [result, setResult] = useState<InvitationReceipt | null>(null);
   const [copied, setCopied] = useState(false);
   const [admissionNotice, setAdmissionNotice] = useState("");
+  const [restored, setRestored] = useState(false);
+  const [stale, setStale] = useState(false);
+  useEffect(() => setStale(false), [principal?.authenticatedAt]);
+  const elevated = roles.some((r) => r === "ADMIN" || r === "OWNER");
+  const needsAuth =
+    elevated && (stale || !principal || !hasRecentSignIn(principal));
+  useEffect(() => {
+    if (!principal || !data) return;
+    try {
+      const saved = sessionStorage.getItem(draftKey);
+      sessionStorage.removeItem(draftKey);
+      if (
+        !saved ||
+        new URL(location.href).searchParams.get("resume") !== "invitation"
+      )
+        return;
+      history.replaceState(history.state, "", "/people");
+      const draft = JSON.parse(saved);
+      if (
+        draft.actor !== principal.id ||
+        draft.org !== principal.orgId ||
+        !Number.isFinite(draft.until) ||
+        draft.until <= Date.now() ||
+        !Array.isArray(draft.roles) ||
+        !Array.isArray(draft.projects)
+      )
+        return;
+      setEmployeeMode(draft.employeeMode);
+      setEmployeeRole(draft.employeeRole);
+      setEmail(draft.email);
+      setName(draft.name);
+      setRoles(draft.roles);
+      setProjects(
+        draft.projects.filter((p: AccessProject) =>
+          data.projects.some(
+            (current: { id: string }) => current.id === p.projectId,
+          ),
+        ),
+      );
+      // Require a deliberate review after verification. Never persist confirmation or auto-submit.
+      setConfirm(false);
+      setRestored(true);
+      setShow(true);
+    } catch {
+      /* The administrator may have declined temporary browser storage. */
+    }
+  }, [principal, data]);
+  function verifyInvitation() {
+    if (!principal || busy) return;
+    try {
+      sessionStorage.setItem(
+        draftKey,
+        JSON.stringify({
+          actor: principal.id,
+          org: principal.orgId,
+          until: Date.now() + 10 * 60_000,
+          employeeMode,
+          employeeRole,
+          name,
+          email,
+          roles,
+          projects,
+        }),
+      );
+      location.assign("/api/auth/logout?resume=invitation");
+    } catch {
+      setError(
+        "This browser cannot keep the draft. Allow temporary site storage or sign back in before starting.",
+      );
+    }
+  }
   async function load() {
     setLoading(true);
     setError("");
@@ -79,23 +157,41 @@ export default function People() {
   }, []);
   async function invite(e: React.FormEvent) {
     e.preventDefault();
+    if (needsAuth) {
+      setStale(true);
+      setConfirm(false);
+      return;
+    }
     setBusy(true);
     setError("");
     setAdmissionNotice("");
     try {
-      const res = await readResponse(
-        await fetch("/api/people", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            email,
-            displayName: name,
-            roles,
-            projects,
-            confirmElevation: confirm,
-          }),
+      const response = await fetch("/api/people", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          displayName: name,
+          roles,
+          projects,
+          confirmElevation: confirm,
         }),
-      );
+      });
+      if (
+        response.status === 403 &&
+        elevated &&
+        (
+          await response
+            .clone()
+            .json<{ code?: string }>()
+            .catch(() => null)
+        )?.code === "RECENT_AUTH_REQUIRED"
+      ) {
+        setStale(true);
+        setConfirm(false);
+        return;
+      }
+      const res = await readResponse(response);
       setResult({ ...res, email: email.trim() });
       setCopied(false);
       setShow(false);
@@ -162,7 +258,8 @@ export default function People() {
       await load();
       if (next.admissionStatus === "READY") {
         setAdmissionNotice(
-          `Sign-in is ready for ${inv.email}. They can reopen their original link. Choose Reissue only if you need a new link.`,
+          mailNotice(next.deliveryStatus) ||
+            `Sign-in is ready for ${inv.email}. They can reopen their original link. Choose Reissue only if you need a new link.`,
         );
       } else {
         setError(
@@ -323,6 +420,11 @@ export default function People() {
                                 : "Sign-in pending"
                               : inv.status}
                         </Badge>
+                        {pending && inv.mail_status && (
+                          <p className={ui.meta}>
+                            {mailNotice(inv.mail_status)}
+                          </p>
+                        )}
                         <p className={ui.meta}>
                           {inv.status === "ACCEPTED"
                             ? "Invitation accepted · no scheduled access expiry. Manage access above."
@@ -384,6 +486,12 @@ export default function People() {
         >
           <form onSubmit={invite} className={ui.form}>
             {error && <ErrorState message={error} />}
+            {restored && (
+              <p role="status">
+                Invitation draft restored. Review the address and permissions
+                before confirming.
+              </p>
+            )}
             <Field label="Full name">
               <input
                 required
@@ -442,21 +550,26 @@ export default function People() {
               projects={projects}
               setProjects={setProjects}
               options={data?.projects || []}
+              verifyInvitation={needsAuth ? verifyInvitation : undefined}
               confirm={confirm}
               setConfirm={setConfirm}
             />
             <p className={ui.meta}>
-              Once sign-in is ready, copy the private link and send it yourself.
+              {data?.automaticEmail
+                ? "Merveille will email a private link once sign-in is ready."
+                : "Email delivery is not connected. Copy the private link and send it yourself."}{" "}
               The link lasts 72 hours. Once accepted, account access continues
               until an administrator removes it.
             </p>
-            <Button type="submit" disabled={busy}>
-              {busy
-                ? "Creating invitation…"
-                : employeeMode
-                  ? "Create employee invitation"
-                  : "Create invitation"}
-            </Button>
+            {!needsAuth && (
+              <Button type="submit" disabled={busy}>
+                {busy
+                  ? "Creating invitation…"
+                  : employeeMode
+                    ? "Create employee invitation"
+                    : "Create invitation"}
+              </Button>
+            )}
           </form>
         </Dialog>
       )}

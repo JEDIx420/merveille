@@ -1,3 +1,4 @@
+import { drainInvitationMail } from "../../src/server/auth/invitation-mail";
 import { runAutomations } from "../../src/server/automations/runner";
 import { reconcileAccessAdmission } from "../../src/server/auth/admission";
 import { NotificationService } from "../../src/server/notifications/service";
@@ -11,6 +12,7 @@ interface Env
     WhatsAppSettings,
     Pick<
       CloudflareEnv,
+      | "INVITATION_GMAIL"
       | "ACCESS_ACCOUNT_ID"
       | "ACCESS_APP_ID"
       | "ACCESS_POLICY_ID"
@@ -33,6 +35,7 @@ export async function publishPending(env: Env) {
   ).all<{ id: string }>();
   for (const org of orgs.results) {
     await reconcileAccessAdmission(env, org.id);
+    await drainInvitationMail(env, org.id).catch(() => console.error("Invitation mail check failed"));
     const scanRes = await NotificationService.scanDueAndOverdueItems(env.DB, org.id);
     await QuotaService.recordJobRun(env.DB, org.id, "notification_scanner", "OK", scanRes.createdCount);
   }
