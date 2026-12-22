@@ -27,17 +27,15 @@ const input = {
 };
 const origin = "https://office.example.invalid";
 const config = {
-  sender: "sender.fixture@gmail.com",
+  sender: "team@notify.example.invalid",
   origin,
-  clientId: "fixture",
-  clientSecret: "fixture",
-  refreshToken: "fixture",
+  apiKey: "re_" + "x".repeat(32),
+  replyTo: "studio@example.invalid",
   encryptionKey: "21".repeat(32),
 };
 let env: CloudflareEnv;
 let db: D1Database;
 let message: string;
-let sender: string;
 let response: () => Promise<Response>;
 let deliver: ReturnType<typeof vi.fn>;
 let provider: ReturnType<typeof vi.fn>;
@@ -46,23 +44,15 @@ beforeEach(async () => {
   env = {
     DB: db,
     APP_ORIGIN: origin,
-    INVITATION_GMAIL: JSON.stringify(config),
+    INVITATION_RESEND: JSON.stringify(config),
   } as CloudflareEnv;
-  sender = "senderfixture@gmail.com";
   response = async () => Response.json({ id: "accepted" });
   deliver = vi.fn(async (init: RequestInit) => {
-    message = Buffer.from(
-      JSON.parse(String(init.body)).raw,
-      "base64url",
-    ).toString();
+    message = String(init.body);
     return response();
   });
   provider = vi.fn(async (url: string, init: RequestInit) => {
-    if (url === "https://oauth2.googleapis.com/token")
-      return Response.json({ access_token: "fixture-access" });
-    if (url === "https://openidconnect.googleapis.com/v1/userinfo")
-      return Response.json({ email: sender, email_verified: true });
-    if (url === "https://gmail.googleapis.com/gmail/v1/users/me/messages/send")
+    if (url === "https://api.resend.com/emails" && init.method === "POST")
       return deliver(init);
     throw new Error("unexpected provider");
   });
@@ -96,12 +86,18 @@ it("waits for sign-in readiness, sends one exact link and erases the queued enve
     deliveryStatus: "SENT",
   });
   expect(deliver).toHaveBeenCalledOnce();
-  const [headers, body] = message.split("\r\n\r\n");
-  expect(headers).toContain("From: Merveille Designs <" + config.sender + ">");
-  expect(headers).toContain("To: " + input.email + "\r\n");
-  expect(Buffer.from(body, "base64").toString()).toContain(
-    origin + r.invitationUrl,
-  );
+  const payload = JSON.parse(message);
+  expect(payload).toMatchObject({
+    from: "Merveille Designs <" + config.sender + ">",
+    to: [input.email],
+    reply_to: config.replyTo,
+  });
+  expect(payload.text).toContain(origin + r.invitationUrl);
+  expect(payload.html).toContain('href="' + origin + r.invitationUrl + '"');
+  expect(deliver.mock.calls[0][0].headers).toMatchObject({
+    Authorization: "Bearer " + config.apiKey,
+    "Idempotency-Key": "invitation/" + r.invitationId + "/" + r.expiresAt,
+  });
   expect(await state()).toMatchObject({ status: "SENT", envelope: null });
 });
 it("admits a consultant without an elevated sign-in and does not queue a denied admin request", async () => {
@@ -128,7 +124,7 @@ it("admits a consultant without an elevated sign-in and does not queue a denied 
   expect(deliver).toHaveBeenCalledOnce();
 });
 it("does not activate old links retroactively or send to a different org", async () => {
-  const manual = { ...env, INVITATION_GMAIL: undefined };
+  const manual = { ...env, INVITATION_RESEND: undefined };
   expect(
     invitationMailEnabled({ ...env, APP_ORIGIN: "https://other.invalid" }),
   ).toBe(false);
@@ -151,26 +147,48 @@ it("does not activate old links retroactively or send to a different org", async
   await drainInvitationMail(env, org);
   expect(deliver).toHaveBeenCalledOnce();
 });
-it("discards queued mail on revoke and cancels when revoked during Gmail authentication", async () => {
+it("discards queued mail on revocation before sending", async () => {
   const r = await create();
   await ready();
-  provider.mockImplementationOnce(async () => {
-    await manageInvitation(actor, r.invitationId, "REVOKE", db, env);
-    return Response.json({ access_token: "fixture-access" });
-  });
+  await manageInvitation(actor, r.invitationId, "REVOKE", db, env);
   await drainInvitationMail(env, org);
   expect(await state()).toBeNull();
-  expect(deliver).not.toHaveBeenCalled();
+  expect(provider).not.toHaveBeenCalled();
 });
-it("blocks a mismatched Gmail account and bounds pre-send retries", async () => {
-  sender = "other@gmail.com";
+it("fails closed on invalid sender config or sender rejection", async () => {
+  for (const patch of [
+    { sender: "no-reply@resend.dev" },
+    { sender: "fake@gmail.com" },
+    { replyTo: "x@example.invalid\r\nBcc: y@example.invalid" },
+    { apiKey: "" },
+  ]) {
+    expect(
+      invitationMailEnabled({
+        ...env,
+        INVITATION_RESEND: JSON.stringify({ ...config, ...patch }),
+      }),
+    ).toBe(false);
+  }
+  response = async () => new Response(null, { status: 403 });
+  await create();
+  await ready();
+  await drainInvitationMail(env, org);
+  expect(await state()).toMatchObject({ status: "FAILED", envelope: null });
+});
+it("bounds throttled sends and keeps the same idempotency key and payload", async () => {
+  response = async () => new Response(null, { status: 429 });
   await create();
   await ready();
   for (let i = 0; i < 4; i++) {
     await db.exec("UPDATE invitation_mail SET next_attempt_at=0");
     await drainInvitationMail(env, org);
   }
-  expect(deliver).not.toHaveBeenCalled();
+  expect(deliver).toHaveBeenCalledTimes(3);
+  expect(
+    new Set(deliver.mock.calls.map(([req]) => req.headers["Idempotency-Key"]))
+      .size,
+  ).toBe(1);
+  expect(new Set(deliver.mock.calls.map(([req]) => req.body)).size).toBe(1);
   expect(await state()).toMatchObject({
     attempts: 3,
     status: "FAILED",
@@ -188,7 +206,7 @@ it("never automatically resends after an uncertain acknowledgement", async () =>
   expect(await state()).toMatchObject({ status: "UNKNOWN", envelope: null });
   expect(deliver).toHaveBeenCalledOnce();
 });
-it("rejects a changed recipient before contacting Gmail", async () => {
+it("rejects a changed recipient before contacting Resend", async () => {
   await create();
   await db.exec("UPDATE invitations SET email='different@example.invalid'");
   await ready();

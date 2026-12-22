@@ -3,14 +3,13 @@ import { Buffer } from "node:buffer";
 type MailEnv = {
   DB: D1Database;
   APP_ORIGIN?: string;
-  INVITATION_GMAIL?: string;
+  INVITATION_RESEND?: string;
 };
 type Config = {
   sender: string;
   origin: string;
-  clientId: string;
-  clientSecret: string;
-  refreshToken: string;
+  apiKey: string;
+  replyTo?: string;
   encryptionKey: string;
 };
 type Receipt = { invitationId: string; expiresAt: number };
@@ -23,21 +22,20 @@ function mailbox(address: string) {
   );
 }
 function settings(
-  env: Pick<MailEnv, "APP_ORIGIN" | "INVITATION_GMAIL">,
+  env: Pick<MailEnv, "APP_ORIGIN" | "INVITATION_RESEND">,
 ): Config | undefined {
-  if (!env.INVITATION_GMAIL) return;
+  if (!env.INVITATION_RESEND) return;
   try {
-    const c: Config = JSON.parse(env.INVITATION_GMAIL);
+    const c: Config = JSON.parse(env.INVITATION_RESEND);
     if (
       c.origin &&
       c.origin === env.APP_ORIGIN &&
       new URL(c.origin).origin === c.origin &&
       c.origin.startsWith("https://") &&
       mailbox(c.sender) &&
-      /@gmail\.com$/i.test(c.sender) &&
-      c.clientId &&
-      c.clientSecret &&
-      c.refreshToken &&
+      !/@(gmail\.com|resend\.dev)$/i.test(c.sender) &&
+      (!c.replyTo || mailbox(c.replyTo)) &&
+      /^re_[A-Za-z0-9_-]{16,}$/.test(c.apiKey) &&
       /^[a-f0-9]{64}$/.test(c.encryptionKey)
     )
       return c;
@@ -105,74 +103,40 @@ export async function mailStatement(
   ];
 }
 
-async function authenticate(c: Config) {
-  const res = await fetch("https://oauth2.googleapis.com/token", {
-    redirect: "error",
-    method: "POST",
-    signal: AbortSignal.timeout(5000),
-    body: new URLSearchParams({
-      grant_type: "refresh_token",
-      client_id: c.clientId,
-      client_secret: c.clientSecret,
-      refresh_token: c.refreshToken,
-    }),
-  });
-  if (!res.ok) throw new Error("Sender unavailable");
-  const { access_token } = await res.json<{ access_token?: string }>();
-  if (!access_token) throw new Error("Sender unavailable");
-  const authorization = "Bearer " + access_token;
-  const account = await fetch(
-    "https://openidconnect.googleapis.com/v1/userinfo",
-    {
-      redirect: "error",
-      headers: { authorization },
-      signal: AbortSignal.timeout(5000),
-    },
-  );
-  if (!account.ok) throw new Error("Sender unavailable");
-  const identity = await account.json<{
-    email?: string;
-    email_verified?: boolean;
-  }>();
-  // Dots are equivalent only for the gmail.com sending mailbox. Recipient matching stays exact.
-  const senderId = (s: string) => s.toLowerCase().replace(/\.(?=[^@]*@)/g, "");
-  if (
-    identity.email_verified !== true ||
-    !identity.email ||
-    senderId(identity.email) !== senderId(c.sender)
-  )
-    throw new Error("Sender mismatch");
-  return authorization;
-}
-
 function message(c: Config, email: string, token: string, expiry: number) {
-  const body = [
-    "You are invited to Merveille Designs.",
-    "",
-    "Open this single-use invitation in your browser.",
-    c.origin + "/invite/accept#token=" + token,
-    "",
-    "Sign in with " + email + " and select Accept invitation.",
-    "If the browser asks for the original invitation, copy the entire link above, including the part after #.",
-    "This link expires on " + new Date(expiry).toUTCString() + ".",
-    "Keep this invitation private. If you did not expect it, you can ignore this email.",
-  ].join("\r\n");
-  return Buffer.from(
-    [
-      "From: Merveille Designs <" + c.sender + ">",
-      "To: " + email,
-      "Subject: Your Merveille Designs invitation",
-      "Date: " + new Date().toUTCString(),
-      "MIME-Version: 1.0",
-      "Content-Type: text/plain; charset=utf-8",
-      "Content-Transfer-Encoding: base64",
-      "",
-      Buffer.from(body)
-        .toString("base64")
-        .match(/.{1,76}/g)!
-        .join("\r\n"),
-    ].join("\r\n"),
-  ).toString("base64url");
+  const link = c.origin + "/invite/accept#token=" + token;
+  const expires = new Date(expiry).toUTCString();
+  const instructions =
+    "Sign in with " + email + " and choose Accept invitation.";
+  const privacy =
+    "This link works once and expires on " + expires + ". Keep it private.";
+  const help =
+    "If the link is missing after sign-in, reopen this email in the same browser and use the link again.";
+  const ignore =
+    "If you did not expect this invitation, you can ignore this email.";
+  const subject = "Your Merveille Designs invitation";
+  // The address is validated, the origin is canonical HTTPS, and tokens are hexadecimal.
+  return {
+    from: "Merveille Designs <" + c.sender + ">",
+    to: [email],
+    reply_to: c.replyTo || undefined,
+    subject,
+    text: [
+      "You’re invited to Merveille Designs.",
+      instructions,
+      link,
+      privacy,
+      help,
+      ignore,
+    ].join("\n\n"),
+    html: `<div style="max-width:520px;margin:auto;background:#1a1b1c;color:#fafafa;padding:32px;font:16px/1.55 Arial,sans-serif;border-radius:18px">
+      <strong style="color:#f4c463">MERVEILLE DESIGNS</strong>
+      <h1 style="font-size:26px;line-height:1.25">Join your studio workspace</h1>
+      <p>${instructions}</p>
+      <p style="margin:30px 0"><a style="display:inline-block;padding:12px 22px;background:#a5ead8;color:#11352d;border-radius:28px;text-decoration:none;font-weight:bold" href="${link}">Open invitation</a></p>
+      <p>${privacy}</p><p style="font-size:14px;color:#ddd">${help}</p>
+      <p style="font-size:13px;color:#bbb">${ignore}</p></div>`,
+  };
 }
 
 async function dispatch(
@@ -234,10 +198,9 @@ async function dispatch(
     );
     const token = new TextDecoder().decode(data);
     if (!/^[a-f0-9]{64}$/.test(token)) throw new Error("Invalid link");
-    const raw = message(config, target.email, token, expiresAt);
+    const payload = message(config, target.email, token, expiresAt);
     result = retry;
-    const authorization = await authenticate(config);
-    // Recheck after provider calls. A superseded, expired or revoked invitation cannot be dispatched.
+    // Recheck the version after decryption in case the invitation changed.
     const active = await db
       .prepare(
         `SELECT 1 FROM invitation_mail WHERE ${current}
@@ -248,22 +211,23 @@ async function dispatch(
     if (!active) return;
     // Once the request leaves the Worker, ambiguous failures must not generate duplicate mail.
     result = "UNKNOWN";
-    const sent = await fetch(
-      "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
-      {
-        method: "POST",
-        redirect: "error",
-        signal: AbortSignal.timeout(8000),
-        headers: { authorization, "Content-Type": "application/json" },
-        body: JSON.stringify({ raw }),
+    const sent = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      redirect: "error",
+      signal: AbortSignal.timeout(8000),
+      headers: {
+        Authorization: "Bearer " + config.apiKey,
+        "Content-Type": "application/json",
+        "Idempotency-Key": "invitation/" + invitationId + "/" + expiresAt,
       },
-    );
+      body: JSON.stringify(payload),
+    });
     if (sent.ok) {
       if ((await sent.json<{ id?: string }>()).id) result = "SENT";
     } else if (sent.status === 429) result = retry;
     else if (sent.status >= 400 && sent.status < 500) result = "FAILED";
   } catch {
-    /* Never log the provider response, OAuth material, address or link. */
+    /* Never log the provider response, API keys, address or link. */
   }
   const recorded = await db
     .prepare(

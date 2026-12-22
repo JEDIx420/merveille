@@ -154,10 +154,10 @@ export async function identityDrill(db: D1Database, passed: string[]) {
     {
       DB: db,
       APP_ORIGIN: "https://isolated.example.invalid",
-      INVITATION_GMAIL: JSON.stringify({
-        sender: "sender.fixture@gmail.com",
+      INVITATION_RESEND: JSON.stringify({
+        sender: "team@notify.example.invalid",
         origin: "https://isolated.example.invalid",
-        clientId: "fixture", clientSecret: "fixture", refreshToken: "fixture",
+        apiKey: "re_" + "x".repeat(32),
         encryptionKey: "12".repeat(32),
       }),
     } as CloudflareEnv,

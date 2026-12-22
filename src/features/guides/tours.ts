@@ -490,7 +490,7 @@ export const chapters: Record<string, Chapter> = {
       [
         "main h2",
         "Verify delivery",
-        "Check the invitation status. Invitation emailed means Gmail accepted the message. If Copy invitation link appears, share it privately with the intended person.",
+        "Check the invitation status. Invitation emailed means Resend accepted the message. If Copy invitation link appears, share it privately with the intended person.",
       ],
     ],
   },

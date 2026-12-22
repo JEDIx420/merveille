@@ -1,7 +1,7 @@
 interface CloudflareEnv extends WranglerBindings {
   APP_ENV: "local" | "staging" | "production";
   WHATSAPP_MODE: "disabled" | "fake" | "test" | "live";
-  INVITATION_GMAIL?: string;
+  INVITATION_RESEND?: string;
   ACCESS_ACCOUNT_ID?: string;
   ACCESS_APP_ID?: string;
   ACCESS_POLICY_ID?: string;

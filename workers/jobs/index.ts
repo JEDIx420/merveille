@@ -12,7 +12,7 @@ interface Env
     WhatsAppSettings,
     Pick<
       CloudflareEnv,
-      | "INVITATION_GMAIL"
+      | "INVITATION_RESEND"
       | "ACCESS_ACCOUNT_ID"
       | "ACCESS_APP_ID"
       | "ACCESS_POLICY_ID"

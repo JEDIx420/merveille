@@ -30,15 +30,15 @@ export type InvitationReceipt = {
 export function mailNotice(status: InvitationReceipt["deliveryStatus"]) {
   switch (status) {
     case "SENT":
-      return "Gmail accepted the invitation. The recipient can sign in and choose Accept invitation.";
+      return "Resend accepted the invitation. The recipient can sign in and choose Accept invitation.";
     case "SENDING":
-      return "Sending the invitation through Gmail.";
+      return "Sending the invitation through Resend.";
     case "QUEUED":
       return "Email queued. Merveille will send it once sign-in is ready.";
     case "FAILED":
-      return "Email failed. Check the Gmail connection before reissuing, or share the link privately.";
+      return "Email failed. Check the Resend connection before reissuing, or share the link privately.";
     case "UNKNOWN":
-      return "Gmail did not confirm sending. Check with the recipient before reissuing.";
+      return "Resend did not confirm sending. Check with the recipient before reissuing.";
     default:
       return "";
   }

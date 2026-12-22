@@ -1,4 +1,4 @@
-// Runs only against a local build. All identities, confirmations and Gmail/Access outcomes are fictional.
+// Runs only against a local build. All identities, confirmations and Resend/Access outcomes are fictional.
 import { chromium, webkit } from "playwright";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -120,7 +120,7 @@ for (const [engine, width] of [
       await create();
       await elevated.check();
       await submit.click();
-      await page.getByText(/Gmail did not confirm/).waitFor();
+      await page.getByText(/Resend did not confirm/).waitFor();
       await button("Copy invitation link").waitFor();
       await capture("uncertain");
       signedIn = 1;
@@ -134,7 +134,7 @@ for (const [engine, width] of [
       assert.equal(posts.length, 2);
       assert.deepEqual(errors, []);
       console.log(
-        "Passed fresh verification, draft isolation, Gmail acceptance and uncertainty",
+        "Passed fresh verification, draft isolation, Resend acceptance and uncertainty",
         engine.name(),
         width,
       );

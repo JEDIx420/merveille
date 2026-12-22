@@ -21,7 +21,7 @@
     "migration": "0035_invitation_mail.sql",
     "localVerification": "passed-with-simulated-providers",
     "companyDeployment": "pending",
-    "gmailDelivery": "not-verified",
+    "resendDelivery": "not-verified",
     "physicalDeviceVerification": "not-run",
     "teamAcceptance": "not-run"
   },
