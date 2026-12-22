@@ -126,7 +126,7 @@
   z-index: -1;
   background:
     linear-gradient(90deg, #162e2e 49%, transparent 70%),
-    url(/courtyard-elevation.svg) no-repeat right center / auto 100%;
+    url(/app/flow.svg) no-repeat right center / auto 100%;
 }
 .cover .front {
   padding-right: max(58px, 43%);
@@ -517,7 +517,7 @@
   .front:before {
     background:
       linear-gradient(180deg, #162e2e 20%, transparent 50%),
-      url(/courtyard-elevation.svg) no-repeat bottom right / auto
+      url(/app/flow.svg) no-repeat bottom right / auto
         clamp(98px, 28vw, 140px);
   }
   .front p {

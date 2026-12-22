@@ -1,5 +1,7 @@
 # Next agent
 
+> **White-label branch · 22 December 2026.** Develop this product on `codex/white-label` in the original repository. Use the [Plylane handoff](docs/next-phase/evidence/white-label.md) for this branch. The brand, target and transfer directions below describe the historical company line. Company releases belong in its separate fork. Keep the accounts, identities, data, backups and deployments independent.
+
 **17 December 2026** · [Studio 2026.12.17.5](docs/next-phase/evidence/studio-direct.md) supersedes older commercial requirements for Studio. Preserve historical records. The assigned manager activates directly, and project stages are optional. Use `codex/studio-workspace` and the company installation guide for transfers.
 
 **16 December 2026** · Use the reviewed Studio release on `codex/studio-workspace`. See [release checks](docs/next-phase/evidence/company-handoff.md), [company setup](docs/operations/company-install.md) and [private repository and data transfer](docs/operations/company-transfer.md). Use the generated company configs for a new account. The original deployment targets belong to the existing installation.

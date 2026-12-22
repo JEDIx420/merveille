@@ -77,7 +77,7 @@ export function CreateMenu({ internal }: { internal: boolean }) {
           sideOffset={8}
           align="start"
           collisionPadding={10}
-          aria-label="Create in Merveille"
+          aria-label="Create in this workspace"
           onCloseAutoFocus={(e) => {
             if (creating.current) e.preventDefault();
           }}

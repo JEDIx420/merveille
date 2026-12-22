@@ -51,13 +51,13 @@ export async function createEnquiry(
     !actor.intakeAccess
   ) {
     throw new AuthorizationError(
-      "Only architectural practice members can record new enquiries.",
+      "Only team members can record new enquiries.",
       "FORBIDDEN",
     );
   }
 
   if (!input.contactName?.trim() || !input.contactEmail?.trim() || !input.siteLocation?.trim())
-    throw new AuthorizationError("Enter the name, email and site location.", "INVALID_INPUT");
+    throw new AuthorizationError("Enter the name, email and location.", "INVALID_INPUT");
   const owner = input.leadManagerId || actor.id;
   if (owner !== actor.id && !await db.prepare(`SELECT 1 FROM users u JOIN organization_memberships m ON m.user_id=u.id
     WHERE u.id=? AND m.org_id=? AND m.is_active=1 AND u.status='ACTIVE'`).bind(owner,actor.orgId).first())

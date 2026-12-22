@@ -102,9 +102,9 @@
 }
 .identity strong,
 .mobileBrand {
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.35px;
+  font-size: 18px;
+  font-weight: 680;
+  letter-spacing: -0.65px;
   color: var(--ui-text);
 }
 .identity img,

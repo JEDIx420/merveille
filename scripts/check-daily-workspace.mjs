@@ -80,12 +80,12 @@ try {
   );
   await m.getByRole("button", { name: "More options", exact: true }).click();
   await chooseOption(m
-    .getByLabel("Task template", { exact: true }), "Site visit");
+    .getByLabel("Task template", { exact: true }), "Follow-up");
   check(
     "Template title and real checklist are previewed in the task editor",
-    (await title.inputValue()) === "Weekly site review" &&
+    (await title.inputValue()) === "Weekly team review" &&
       (await m
-        .getByText("Review site observations", { exact: true })
+        .getByText("Review open tasks", { exact: true })
         .isVisible()),
   );
   await title.fill("Daily project task");

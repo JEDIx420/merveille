@@ -245,7 +245,7 @@ function ClientAccess({
               />
             </Field>
             <p>
-              Use the exact address they’ll sign in with. If invitation email is connected, Merveille will send a private link when sign-in is ready. Otherwise, you can copy it here.
+              Use the exact address they’ll sign in with. If invitation email is connected, the workspace will send a private link when sign-in is ready. Otherwise, you can copy it here.
             </p>
             {error && <p role="alert">{error}</p>}
             <div className={styles.actions}>
@@ -299,7 +299,7 @@ function ClientAccess({
                   ? "This archive is read-only. Existing clients can view and download records available to them."
                   : project.status === "DRAFT"
                     ? "Setup is still in progress. Clients can sign in before the project starts. Drafts and internal tasks stay private."
-                    : "Clients see published updates and released drawings. Internal tasks and notes stay private."}
+                    : "Clients see published updates and released deliverables. Internal tasks and notes stay private."}
               </p>
               {clients.length > 0 && (
                 <p>

@@ -151,8 +151,8 @@ export default function AddProject() {
                 </Field>
                 <SetupStages />
                 <details>
-                  <summary>Site (optional)</summary>
-                  <Field label="Site">
+                  <summary>Location (optional)</summary>
+                  <Field label="Location">
                     <input name="site" maxLength={250} />
                   </Field>
                 </details>
@@ -179,7 +179,7 @@ export default function AddProject() {
                   <h2>New enquiry</h2>
                   <p>
                     A potential commission, starting with requirements,
-                    a site and a follow-up.
+                    a location and a follow-up.
                   </p>
                   <Link className={ui.button} href="/enquiries/new">
                     Create enquiry
@@ -209,7 +209,7 @@ export default function AddProject() {
         <>
           <p className={ui.meta}>
             This creates a project in <strong>Setup pending</strong>. It does
-            not approve drawings or activate work.
+            not approve deliverables or activate work.
           </p>
           {!ready ? (
             <LoadingState label="Loading available people…" />
@@ -222,7 +222,7 @@ export default function AddProject() {
                 </Field>
                 <Field
                   label="Project code"
-                  help="Use your existing reference, for example MD-2026-014."
+                  help="Use your existing reference, for example PRJ-2026-014."
                 >
                   <input
                     name="code"
@@ -231,7 +231,7 @@ export default function AddProject() {
                     pattern="[a-zA-Z0-9][a-zA-Z0-9._/\u002d]*"
                   />
                 </Field>
-                <Field label="Site location">
+                <Field label="Location">
                   <input name="siteLocation" required maxLength={250} />
                 </Field>
                 <SetupStages/>

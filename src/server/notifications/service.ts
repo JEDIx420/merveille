@@ -144,8 +144,8 @@ export class NotificationService {
         r.consultant_user_id,
         "DRAWING",
         r.version_id,
-        "Drawing review requested",
-        "Review the assigned drawing version in your project.",
+        "Deliverable review requested",
+        "Review the assigned deliverable version in your project.",
         `/projects/${r.project_id}/drawings`,
         now.getTime() - r.created_at > 86400000,
       );
@@ -167,7 +167,7 @@ export class NotificationService {
         rv.manager_user_id,
         "DRAWING_RELEASE",
         rv.version_id,
-        "Drawing ready for release",
+        "Deliverable ready for release",
         `Consultant approvals complete for ${rv.title}.`,
         `/projects/${rv.project_id}/drawings`,
         false,
@@ -595,7 +595,7 @@ export class NotificationService {
           recipientPhone: pref.whatsapp_phone,
           templateName: template,
           templateParameters: {
-            context: "An action is waiting in Merveille Designs.",
+            context: "An action is waiting in your workspace.",
           },
           deepLinkPath: n.target_url || "/waiting",
         });

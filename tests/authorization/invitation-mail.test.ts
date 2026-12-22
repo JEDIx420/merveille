@@ -1,3 +1,4 @@
+import brand from "../../brand/identity.json";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { setupMigratedTestDb } from "../test-db";
 import { inviteUser, manageInvitation } from "@/server/domain/identity/service";
@@ -88,7 +89,7 @@ it("waits for sign-in readiness, sends one exact link and erases the queued enve
   expect(deliver).toHaveBeenCalledOnce();
   const payload = JSON.parse(message);
   expect(payload).toMatchObject({
-    from: "Merveille Designs <" + config.sender + ">",
+    from: brand.name + " <" + config.sender + ">",
     to: [input.email],
     reply_to: config.replyTo,
   });

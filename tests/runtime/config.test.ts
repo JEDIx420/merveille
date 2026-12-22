@@ -1,9 +1,10 @@
+import brand from "../../brand/identity.json";
 import { describe, it, expect } from "vitest";
 import { BRAND_CONFIG, formatRupees, formatBusinessDate } from "@/shared/config";
 
 describe("Brand Configuration & Financial Formatting", () => {
-  it("preserves exact confirmed brand name and currency tokens", () => {
-    expect(BRAND_CONFIG.companyName).toBe("Merveille Designs");
+  it("preserves configured brand name and currency tokens", () => {
+    expect(BRAND_CONFIG.companyName).toBe(brand.name);
     expect(BRAND_CONFIG.currency.code).toBe("INR");
     expect(BRAND_CONFIG.currency.minorUnitRatio).toBe(100);
     expect(BRAND_CONFIG.timezone).toBe("Asia/Kolkata");

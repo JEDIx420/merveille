@@ -1,3 +1,7 @@
+# Independent white-label release · 22 December 2026
+
+[Release 2026.12.22.2](docs/next-phase/evidence/white-label.md) uses a separate brand, one verified administrator and clean staging storage. The earlier company handoffs below remain historical. Multi-organization hosting and paid services are future work.
+
 # Company and staging release · 22 December 2026
 
 [Studio 2026.12.22.1](docs/next-phase/evidence/studio-invitation-mail.md) is live on both protected installations, including their background Workers. Both have migration 0035. Keep using manual invitation links. Automatic mail is deferred. Use `npm run deploy:staging` only for the original staging web Worker and the company installation guide for the independent company resources.

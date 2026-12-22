@@ -19,7 +19,7 @@ export async function submitIntake(
     });
   } catch {
     throw new Error(
-      "Couldn’t confirm the save. Reconnect and retry this form with the same details. Studio will check for the first submission.",
+      "Couldn’t confirm the save. Reconnect and retry this form with the same details. The app will check for the first submission.",
     );
   }
   if (

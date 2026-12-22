@@ -28,7 +28,7 @@
   height: auto;
   flex: none;
   color: var(--ui-text-muted);
-  opacity: 0.83;
+  opacity: 1;
 }
 .columns {
   display: grid;
@@ -275,7 +275,7 @@
     background: var(--ui-surface);
   }
   .focus > svg {
-    background: light-dark(#e0f0f3, #29404c);
+    background: light-dark(#eeeefc, #292c42);
     border-radius: 22px 22px 0 0;
   }
   .recent {

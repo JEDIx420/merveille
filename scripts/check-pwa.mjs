@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import { chromium, webkit } from "playwright";
 import { mockStudio } from "./studio-fixture.mjs";
 
+const brand = JSON.parse(await fs.readFile("brand/identity.json", "utf8"));
 const base = process.env.BASE_URL || "http://127.0.0.1:8818";
 assert.match(base, /^http:\/\/(localhost|127\.0\.0\.1):\d+$/);
 const out = process.env.BROWSER_OUTPUT || ".private/pwa/install";
@@ -24,6 +25,7 @@ async function installation(browser) {
   assert.equal(manifest.url, base + "/studio.webmanifest");
   assert.deepEqual(manifest.errors, []);
   const data = JSON.parse(manifest.data);
+  assert.equal(data.name, brand.name);
   assert.equal(data.display, "standalone");
   assert.equal(data.scope, "/");
   assert.equal(data.start_url, "/overview");
@@ -79,8 +81,8 @@ async function ui(browser, engine) {
   await page.goto("/overview");
   await page.locator("[data-child]").nth(5).waitFor();
   await button(page, "Open navigation").tap();
-  await button(page.locator("#studio-navigation"), "Install Merveille").tap();
-  const guide = page.getByRole("dialog", { name:"Install Merveille" });
+  await button(page.locator("#studio-navigation"), "Install " + brand.name).tap();
+  const guide = page.getByRole("dialog", { name:"Install " + brand.name });
   await guide.getByText("Open as Web App").waitFor();
   await guide.locator("img").evaluate(el => el.decode());
   await snap("install");
@@ -99,7 +101,7 @@ async function ui(browser, engine) {
   await button(page, "Open navigation").tap();
   const drawer = page.locator("#studio-navigation");
   await button(drawer, "Close menu").waitFor();
-  assert.equal(await button(drawer, "Install Merveille").count(), 0);
+  assert.equal(await button(drawer, "Install " + brand.name).count(), 0);
   await button(drawer, "Close menu").tap();
   await button(dock(page), "Search workspace").tap();
   const search = page.getByRole("dialog", {name:"Find your work"});

@@ -556,7 +556,7 @@ export default function People() {
             />
             <p className={ui.meta}>
               {data?.automaticEmail
-                ? "Merveille will email a private link once sign-in is ready."
+                ? "The workspace will email a private link once sign-in is ready."
                 : "Email delivery is not connected. Copy the private link and send it yourself."}{" "}
               The link lasts 72 hours. Once accepted, account access continues
               until an administrator removes it.

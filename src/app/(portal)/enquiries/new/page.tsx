@@ -108,14 +108,14 @@ export default function NewEnquiryPage() {
 
         <div>
           <label className={cx(layout.block15)} htmlFor="siteLocation">
-            Site Location *
+            Location *
           </label>
           <input
             type="text"
             required
             value={siteLocation}
             onChange={(e) => setSiteLocation(e.target.value)}
-            placeholder="e.g. Aluva, Ernakulam, Kerala"
+            placeholder="e.g. Remote or Bengaluru"
             className={cx(layout.block16)}
             id="siteLocation"
           />
@@ -129,7 +129,7 @@ export default function NewEnquiryPage() {
             rows={4}
             value={requirementsText}
             onChange={(e) => setRequirementsText(e.target.value)}
-            placeholder="e.g. 4-bedroom contemporary tropical residence with central courtyard, approximately 4,200 sq.ft..."
+            placeholder="e.g. Launch a new website with a product catalogue and contact form."
             className={cx(layout.block18)}
           />
         </div>

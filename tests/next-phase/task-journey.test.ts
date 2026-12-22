@@ -142,7 +142,7 @@ it("rejects ineligible suggested assignees and atomically creates extras", async
       projectId: project,
       title: "Design",
       proposedAssigneeId: staff.id,
-      labels: ["Architecture"],
+      labels: ["Planning"],
       checklist: ["Check plan"],
     },
     db,
@@ -155,11 +155,11 @@ it("rejects ineligible suggested assignees and atomically creates extras", async
         .bind(t.id)
         .first<any>()
     ).labels_json,
-  ).toContain("Architecture");
+  ).toContain("Planning");
   await expect(
     createTask(
       staff,
-      { projectId: project, title: "Denied labels", labels: ["Architecture"] },
+      { projectId: project, title: "Denied labels", labels: ["Planning"] },
       db,
     ),
   ).rejects.toThrow(/manager/);

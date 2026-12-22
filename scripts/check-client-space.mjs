@@ -6,7 +6,7 @@ const base = process.env.BASE_URL || "http://127.0.0.1:3071";
 assert.match(base, /^http:\/\/(localhost|127\.0\.0\.1):\d+$/);
 const dir = process.env.BROWSER_OUTPUT || ".private/dec16/client";
 await fs.mkdir(dir, { recursive: true });
-const art = await fs.readFile("public/courtyard-elevation.svg");
+const art = await fs.readFile("public/app/flow.svg");
 const browser = await chromium.launch();
 const errors = [];
 const project = {

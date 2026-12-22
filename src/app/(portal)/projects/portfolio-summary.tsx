@@ -6,7 +6,7 @@ import {
   CircleCheck,
   ClockAlert,
   FolderOpen,
-  DraftingCompass,
+  FileCheck2,
 } from "lucide-react";
 import {
   portfolioLabels,
@@ -21,7 +21,7 @@ const icons = {
   WEEK: CalendarClock,
   UNDATED: CalendarOff,
   CLEAR: CircleCheck,
-  DRAFT: DraftingCompass,
+  DRAFT: FileCheck2,
 };
 
 export function PortfolioSummary({

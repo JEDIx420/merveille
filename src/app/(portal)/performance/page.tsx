@@ -72,7 +72,7 @@ export default function PerformancePage() {
             </span>
           </div>
           <p className={cx(["text-muted", layout.block9].join(" "))}>
-            Evidence-based deadline adherence, quality rework, and site
+            Evidence-based deadline adherence, quality rework, and project
             milestone progress.
           </p>
         </div>
@@ -113,7 +113,7 @@ export default function PerformancePage() {
               "Client-driven scope additions or variations are strictly separated from internal quality rework."}
           </li>
           <li>
-            <strong>Site Progress:</strong>{" "}
+            <strong>Project progress:</strong>{" "}
             {data?.definitions?.siteProgress ||
               "Evaluated by verified stage completions, never fabricated from task checkboxes."}
           </li>

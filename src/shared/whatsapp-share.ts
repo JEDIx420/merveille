@@ -4,7 +4,7 @@
  * Never enqueues outbound delivery, never exposes internal text or public R2 URLs.
  */
 
-import { formatBusinessDate } from "@/shared/config";
+import { BRAND_CONFIG, formatBusinessDate } from "@/shared/config";
 
 export interface PreparedWhatsAppInput {
   kind: "DRAWING_RELEASE" | "PUBLISHED_UPDATE";
@@ -27,11 +27,11 @@ export function buildPreparedWhatsAppMessage(input: PreparedWhatsAppInput): stri
 
   const actionLine =
     input.kind === "DRAWING_RELEASE"
-      ? `View drawing: ${fullLink}`
+      ? `View deliverable: ${fullLink}`
       : `View update: ${fullLink}`;
 
   return [
-    `Merveille Designs — ${input.projectName}`,
+    `${BRAND_CONFIG.companyName} — ${input.projectName}`,
     "",
     `${input.title} — Revision ${input.revisionLabel}`,
     "",

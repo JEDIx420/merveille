@@ -1219,7 +1219,7 @@ export default function ChangesPage() {
                   className={cx(
                     "w-full px-3 py-2 border border-stone-300 text-sm",
                   )}
-                  placeholder="e.g. Master Bedroom Wood Flooring Upgrade"
+                  placeholder="e.g. Additional launch campaign"
                   id="newTitle"
                 />
               </div>
@@ -1243,10 +1243,10 @@ export default function ChangesPage() {
                 >
                   <option value="CLIENT_REQUEST">Client Direct Request</option>
                   <option value="MATERIAL_SELECTION">
-                    Material Selection Implication
+                    Selection Implication
                   </option>
                   <option value="SITE_CONDITION">
-                    Site Condition Discovery
+                    New requirement
                   </option>
                   <option value="DESIGN_REVISION">Design Revision</option>
                   <option value="DISCUSSION">Discussion Outcome</option>
@@ -1289,7 +1289,7 @@ export default function ChangesPage() {
                   className={cx(
                     "w-full px-3 py-2 border border-stone-300 text-sm",
                   )}
-                  placeholder="e.g. Replaces contract tile flooring in Room 102"
+                  placeholder="e.g. Replaces the original launch plan"
                   id="newAffectedScope"
                 />
               </div>
@@ -1458,7 +1458,7 @@ export default function ChangesPage() {
                   className={cx(
                     "w-full px-3 py-2 border border-stone-300 text-sm",
                   )}
-                  placeholder="e.g. Electrical fittings not included"
+                  placeholder="e.g. Translation not included"
                   id="estExclusions"
                 />
               </div>
@@ -1528,7 +1528,7 @@ export default function ChangesPage() {
                   className={cx(
                     "w-full px-3 py-2 border border-stone-300 text-sm",
                   )}
-                  placeholder="e.g. Scope expanded to include terrace extension"
+                  placeholder="e.g. Scope expanded to include a second release"
                   id="reviseReason"
                 />
               </div>

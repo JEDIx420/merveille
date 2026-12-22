@@ -88,7 +88,7 @@ export default function EnquiryDetailPage({
       if (!res.ok) throw new Error(json.error || "Failed to load enquiry");
       setData(json);
       if (json.enquiry) {
-        setProjectName(`${json.enquiry.contact_name} Residence`);
+        setProjectName(`${json.enquiry.contact_name} project`);
         setProjectCode(
           `PRJ-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
         );
@@ -363,10 +363,9 @@ export default function EnquiryDetailPage({
       <div className={cx("card")}>
         <div className={cx(layout.block32)}>
           <div>
-            <h2 className={cx(layout.block33)}>Site Feasibility Studies</h2>
+            <h2 className={cx(layout.block33)}>Feasibility reviews</h2>
             <p className={cx(["text-muted", layout.block34].join(" "))}>
-              Site topography, municipal zoning, road access, and architectural
-              recommendations.
+              Check the scope, risks and resources needed to deliver this project.
             </p>
           </div>
           {!isClosed && !showFeasibilityForm && (
@@ -387,11 +386,11 @@ export default function EnquiryDetailPage({
           >
             <h3 className={cx(layout.block36)}>New Feasibility Assessment</h3>
             <div>
-              <label className={cx(layout.block37)}>Site Observations *</label>
+              <label className={cx(layout.block37)}>Initial findings *</label>
               <textarea
                 required
                 rows={3}
-                placeholder="Topography, existing vegetation, road width, neighbouring structures..."
+                placeholder="Goals, available resources and dependencies…"
                 value={observations}
                 onChange={(e) => setObservations(e.target.value)}
                 className={cx(layout.block38)}
@@ -400,11 +399,11 @@ export default function EnquiryDetailPage({
 
             <div>
               <label className={cx(layout.block39)}>
-                Site & Regulatory Constraints
+                Constraints and risks
               </label>
               <textarea
                 rows={2}
-                placeholder="Frontage setbacks, K-SMART FAR limitations, CRZ / environmental buffers..."
+                placeholder="Budget limits, external deadlines and dependencies…"
                 value={siteConstraints}
                 onChange={(e) => setSiteConstraints(e.target.value)}
                 className={cx(layout.block40)}
@@ -418,7 +417,7 @@ export default function EnquiryDetailPage({
               <textarea
                 required
                 rows={3}
-                placeholder="Recommended footprint, massing orientation, structural approach..."
+                placeholder="Suggested approach, milestones and next steps…"
                 value={recommendations}
                 onChange={(e) => setRecommendations(e.target.value)}
                 className={cx(layout.block42)}

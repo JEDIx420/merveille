@@ -217,7 +217,7 @@ export function RuleEditor({
               <option value="OVERDUE">A task is overdue</option>
               {project && (
                 <option value="DRAWING_RELEASED" disabled={hasLabel}>
-                  A drawing is released
+                  A deliverable is released
                 </option>
               )}
             </StudioSelect>

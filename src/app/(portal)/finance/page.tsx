@@ -246,8 +246,8 @@ function Summary({
           <h2>Where do I record income?</h2>
           <p>
             {external
-              ? "Record new income in the practice’s billing system. This history only includes records kept in Merveille."
-              : "Billing is handled outside Merveille. This summary uses the invoices and receipts in each project."}{" "}
+              ? "Record new income in the practice’s billing system. This history only includes records kept in the workspace."
+              : "Billing is handled outside this workspace. This summary uses the invoices and receipts in each project."}{" "}
             Issuing an invoice records a charge. Only a confirmed receipt counts
             as money received.
           </p>

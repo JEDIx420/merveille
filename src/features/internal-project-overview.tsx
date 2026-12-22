@@ -407,7 +407,7 @@ export default function ProjectOverviewPage({
             <header>
               <h2>Activity</h2>
             </header>
-            <p>Studio records changes here automatically. To make a change, open the relevant project tab.</p>
+            <p>The workspace records changes here automatically. To make a change, open the relevant project tab.</p>
             {!events.length ? (
               <p>No changes recorded.</p>
             ) : (

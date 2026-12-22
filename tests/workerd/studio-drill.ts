@@ -73,7 +73,7 @@ export async function studioDrill(
   const draft: any = await saveRule(
     db,
     staff,
-    { projectId, operation: "save", name: "Site visit routine", definition: d },
+    { projectId, operation: "save", name: "Follow-up routine", definition: d },
     false,
   );
   check(
@@ -88,7 +88,7 @@ export async function studioDrill(
       id: draft.id,
       expectedRevision: draft.revision,
       operation: "publish",
-      name: "Site visit routine",
+      name: "Follow-up routine",
       definition: d,
     },
     true,
@@ -123,11 +123,11 @@ export async function studioDrill(
   );
   await taskStudio(db, manager, task.id, "PROJECT", {
     labels: ["Coordination"],
-    template: "Site visit",
+    template: "Follow-up",
   });
   await taskStudio(db, manager, task.id, "PROJECT", {
     labels: ["Coordination"],
-    template: "Site visit",
+    template: "Follow-up",
   });
   check(
     (
@@ -140,7 +140,7 @@ export async function studioDrill(
   );
   await reject(
     () =>
-      taskStudio(db, staff, task.id, "PROJECT", { labels: ["Architecture"] }),
+      taskStudio(db, staff, task.id, "PROJECT", { labels: ["Planning"] }),
     "Staff changed controlled project labels",
   );
   passed.push(

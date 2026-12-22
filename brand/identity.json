@@ -1,0 +1,9 @@
+{
+  "name": "Plylane",
+  "description": "A shared workspace for projects, tasks and team updates.",
+  "canvas": "#17191f",
+  "primary": "#a5abff",
+  "secondary": "#76e2ce",
+  "highlight": "#ffb77e",
+  "ink": "#4946b7"
+}

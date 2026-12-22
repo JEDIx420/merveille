@@ -1,3 +1,4 @@
+import { BRAND_CONFIG } from "../../shared/config";
 import { Buffer } from "node:buffer";
 
 type MailEnv = {
@@ -114,15 +115,15 @@ function message(c: Config, email: string, token: string, expiry: number) {
     "If the link is missing after sign-in, reopen this email in the same browser and use the link again.";
   const ignore =
     "If you did not expect this invitation, you can ignore this email.";
-  const subject = "Your Merveille Designs invitation";
+  const subject = "Your " + BRAND_CONFIG.companyName + " invitation";
   // The address is validated, the origin is canonical HTTPS, and tokens are hexadecimal.
   return {
-    from: "Merveille Designs <" + c.sender + ">",
+    from: BRAND_CONFIG.companyName + " <" + c.sender + ">",
     to: [email],
     reply_to: c.replyTo || undefined,
     subject,
     text: [
-      "You’re invited to Merveille Designs.",
+      "You’re invited to " + BRAND_CONFIG.companyName + ".",
       instructions,
       link,
       privacy,
@@ -130,8 +131,8 @@ function message(c: Config, email: string, token: string, expiry: number) {
       ignore,
     ].join("\n\n"),
     html: `<div style="max-width:520px;margin:auto;background:#1a1b1c;color:#fafafa;padding:32px;font:16px/1.55 Arial,sans-serif;border-radius:18px">
-      <strong style="color:#f4c463">MERVEILLE DESIGNS</strong>
-      <h1 style="font-size:26px;line-height:1.25">Join your studio workspace</h1>
+      <strong style="color:#f4c463">${BRAND_CONFIG.companyName}</strong>
+      <h1 style="font-size:26px;line-height:1.25">Join your workspace</h1>
       <p>${instructions}</p>
       <p style="margin:30px 0"><a style="display:inline-block;padding:12px 22px;background:#a5ead8;color:#11352d;border-radius:28px;text-decoration:none;font-weight:bold" href="${link}">Open invitation</a></p>
       <p>${privacy}</p><p style="font-size:14px;color:#ddd">${help}</p>

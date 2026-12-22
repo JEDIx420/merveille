@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { chapterFor, tourRoutes } from "@/features/guides/tours";
 import {
-  House,
+  LayoutDashboard,
   ListTodo,
   FolderOpen,
   Inbox,
@@ -37,8 +37,8 @@ import {
 import { StudioSelect } from "@/components/workspace/view-controls";
 import styles from "./page.module.css";
 
-const symbols: Record<string, typeof House> = {
-  "/overview": House,
+const symbols: Record<string, typeof LayoutDashboard> = {
+  "/overview": LayoutDashboard,
   "/waiting": ListTodo,
   "/projects": FolderOpen,
   "/notifications": Inbox,
@@ -192,7 +192,7 @@ export default function HelpCentre() {
           <input
             type="search"
             aria-label="Search help articles"
-            placeholder="Try “assign a task”, “drawing revision” or “restore”…"
+            placeholder="Try “assign a task”, “deliverable revision” or “restore”…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -215,7 +215,7 @@ export default function HelpCentre() {
                 ["trash", "Restore a task"],
               ]
             : [
-                ["drawings", "Drawing revisions"],
+                ["drawings", "Deliverable revisions"],
                 ["files", "Download a file"],
                 ["access", "Sign in"],
               ]
@@ -348,7 +348,7 @@ export default function HelpCentre() {
               <CircleHelp size={24} aria-hidden="true" />
               <h3>No matching guide yet</h3>
               <p>
-                Try a shorter phrase such as “assign”, “delete” or “drawing”.
+                Try a shorter phrase such as “assign”, “delete” or “deliverable”.
                 You can also clear the filters and browse.
               </p>
               <button onClick={clear}>Clear search and filters</button>

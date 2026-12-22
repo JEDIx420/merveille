@@ -86,7 +86,7 @@ export const chapters: Record<string, Chapter> = {
       [
         'main [data-tour="announce"]',
         "Reach the team",
-        "Open Announcements to read studio news. If you can draft, Announce on your phone or New team announcement on desktop opens with Team only selected. You can save without choosing a project.",
+        "Open Announcements to read team news. If you can draft, Announce on your phone or New team announcement on desktop opens with Team only selected. You can save without choosing a project.",
       ],
       [
         "task-add",
@@ -206,8 +206,8 @@ export const chapters: Record<string, Chapter> = {
       ],
       [
         "main form summary",
-        "Add site details",
-        "Expand Site if you know the location. A draft can hold tasks while the project awaits acceptance and activation.",
+        "Add location details",
+        "Expand Location if you know the location. A draft can hold tasks while the project awaits acceptance and activation.",
       ],
       [
         "main details:not(form details) > summary",
@@ -249,11 +249,11 @@ export const chapters: Record<string, Chapter> = {
       [
         heading,
         "Confirm the enquiry",
-        "Check the contact, location and current status before planning another site visit.",
+        "Check the contact, location and current status before planning another team check-in.",
       ],
       [
         "main h2",
-        "Compare the brief with site findings",
+        "Compare the brief with initial findings",
         "Review the requirements and any feasibility studies. Keep a note of missing evidence and the next decision.",
       ],
       [
@@ -311,7 +311,7 @@ export const chapters: Record<string, Chapter> = {
       [
         "main table thead",
         "Follow a result to the work",
-        "Consider overdue work alongside completion volume. Open a person’s details to check the supporting records before drawing conclusions.",
+        "Consider overdue work alongside completion volume. Open a person’s details to check the supporting records before reaching conclusions.",
       ],
     ],
   },
@@ -373,7 +373,7 @@ export const chapters: Record<string, Chapter> = {
       [
         "routine-templates",
         "Adapt a starting point",
-        "Try a studio example for a house, interiors or a site handover. Edit the tasks and dates before saving. Run it when you are ready.",
+        "Try a product launch, marketing campaign or client handoff. Edit the tasks and dates before saving. Run it when you are ready.",
       ],
       [
         "project-rules",
@@ -406,7 +406,7 @@ export const chapters: Record<string, Chapter> = {
       [
         '[aria-label="Search help articles"]',
         "Find a written answer",
-        "Search for a short phrase, such as “drawing revision”. Narrow by topic or audience to focus on instructions for your role.",
+        "Search for a short phrase, such as “deliverable revision”. Narrow by topic or audience to focus on instructions for your role.",
       ],
       [
         "tours",
@@ -468,8 +468,8 @@ export const chapters: Record<string, Chapter> = {
     steps: [
       [
         heading,
-        "Review assigned drawings",
-        "Open a request and check the project, drawing number and revision. Compare the exact files before recording a decision.",
+        "Review assigned deliverables",
+        "Open a request and check the project, deliverable number and revision. Compare the exact files before recording a decision.",
       ],
       [
         'main a[href*="drawings"]',
@@ -555,7 +555,7 @@ const projectTopics: Record<string, [string, string, string]> = {
     "Check the current stage and milestones before reviewing what changed. Project updates and released files are shared separately.",
   ],
   drawings: [
-    "Drawings",
+    "Deliverables",
     "drawings",
     "Match the number and revision. A designated consultant reviews that exact version, then the manager releases it. A new draft leaves the current release in place.",
   ],
@@ -580,7 +580,7 @@ const projectTopics: Record<string, [string, string, string]> = {
     "Check each document’s name, date and revision before previewing or downloading the file.",
   ],
   selections: [
-    "Materials",
+    "Selections",
     "materials",
     "Check each option and who can decide. A comment or an acknowledgement leaves the formal decision open.",
   ],
@@ -590,12 +590,12 @@ const projectTopics: Record<string, [string, string, string]> = {
     "Check what changed, the revision and who has authority to decide. A reply alone does not approve a change.",
   ],
   snags: [
-    "Site issues",
+    "Issues",
     "materials",
     "Review the issue and evidence. A manager verifies a reported repair and can reopen work that still needs attention.",
   ],
   permits: [
-    "Permits",
+    "Approvals",
     "materials",
     "Check references and recorded evidence. Confirm actual permission with the authority before relying on it.",
   ],
@@ -637,16 +637,16 @@ const projectSteps: Record<string, Step[]> = {
     [
       "main h1",
       "Read the project summary",
-      "Confirm the project name and stage. Review the latest update before opening individual drawings or decisions.",
+      "Confirm the project name and stage. Review the latest update before opening individual deliverables or decisions.",
     ],
     [
       'main a[aria-label^="Download "]',
-      "Use a released drawing",
+      "Use a released deliverable",
       "Check the revision and issue date before downloading. Ask the project manager if the revision you expected is missing.",
     ],
     [
       'main [aria-label^="View photo "]',
-      "Inspect a site photo",
+      "Inspect a project photo",
       "Choose a thumbnail for a larger view. Compare its date with the latest published update.",
     ],
   ],
@@ -654,7 +654,7 @@ const projectSteps: Record<string, Step[]> = {
     [
       heading,
       "Check the audience",
-      "Files inherit project access restrictions. If you need a current drawing for site work, confirm its released revision in Drawings.",
+      "Files inherit project access restrictions. If you need a current deliverable for implementation, confirm its released revision in Deliverables.",
     ],
     [
       'main button[aria-pressed="true"]',
@@ -666,7 +666,7 @@ const projectSteps: Record<string, Step[]> = {
     [
       heading,
       "Read the latest report",
-      "Use Updates Feed to compare dates, site photos and reported progress. Look for the next milestone or pending decision.",
+      "Use Updates Feed to compare dates, project photos and reported progress. Look for the next milestone or pending decision.",
     ],
     [
       "update-add",
@@ -688,7 +688,7 @@ const projectSteps: Record<string, Step[]> = {
     [
       "materials-library",
       "Look up inspiration",
-      "Use Reference Library for examples and preferences. Return to Material Selections to check the recorded decision.",
+      "Use Reference Library for examples and preferences. Return to Selections to check the recorded decision.",
     ],
   ],
   changes: [
@@ -706,7 +706,7 @@ const projectSteps: Record<string, Step[]> = {
   snags: [
     [
       heading,
-      "Follow a site issue",
+      "Follow an issue",
       "Use the location and description to identify the issue. Check its assignee and latest repair evidence before following up.",
     ],
     [
@@ -719,7 +719,7 @@ const projectSteps: Record<string, Step[]> = {
     [
       heading,
       "Read the last observation",
-      "Match the K-SMART reference, observation date and supporting document. Ask for an updated check if the record is old.",
+      "Match the external reference, observation date and supporting document. Ask for an updated check if the record is old.",
     ],
     [
       "permit-record",
@@ -736,14 +736,14 @@ const projectSteps: Record<string, Step[]> = {
   ],
   drawings: [
     [
-      '[aria-label="Drawing view"]',
+      '[aria-label="Deliverable view"]',
       "Locate the sheet",
-      "Filter by discipline. Switch between Cards and List to find the sheet by title or number.",
+      "Filter by workstream. Switch between Cards and List to find the sheet by title or number.",
     ],
     [
-      '[aria-label^="Open drawing "]',
+      '[aria-label^="Open deliverable "]',
       "Check the revision",
-      "Open the drawing, then check the revision identifier and release state before downloading. Use the released copy for site work.",
+      "Open the deliverable, then check the revision identifier and release state before downloading. Use the released copy for implementation.",
     ],
   ],
   progress: [
@@ -841,7 +841,7 @@ export function chapterFor(path: string, user: UserPrincipal): Chapter {
         [
           "project-more",
           "Find specialist tools",
-          "Open More for documents, permits, changes, site issues and other records available for this project.",
+          "Open More for documents, approvals, changes, issues and other records available for this project.",
         ],
         [
           '[aria-label="For your review"]',
@@ -892,7 +892,7 @@ export function chapterFor(path: string, user: UserPrincipal): Chapter {
         [
           'main a[href^="/projects/"]',
           "Find the right revision",
-          "Check Drawings for the current release and Updates for news. In a project, choose Tour to learn about the current section.",
+          "Check Deliverables for the current release and Updates for news. In a project, choose Tour to learn about the current section.",
         ],
         [
           '[aria-label="Find a project"]',

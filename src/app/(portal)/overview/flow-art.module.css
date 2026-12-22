@@ -1,0 +1,12 @@
+.panorama { display: none; }
+@media (max-width: 700px) {
+  .panorama { display: block; height: auto; width: 100%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :global(html[data-motion="full"]) .tracks {
+    animation: easeIn .65s cubic-bezier(.2,.7,.2,1) both;
+  }
+}
+@keyframes easeIn {
+  from { transform: translateX(-10px); opacity: .2; }
+}

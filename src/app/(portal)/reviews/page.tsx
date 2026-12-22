@@ -47,7 +47,7 @@ export default function Reviews() {
     <div className={ui.page}>
       <PageHeader
         title="Reviews"
-        description="Drawing revisions waiting for your decision."
+        description="Deliverable revisions waiting for your decision."
         actions={<Link href="/help#drawings">How reviews work</Link>}
       />
       {error ? (
@@ -56,7 +56,7 @@ export default function Reviews() {
         <LoadingState label="Loading your reviews…" />
       ) : !rows.length ? (
         <EmptyState
-          title="No drawings waiting for you"
+          title="No deliverables waiting for you"
           description="New review and release requests will appear here."
           action={
             <Link className="btn-secondary" href="/projects">
@@ -80,7 +80,7 @@ export default function Reviews() {
                 <span className={styles.action}>
                   {item.entityType === "DRAWING_RELEASE"
                     ? "Review for release"
-                    : "Review drawing"}
+                    : "Review deliverable"}
                   <ArrowUpRight size={16} aria-hidden="true" />
                 </span>
               </Link>

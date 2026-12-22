@@ -72,7 +72,7 @@ function generateId(prefix: string): string {
 
 export class SnagsService {
   /**
-   * Report an observed site issue / snag (REQ-SNG-001, AC-044).
+   * Report an observed issue / snag (REQ-SNG-001, AC-044).
    * Authorized clients, representatives, consultants, and staff may report.
    */
   static async reportSnag(
@@ -217,11 +217,11 @@ export class SnagsService {
     await assertProjectOrganisation(db, principal, snag.project_id);
     await ArchiveService.assertProjectNotArchived(db, snag.project_id);
     if (snag.org_id !== principal.orgId)
-      throw new AuthorizationError("Site issue not found.", "NOT_FOUND");
+      throw new AuthorizationError("Issue not found.", "NOT_FOUND");
 
     if (!hasCapability(principal, "MANAGER", snag.project_id)) {
       throw new AuthorizationError(
-        "Only project managers can triage and assign site issues",
+        "Only project managers can triage and assign issues",
         "FORBIDDEN",
       );
     }
@@ -339,19 +339,19 @@ export class SnagsService {
       );
     if (!["OPEN", "REOPENED", "IN_PROGRESS", "BLOCKED"].includes(snag.status))
       throw new AuthorizationError(
-        "This site issue cannot be updated in its current state.",
+        "This issue cannot be updated in its current state.",
         "INVALID_STATE",
       );
     await ArchiveService.assertProjectNotArchived(db, snag.project_id);
     if (snag.org_id !== principal.orgId)
-      throw new AuthorizationError("Site issue not found.", "NOT_FOUND");
+      throw new AuthorizationError("Issue not found.", "NOT_FOUND");
 
-    // Enforce AC-070: Charged snag remediation obeys the change gate
+    // Enforce AC-070: Charged issue resolution obeys the change gate
     if (snag.is_charged_work) {
       if (!snag.change_request_id) {
         throw new AuthorizationError(
           directDelivery ? "The manager must authorize this change before work can start." :
-          "Charged snag remediation requires an authorized change request before starting work",
+          "Charged issue resolution requires an authorized change request before starting work",
           "CHANGE_REQUEST_REQUIRED",
         );
       }
@@ -370,7 +370,7 @@ export class SnagsService {
       ) {
         throw new AuthorizationError(
           directDelivery ? "The manager must authorize this change before work can start." :
-          "Charged snag remediation work remains blocked until change request is authorized and paid",
+          "Charged issue resolution work remains blocked until change request is authorized and paid",
           "CHANGE_REQUEST_NOT_AUTHORIZED",
         );
       }
@@ -442,12 +442,12 @@ export class SnagsService {
       );
     if (!["OPEN", "REOPENED", "IN_PROGRESS", "BLOCKED"].includes(snag.status))
       throw new AuthorizationError(
-        "This site issue cannot be updated in its current state.",
+        "This issue cannot be updated in its current state.",
         "INVALID_STATE",
       );
     await ArchiveService.assertProjectNotArchived(db, snag.project_id);
     if (snag.org_id !== principal.orgId)
-      throw new AuthorizationError("Site issue not found.", "NOT_FOUND");
+      throw new AuthorizationError("Issue not found.", "NOT_FOUND");
 
     if (
       !params.resolutionEvidence ||
@@ -551,11 +551,11 @@ export class SnagsService {
     await assertProjectOrganisation(db, principal, snag.project_id);
     await ArchiveService.assertProjectNotArchived(db, snag.project_id);
     if (snag.org_id !== principal.orgId)
-      throw new AuthorizationError("Site issue not found.", "NOT_FOUND");
+      throw new AuthorizationError("Issue not found.", "NOT_FOUND");
 
     if (!hasCapability(principal, "MANAGER", snag.project_id)) {
       throw new AuthorizationError(
-        "Only project managers can verify and close site snags",
+        "Only project managers can verify and close issues",
         "FORBIDDEN",
       );
     }
@@ -590,7 +590,7 @@ export class SnagsService {
             params.snagId,
             principal.id,
             snag.status,
-            params.notes || "Verified resolved following site inspection",
+            params.notes || "Resolution verified",
             now,
           ],
         ),
@@ -631,11 +631,11 @@ export class SnagsService {
     await assertProjectOrganisation(db, principal, snag.project_id);
     await ArchiveService.assertProjectNotArchived(db, snag.project_id);
     if (snag.org_id !== principal.orgId)
-      throw new AuthorizationError("Site issue not found.", "NOT_FOUND");
+      throw new AuthorizationError("Issue not found.", "NOT_FOUND");
 
     if (!hasCapability(principal, "MANAGER", snag.project_id)) {
       throw new AuthorizationError(
-        "Only project managers can reopen site snags",
+        "Only project managers can reopen issues",
         "FORBIDDEN",
       );
     }
@@ -723,7 +723,7 @@ export class SnagsService {
     await assertProjectOrganisation(db, principal, snag.project_id);
     await ArchiveService.assertProjectNotArchived(db, snag.project_id);
     if (snag.org_id !== principal.orgId)
-      throw new AuthorizationError("Site issue not found.", "NOT_FOUND");
+      throw new AuthorizationError("Issue not found.", "NOT_FOUND");
 
     if (!params.commentText || params.commentText.trim().length === 0) {
       throw new AuthorizationError("Comment text is required", "INVALID_INPUT");
@@ -732,7 +732,7 @@ export class SnagsService {
     const isInternal = Boolean(params.isInternalOnly);
     if (!canReadInternalNotes(principal, snag.project_id)) {
       if (!snag.is_client_shared && snag.reported_by_user_id !== principal.id)
-        throw new AuthorizationError("Site issue not found.", "NOT_FOUND");
+        throw new AuthorizationError("Issue not found.", "NOT_FOUND");
       if (isInternal)
         throw new AuthorizationError(
           "Only project staff can post internal comments.",
@@ -811,7 +811,7 @@ export class SnagsService {
     await assertProjectOrganisation(db, principal, snag.project_id);
     await ArchiveService.assertProjectNotArchived(db, snag.project_id);
     if (snag.org_id !== principal.orgId)
-      throw new AuthorizationError("Site issue not found.", "NOT_FOUND");
+      throw new AuthorizationError("Issue not found.", "NOT_FOUND");
 
     const canSeeInternal = canReadInternalNotes(principal, snag.project_id);
 
@@ -820,7 +820,7 @@ export class SnagsService {
       const isReporter = snag.reported_by_user_id === principal.id;
       if (!isReporter && !snag.is_client_shared) {
         throw new AuthorizationError(
-          "This site issue has not been approved for client/consultant viewing",
+          "This issue has not been approved for client/consultant viewing",
           "FORBIDDEN",
         );
       }

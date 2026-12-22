@@ -81,7 +81,7 @@ function ImageSheet({
           className={styles.pane}
           data-magnified={zoom > 100}
           role="region"
-          aria-label={`Drawing revision ${sheet.version_label} at ${zoom}%`}
+          aria-label={`Deliverable revision ${sheet.version_label} at ${zoom}%`}
           tabIndex={zoom > 100 ? 0 : undefined}
           onScroll={(event) => scrollTo(event.currentTarget)}
           onPointerDown={(event) => {
@@ -256,7 +256,7 @@ export default function SheetViewer({
               ) : (
                 <FilePreview
                   fileId={v.file_id}
-                  name={v.file_name || `Drawing ${v.version_label}`}
+                  name={v.file_name || `Deliverable ${v.version_label}`}
                   mimeType={v.mime_type}
                 />
               )}

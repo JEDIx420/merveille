@@ -31,7 +31,8 @@ describe("In-page help", () => {
     ["What does Test rule do?", "automations", /matching work/],
     ["How do I create private tasks?", "private-tasks", /Only me/],
     ["How do I create a project?", "projects", /Add project/],
-    ["Where are the released drawings?", "drawings", /Drawings/],
+    ["Where are the released deliverables?", "drawings", /Deliverables/],
+    ["Where are the released drawings?", "drawings", /Deliverables/],
     ["How do I plan dependencies?", "dependencies", /Timeline/],
     ["Where are my drawings?", "drawings", /revision/],
     ["How can I download files?", "files", /Download/],
@@ -48,7 +49,7 @@ describe("In-page help", () => {
     [
       "Can my customer approve a drawing?",
       "drawings",
-      /cannot approve drawings/,
+      /cannot approve deliverables/,
     ],
     [
       "As a consultant how do I review my drawing?",

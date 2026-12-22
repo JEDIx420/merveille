@@ -246,7 +246,7 @@ export default function UpdatesPage() {
           <p className={cx(["text-muted", layout.block6].join(" "))}>
             {internal
               ? "Prepare updates for review and keep working notes with the team."
-              : "Follow design progress and site visits shared by your project manager."}
+              : "Follow design progress and team check-ins shared by your project manager."}
           </p>
         </div>
 
@@ -513,7 +513,7 @@ export default function UpdatesPage() {
                   required
                   value={updateTitle}
                   onChange={(e) => setUpdateTitle(e.target.value)}
-                  placeholder="e.g. First Floor Slab Concreting Complete"
+                  placeholder="e.g. First prototype ready for review"
                   className={cx(layout.block48)}
                   id="updateTitle"
                 />
@@ -540,7 +540,7 @@ export default function UpdatesPage() {
                   rows={4}
                   value={updateBody}
                   onChange={(e) => setUpdateBody(e.target.value)}
-                  placeholder="Describe the milestone or site observation clearly..."
+                  placeholder="Describe the milestone or project update clearly..."
                   className={cx(layout.block54)}
                 />
               </div>
@@ -585,7 +585,7 @@ export default function UpdatesPage() {
                   required
                   value={noteTitle}
                   onChange={(e) => setNoteTitle(e.target.value)}
-                  placeholder="e.g. Contractor penalty discussion"
+                  placeholder="e.g. Vendor feedback"
                   className={cx(layout.block64)}
                   id="noteTitle"
                 />

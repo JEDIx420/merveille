@@ -54,19 +54,19 @@
       "d1_databases": [
         {
           "binding": "DB",
-          "database_name": "merveille-data-staging",
-          "database_id": "55b52363-a87e-4b4f-a551-607ad26c6b20",
+          "database_name": "plylane-data-staging",
+          "database_id": "cba2198f-6715-4f0b-825a-6fa230e395e3",
           "migrations_dir": "migrations"
         }
       ],
       "r2_buckets": [
         {
           "binding": "PROJECT_FILES",
-          "bucket_name": "merveille-files-staging"
+          "bucket_name": "plylane-files-staging"
         },
         {
           "binding": "BACKUP_FILES",
-          "bucket_name": "merveille-backups-staging"
+          "bucket_name": "plylane-backups-staging"
         }
       ]
     },

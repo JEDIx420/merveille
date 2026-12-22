@@ -45,7 +45,7 @@ export default function ErrorPage({
       <h1>Unable to open this page</h1>
       {missingScreen ? (
         <>
-          <p>Part of Studio didn’t load. Check your connection and reopen this page.</p>
+          <p>Part of the workspace didn’t load. Check your connection and reopen this page.</p>
           <button className="btn-primary" onClick={() => location.reload()}>
             Reload page
           </button>

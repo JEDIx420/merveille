@@ -100,7 +100,7 @@ export default function Onboarding({
           </li>
         </ol>
         <p className={ui.meta}>
-          Existing drawings still need consultant approval of the exact revision
+          Existing deliverables still need consultant approval of the exact revision
           and manager release before clients can see them.
         </p>
       </section>

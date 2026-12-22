@@ -109,7 +109,7 @@ export function answerQuestion(question: string): Answer | null {
   const client = /\b(clients?|representatives?|homeowners?)\b/.test(q);
   const consultant = /\b(consultants?|reviewers?)\b/.test(q);
   const drawing =
-    /\b(drawings?|blueprints?|floor plans?|released plans?|drawing revisions?)\b/.test(
+    /\b(deliverables?|drawings?|blueprints?|floor plans?|released plans?|drawing revisions?)\b/.test(
       q,
     );
   const missing =
@@ -291,7 +291,7 @@ export function answerQuestion(question: string): Answer | null {
   )
     return reply(
       directDelivery ? "project-setup" : "commercial-history",
-      directDelivery ? "Studio tracks project work. Ask your team about records held outside the workspace." : "Use the firm’s external accounting system for new income and expenses. Where access allows, find historical records under the project’s More → Commercial history. Issued invoices and confirmed receipts track different amounts.",
+      directDelivery ? "This workspace tracks project work. Ask your team about records held outside the workspace." : "Use the firm’s external accounting system for new income and expenses. Where access allows, find historical records under the project’s More → Commercial history. Issued invoices and confirmed receipts track different amounts.",
     );
   if (
     /\b(files?|pdfs?|documents?|attachments?|download\w*)\b/.test(q) &&
@@ -308,7 +308,7 @@ export function answerQuestion(question: string): Answer | null {
     if (/\b(compar\w*|side by side|differences?)\b/.test(q))
       return reply(
         "drawings",
-        "Open the project’s Drawings, select a revision and choose Compare. Pick a second revision, then use Zoom in or Fit to view. Select End comparison and check the revision label before recording a decision.",
+        "Open the project’s Deliverables, select a revision and choose Compare. Pick a second revision, then use Zoom in or Fit to view. Select End comparison and check the revision label before recording a decision.",
       );
     if (
       consultant &&
@@ -317,11 +317,11 @@ export function answerQuestion(question: string): Answer | null {
     )
       return reply(
         "consultant-start",
-        "Open Reviews or the project’s Drawings. Match the drawing number, revision label and file before recording your decision. Approval applies to that version alone. The assigned manager handles release.",
+        "Open Reviews or the project’s Deliverables. Match the deliverable number, revision label and file before recording your decision. Approval applies to that version alone. The assigned manager handles release.",
       );
     return reply(
       "drawings",
-      "Open the project’s Drawings and check the revision label. Designated consultants approve that exact version, then the assigned manager releases it. Clients see permitted releases and cannot approve drawings. A new draft leaves the current release in place.",
+      "Open the project’s Deliverables and check the revision label. Designated consultants approve that exact version, then the assigned manager releases it. Clients see permitted releases and cannot approve deliverables. A new draft leaves the current release in place.",
     );
   }
   if (
@@ -333,19 +333,19 @@ export function answerQuestion(question: string): Answer | null {
       "updates",
       "Prepare the update in the project’s Updates tab. The assigned manager reviews the version and publishes it or returns it for changes. Clients see only published updates for their audience. Internal notes and discussions stay private.",
     );
-  if (/\b(snags?|site issues?|repairs?|permits?|k ?smart)\b/.test(q))
+  if (/\b(snags?|issues?|site issues?|repairs?|permits?|k ?smart)\b/.test(q))
     return reply(
       "materials",
-      "Open the project’s More menu for Site issues or Permits where available. The manager verifies reported repairs and can reopen issues. Permit records track evidence manually. They never grant statutory permission.",
+      "Open the project’s More menu for Issues or Approvals where available. The manager verifies reported repairs and can reopen issues. Approval records track evidence manually. They never grant permission.",
     );
   if (
-    /\b(materials?|change request\w*|acknowledg\w*|formal decision\w*)\b/.test(
+    /\b(selections?|materials?|change request\w*|acknowledg\w*|formal decision\w*)\b/.test(
       q,
     )
   )
     return reply(
       "changes",
-      "Open the material or change record and check the version and named decision-maker. Use the available formal action if authorised. A comment, acknowledgement or message does not grant approval.",
+      "Open the selection or change record and check the version and named decision-maker. Use the available formal action if authorised. A comment, acknowledgement or message does not grant approval.",
     );
   if (
     /\b(permissions?|access denied|forbidden|grants?|roles?|switch roles?|admin(?:istrator)? (?:a )?manager|admin(?:istrator)? (?:also |the )?(?:project )?manager)\b/.test(
@@ -355,7 +355,7 @@ export function answerQuestion(question: string): Answer | null {
   )
     return reply(
       "access",
-      "Check the exact invited email and ask an administrator to verify your project membership and grants. Company administrator, owner and project manager are separate permissions. Confirming assignments or releasing drawings requires the project manager role.",
+      "Check the exact invited email and ask an administrator to verify your project membership and grants. Company administrator, owner and project manager are separate permissions. Confirming assignments or releasing deliverables requires the project manager role.",
     );
   if (
     /\b((?:update|edit|change) (?:my )?(?:profile|display name|name)|profile settings)\b/.test(
@@ -383,7 +383,7 @@ export function answerQuestion(question: string): Answer | null {
   )
     return reply(
       "client-start",
-      "Open My Projects and choose your project. Overview and Updates show published progress. Use Released drawings for current plans and For your review for pending decisions. Ask the manager about missing releases or updates.",
+      "Open My Projects and choose your project. Overview and Updates show published progress. Use Released deliverables for current versions and For your review for pending decisions. Ask the manager about missing releases or updates.",
     );
   if (
     consultant &&
@@ -394,7 +394,7 @@ export function answerQuestion(question: string): Answer | null {
   )
     return reply(
       "consultant-start",
-      "Open Reviews or the project’s Drawings. Check the drawing number, revision and file, then record the decision for that version. The assigned manager releases it after required reviews.",
+      "Open Reviews or the project’s Deliverables. Check the deliverable number, revision and file, then record the decision for that version. The assigned manager releases it after required reviews.",
     );
   if (
     /\b(dependenc\w*|prerequisites?|milestones?|timeline|blocks? (?:a |my |the )?task|blocked tasks?|tasks? (?:is |are )?blocked|blocking work)\b/.test(

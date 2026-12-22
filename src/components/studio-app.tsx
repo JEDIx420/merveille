@@ -2,6 +2,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { Download, Share, WifiOff } from "lucide-react";
 import { Button, Dialog } from "./ui";
+import { BRAND_CONFIG } from "@/shared/config";
 import { useSession } from "./session";
 import styles from "./studio-app.module.css";
 
@@ -43,7 +44,7 @@ export function StudioAppProvider({ children }: { children: React.ReactNode }) {
     if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
       // Browser installation still works if registration is disabled by policy.
       void navigator.serviceWorker.register("/studio-worker.js", { updateViaCache: "none" })
-        .catch(() => console.warn("Studio connection recovery is unavailable."));
+        .catch(() => console.warn("Workspace connection recovery is unavailable."));
     }
     return () => {
       standalone.removeEventListener("change", update);
@@ -61,9 +62,9 @@ export function StudioAppProvider({ children }: { children: React.ReactNode }) {
       await prompt.prompt();
       const choice = await prompt.userChoice;
       if (choice.outcome === "accepted") setShow(false);
-      else setNotice("You can add Studio later from the browser menu.");
+      else setNotice("You can add this app later from the browser menu.");
     } catch {
-      setNotice("Use your browser menu to add Studio.");
+      setNotice("Use your browser menu to add this app.");
     }
   }
 
@@ -78,16 +79,16 @@ export function StudioAppProvider({ children }: { children: React.ReactNode }) {
           {issue === "connection" ? (
             <>Connection interrupted <button onClick={() => void refresh()}>Retry</button></>
           ) : (
-            <>Studio update ready. Save your work first. <button onClick={() => location.reload()}>Reload</button></>
+            <>Update ready. Save your work first. <button onClick={() => location.reload()}>Reload</button></>
           )}
         </div>
       )}
       {show && !installed && (
-        <Dialog title="Install Merveille" onClose={() => setShow(false)} className={styles.sheet}>
+        <Dialog title={"Install " + BRAND_CONFIG.companyName} onClose={() => setShow(false)} className={styles.sheet}>
           <div className={styles.guide}>
             <div className={styles.identity}>
               <img src="/app/mark-180.png" width="62" height="62" alt="" />
-              <div><strong>Merveille Studio</strong><p>Open your workspace from an app icon.</p></div>
+              <div><strong>{BRAND_CONFIG.companyName}</strong><p>Open your workspace from an app icon.</p></div>
             </div>
             {prompt && <Button onClick={install}><Download size={17} aria-hidden /> Install app</Button>}
             {notice && <p role="status">{notice}</p>}
@@ -95,13 +96,13 @@ export function StudioAppProvider({ children }: { children: React.ReactNode }) {
               <h3>iPhone or iPad</h3>
               <ol>
                 <li>In Safari, tap <Share size={16} aria-hidden /> <b>Share</b>. You may find it under More.</li>
-                <li>Choose <b>Add to Home Screen</b>. Check for the gold Merveille logo.</li>
+                <li>Choose <b>Add to Home Screen</b>. Check for the {BRAND_CONFIG.companyName} icon.</li>
                 <li>Turn on <b>Open as Web App</b> if shown, then tap <b>Add</b>.</li>
               </ol>
             </section>
             <section><h3>Android</h3><p>In Chrome, open the menu and choose <b>Install and create shortcut</b> or <b>Add to Home screen</b>, then <b>Install</b>.</p></section>
             <section><h3>Computer</h3><p>Use the install option in your browser’s address bar or menu if available.</p></section>
-            <p className={styles.note}>Studio checks for updates when you return online. Finish any open edits before reloading. You can keep the same icon for future updates.</p>
+            <p className={styles.note}>The app checks for updates when you return online. Finish any open edits before reloading. You can keep the same icon for future updates.</p>
           </div>
         </Dialog>
       )}
@@ -113,6 +114,6 @@ export function InstallStudio({ className }: { className?: string }) {
   const { installed, open } = useContext(AppContext);
   if (installed) return null;
   return <button type="button" className={className || styles.install} onClick={open} aria-haspopup="dialog">
-    <Download size={18} aria-hidden /> Install Merveille
+    <Download size={18} aria-hidden /> Install {BRAND_CONFIG.companyName}
   </button>;
 }

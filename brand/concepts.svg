@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="450" viewBox="0 0 1140 450" role="img" aria-labelledby="title detail">
+  <title id="title">Three identity directions for a project workspace</title>
+  <desc id="detail">Plylane pairs a two-line P with a small completion dash. Weftly weaves two ribbons into a W. Orbitask uses an orbital path and a check.</desc>
+  <rect width="1140" height="450" rx="26" fill="#17191f"/>
+  <g font-family="Inter, Arial, sans-serif">
+    <text x="45" y="56" font-size="16" letter-spacing="3" fill="#adbbcf">WORKSPACE IDENTITIES</text>
+    <path d="M45 84H1095M387 114V401M753 114V401" stroke="#3d4352"/>
+    <g transform="translate(155 115)" stroke-linecap="round" stroke-width="14" fill="none">
+      <path stroke="#a5abff" d="M29 87V53a25 25 0 0 1 25-25h19a19 19 0 1 1 0 38H59"/>
+      <path stroke="#76e2ce" d="M51 93V57a10 10 0 0 1 10-10h12"/>
+      <path stroke="#ffb77e" d="M73 85h8"/>
+    </g>
+    <g transform="translate(508 116)" stroke-linecap="round" fill="none" stroke-width="15">
+      <path d="M12 36l21 53q6 13 13 0l30-62" stroke="#ff9684"/>
+      <path d="M45 30l28 59q6 13 13 0l23-53" stroke="#17191f" stroke-width="23"/>
+      <path d="M45 30l28 59q6 13 13 0l23-53" stroke="#ffe29e"/>
+      <path d="M40 95q3 0 6-6l8-16" stroke="#ff9684"/>
+    </g>
+    <g transform="translate(925 176)" fill="none" stroke-width="12" stroke-linecap="round">
+      <path d="M39 7A40 40 0 1 1 7-39" stroke="#88baff"/>
+      <path d="M-16-2l14 14 40-42" stroke="#b6f6c8"/>
+      <circle cx="39" cy="-31" r="10" fill="#b6f6c8"/>
+    </g>
+    <g fill="#fafaff" font-size="42" font-weight="700" text-anchor="middle" letter-spacing="-1.5">
+      <text x="215" y="283">Plylane</text><text x="570" y="283">Weftly</text><text x="925" y="283">Orbitask</text>
+    </g>
+    <g fill="#bfcbda" font-size="18" text-anchor="middle">
+      <text x="215" y="325">Two paths form a P.</text><text x="215" y="352">The dash marks a finished task.</text>
+      <text x="570" y="325">A woven W connects</text><text x="570" y="352">different teams’ work.</text>
+      <text x="925" y="325">A check completes the orbit</text><text x="925" y="352">of a recurring task.</text>
+    </g>
+    <rect x="151" y="380" width="128" height="29" rx="14" fill="#343951"/>
+    <text x="215" y="400" fill="#c7ceff" font-weight="600" font-size="14" text-anchor="middle">Working name</text>
+  </g>
+</svg>

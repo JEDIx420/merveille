@@ -59,7 +59,7 @@ export default function InvitationPage() {
   return (
     <>
       <h1>
-        {accepted ? "Welcome to your workspace" : "Join Merveille Designs"}
+        {accepted ? "Welcome to your workspace" : "Join your workspace"}
       </h1>
       {accepted ? (
         <>

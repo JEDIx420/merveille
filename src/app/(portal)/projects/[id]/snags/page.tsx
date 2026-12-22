@@ -136,7 +136,7 @@ export default function SnagsPage() {
       const res = await fetch(`/api/projects/${projectId}/snags`);
       if (!res.ok) {
         const err = (await readResponse(res)) as any;
-        throw new Error(err.error || "Failed to load site issues");
+        throw new Error(err.error || "Failed to load issues");
       }
       const data = (await readResponse(res)) as any;
       setSnagsList(data.snags || []);
@@ -155,7 +155,7 @@ export default function SnagsPage() {
       const res = await fetch(`/api/snags/${id}`);
       if (!res.ok) {
         const err = (await readResponse(res)) as any;
-        throw new Error(err.error || "Failed to load snag details");
+        throw new Error(err.error || "Failed to load issue details");
       }
       const data = (await readResponse(res)) as any;
       setActiveSnag(data.snag);
@@ -226,7 +226,7 @@ export default function SnagsPage() {
       });
       if (!res.ok) {
         const err = (await readResponse(res)) as any;
-        throw new Error(err.error || "Failed to triage snag");
+        throw new Error(err.error || "Failed to triage issue");
       }
       setShowTriageModal(false);
       await loadSnagDetail(selectedSnagId);
@@ -325,7 +325,7 @@ export default function SnagsPage() {
       });
       if (!res.ok) {
         const err = (await readResponse(res)) as any;
-        throw new Error(err.error || "Failed to reopen snag");
+        throw new Error(err.error || "Failed to reopen issue");
       }
       setShowReopenModal(false);
       setReopenReason("");
@@ -395,10 +395,10 @@ export default function SnagsPage() {
               "text-xs uppercase tracking-widest text-stone-500 font-sans",
             )}
           >
-            Site Quality & Execution
+            Quality control
           </span>
           <h1 className={cx("text-3xl font-serif text-stone-900 mt-1")}>
-            Site Issues & Snag Tracking
+            Issue tracking
           </h1>
           <p className={cx("text-sm text-stone-600 mt-1")}>
             Capture observed defects, assign remediation, and enforce manager
@@ -413,7 +413,7 @@ export default function SnagsPage() {
               "mt-4 md:mt-0 px-4 py-2 bg-stone-900 text-stone-100 text-sm font-sans hover:bg-stone-800 transition",
             )}
           >
-            + Report Site Issue
+            + Report issue
           </button>
         </ProjectMutation>
       </div>
@@ -454,7 +454,7 @@ export default function SnagsPage() {
       </div>
 
       {loading ? (
-        <LoadingState label="Loading site snags…" variant="list" />
+        <LoadingState label="Loading issues…" variant="list" />
       ) : (
         <div className={cx("grid grid-cols-1 lg:grid-cols-3 gap-8")}>
           {/* Left: Issues List */}
@@ -1009,7 +1009,7 @@ export default function SnagsPage() {
       {/* Report Snag Modal */}
       {showReportModal && (
         <Dialog
-          title="Report Site Issue"
+          title="Report issue"
           onClose={() => setShowReportModal(false)}
         >
           <div
@@ -1018,7 +1018,7 @@ export default function SnagsPage() {
             )}
           >
             <h3 className={cx("text-lg font-serif text-stone-900 mb-4")}>
-              Report Site Issue
+              Report issue
             </h3>
             <form onSubmit={handleReportSnag} className={cx("space-y-4")}>
               <div>
@@ -1038,7 +1038,7 @@ export default function SnagsPage() {
                   className={cx(
                     "w-full px-3 py-2 border border-stone-300 text-sm",
                   )}
-                  placeholder="e.g. Paint blister on balcony parapet"
+                  placeholder="e.g. Sign-up link opens the wrong page"
                   id="repTitle"
                 />
               </div>
@@ -1060,7 +1060,7 @@ export default function SnagsPage() {
                   className={cx(
                     "w-full px-3 py-2 border border-stone-300 text-sm",
                   )}
-                  placeholder="e.g. 1st Floor East Balcony"
+                  placeholder="e.g. Checkout flow"
                   id="repLocation"
                 />
               </div>
@@ -1426,7 +1426,7 @@ export default function SnagsPage() {
                   className={cx(
                     "w-full px-3 py-2 border border-stone-300 text-sm",
                   )}
-                  placeholder="Confirmed on site that remediation meets design specifications..."
+                  placeholder="Verified the fix against the acceptance criteria..."
                 />
               </div>
 

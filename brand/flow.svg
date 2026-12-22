@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 170" fill="none" stroke-linecap="round">
+  <g stroke-width="18">
+    <path d="M40 138C120 138 109 32 185 32S327 196 413 21" stroke="{{secondary}}"/>
+    <path d="M79 46C140 46 124 119 191 119S322-43 402 76" stroke="{{primary}}"/>
+    <path d="M100 165C188 165 201 66 247 66S330 210 410 105" stroke="{{highlight}}"/>
+  </g>
+</svg>

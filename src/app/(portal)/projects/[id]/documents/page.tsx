@@ -202,10 +202,10 @@ export default function ProjectDocumentsPage({
       <header className={cx(layout.block6)}>
         <div>
           <h1 className={cx("text-display")}>
-            Documents, Drawings & Site Media
+            Documents, Deliverables & Media
           </h1>
           <p className={cx(["text-muted", layout.block7].join(" "))}>
-            Secure private repository for architectural drawings, site surveys,
+            Secure private repository for deliverables, research,
             and reference media.
           </p>
         </div>
@@ -231,7 +231,7 @@ export default function ProjectDocumentsPage({
           Private project files
         </strong>
         <p style={{ color: "var(--ui-text)", margin: 0, lineHeight: 1.5 }}>
-          Only people with permission can open these files. Drawings and
+          Only people with permission can open these files. Deliverables and
           published records keep their version history.
         </p>
       </div>
@@ -280,12 +280,12 @@ export default function ProjectDocumentsPage({
                   id="referenceType"
                 >
                   <option value="GENERAL">General Project Document</option>
-                  <option value="SITE_IMAGE">Site Photo / Survey</option>
+                  <option value="SITE_IMAGE">Photo or reference image</option>
                   <option value="FEASIBILITY">
                     Feasibility Assessment Attachment
                   </option>
                   {canUploadInternal && (
-                    <option value="DRAWING">Architectural Drawing Draft</option>
+                    <option value="DRAWING">Deliverable draft</option>
                   )}
                 </StudioSelect>
               </div>
@@ -307,10 +307,10 @@ export default function ProjectDocumentsPage({
                     PDF Drawing/Document (Up to 100 MiB)
                   </option>
                   <option value="CAD">
-                    CAD Drawing DWG/DXF/IFC (Up to 250 MiB)
+                    Design file DWG/DXF/IFC (Up to 250 MiB)
                   </option>
                   <option value="VIDEO">
-                    Site Video MP4/WebM (Up to 1 GiB)
+                    Video MP4/WebM (Up to 1 GiB)
                   </option>
                 </StudioSelect>
               </div>
@@ -413,7 +413,7 @@ export default function ProjectDocumentsPage({
                       <div className={cx(layout.block35)}>
                         <span className={cx(layout.block36)}>📐</span>
                         <div className={cx(layout.block37)}>
-                          CAD Drawing (
+                          Design file (
                           {file.file_name.split(".").pop()?.toUpperCase()})
                         </div>
                         <div className={cx(layout.block38)}>

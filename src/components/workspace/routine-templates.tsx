@@ -3,11 +3,11 @@ import {
   ClipboardList,
   FileStack,
   FolderSync,
-  HardHat,
-  House,
+  CircleDot,
+  LayoutDashboard,
   SwatchBook,
   ListChecks,
-  Ruler,
+  Workflow,
   Tags,
   TimerReset,
 } from "lucide-react";
@@ -23,7 +23,7 @@ export type RoutineTemplate = {
   name: string;
   description: string;
   definition: RuleDefinition;
-  icon: typeof Ruler;
+  icon: typeof Workflow;
 };
 
 const privateSet = (tasks: [string, number][]): RuleDefinition => ({
@@ -38,25 +38,25 @@ const privateSet = (tasks: [string, number][]): RuleDefinition => ({
 // Each starter is a complete, editable definition under the same three-action limit as saved rules.
 export const privateStarters: RoutineTemplate[] = [
   {
-    id: "site-visit",
-    name: "Site visit",
-    icon: HardHat,
-    description: "From site notes to follow-up",
+    id: "team-kickoff",
+    name: "Team kickoff",
+    icon: CircleDot,
+    description: "Set goals and assign next steps",
     definition: privateSet([
-      ["Check the latest drawings before the visit", 0],
-      ["Record site photos and measurements", 1],
-      ["List changes for the project manager", 2],
+      ["Share the agenda and goals", 0],
+      ["Capture decisions and open questions", 1],
+      ["Assign owners and due dates", 2],
     ]),
   },
   {
-    id: "drawing-package",
-    name: "Drawing package",
+    id: "content-review",
+    name: "Content review",
     icon: FileStack,
     description: "Prepare a revision for review",
     definition: privateSet([
-      ["Check dimensions against the site notes", 0],
-      ["Update revision numbers and sheet index", 1],
-      ["Prepare the consultant review set", 1],
+      ["Compare the draft with the brief", 0],
+      ["Check links and proofread the copy", 1],
+      ["Share the draft with reviewers", 1],
     ]),
   },
   {
@@ -73,43 +73,43 @@ export const privateStarters: RoutineTemplate[] = [
 
 export const studioExamples: RoutineTemplate[] = [
   {
-    id: "courtyard-house",
-    name: "Courtyard House",
-    icon: House,
-    description: "Plan a courtyard layout",
+    id: "product-launch",
+    name: "Product launch",
+    icon: LayoutDashboard,
+    description: "Coordinate the release",
     definition: privateSet([
-      ["Confirm the site dimensions", 0],
-      ["Sketch two courtyard layout options", 1],
-      ["Check daylight in the adjoining rooms", 2],
+      ["Agree on release criteria", 0],
+      ["Review the launch checklist", 1],
+      ["Share the release notes", 2],
     ]),
   },
   {
-    id: "studio-interiors",
-    name: "Studio Interiors",
+    id: "campaign",
+    name: "Marketing campaign",
     icon: SwatchBook,
-    description: "Organise material selections",
+    description: "Plan a campaign with your team",
     definition: privateSet([
-      ["Compare timber and stone samples", 0],
-      ["Prepare the materials board", 1],
-      ["Record the selected finishes", 2],
+      ["Define an audience and a goal", 0],
+      ["Draft the campaign brief", 1],
+      ["Schedule the first post", 2],
     ]),
   },
   {
-    id: "site-handover",
-    name: "Site Handover",
+    id: "delivery",
+    name: "Client handoff",
     icon: ListChecks,
-    description: "Check the site and records",
+    description: "Wrap up a project",
     definition: privateSet([
-      ["Photograph open site issues", 0],
-      ["Verify repairs against the issue list", 1],
-      ["Collect the released drawing register", 2],
+      ["Resolve outstanding issues", 0],
+      ["Confirm the final versions", 1],
+      ["Share the handoff checklist", 2],
     ]),
   },
 ];
 const weekly = {
   ...ruleTemplates[0],
   id: "weekly-review",
-  icon: Ruler,
+  icon: Workflow,
   description: "One review task, due in two days",
 };
 const eventStarters: RoutineTemplate[] = [
@@ -224,7 +224,7 @@ export function triggerLabel(definition: RuleDefinition) {
       " at " +
       String(definition.hour).padStart(2, "0") +
       ":00 IST",
-    DRAWING_RELEASED: "A drawing is released",
+    DRAWING_RELEASED: "A deliverable is released",
     TASK_COMPLETED: "A task is completed",
     DUE_SOON: "A task is due in two days",
     OVERDUE: "A task is overdue",

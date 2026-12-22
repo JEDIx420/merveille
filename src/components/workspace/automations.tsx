@@ -685,7 +685,7 @@ export function Automations({ projectId }: { projectId?: string }) {
                 />
                 {!project && (
                   <>
-                    <h3>Studio examples</h3>
+                    <h3>Team examples</h3>
                     <Templates
                       templates={studioExamples}
                       choose={selectTemplate}
@@ -721,7 +721,7 @@ export function Automations({ projectId }: { projectId?: string }) {
                       setPrompt(e.target.value);
                       setGeneric(false);
                     }}
-                    placeholder="Every Monday, create a site review task due in two days."
+                    placeholder="Every Monday, create a team review task due in two days."
                   />
                 </Field>
                 <label className={styles.check}>
@@ -752,7 +752,7 @@ export function Automations({ projectId }: { projectId?: string }) {
                     placeholder={
                       project
                         ? "e.g. Review after release"
-                        : "e.g. Monday site visit"
+                        : "e.g. Monday team review"
                     }
                   />
                 </Field>

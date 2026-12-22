@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
-import { Building2, LockKeyhole, Plus, Users } from "lucide-react";
+import { ContactRound, LockKeyhole, Plus, Users } from "lucide-react";
 import { useSession } from "@/components/session";
 import { hasCapability } from "@/server/auth/principal";
 import {
@@ -387,7 +387,7 @@ export function CompanyAnnouncements({
                       onChange={() => setScope("SELECTED_PROJECTS")}
                       required
                     />
-                    <Building2 size={17} aria-hidden />
+                    <ContactRound size={17} aria-hidden />
                     <span>
                       Selected projects
                       <small>

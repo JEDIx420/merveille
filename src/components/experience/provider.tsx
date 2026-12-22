@@ -495,7 +495,7 @@ export function ExperienceProvider({
             <span ref={mark} className={styles.mark} aria-hidden="true">
               <svg viewBox="0 0 40 40" focusable="false">
                 {effect.kind === "blueprint" ? (
-                  <path d="M7 7h26v26H7z M7 19h12v14 M19 7v12h14 M25 19v14" />
+                  <path d="M7 12h13m-13 8h10M7 28h8m6-5 4 4 9-12" />
                 ) : effect.kind === "sheet" ? (
                   <>
                     <path d="M11 5h14l6 6v24H11z M25 5v7h6 M16 18h10 M16 24h10 M16 29h6" />

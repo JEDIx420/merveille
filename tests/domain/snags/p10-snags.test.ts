@@ -232,7 +232,7 @@ describe("Phase 10: Site Issues, Snag Resolution, and Verification Controls", ()
   // AC-044 — Snag resolution needs verification
   // ---------------------------------------------------------------------------
   it("AC-044: snag resolution distinguishes resolved from verified closed; manager verifies or reopens; history retained", async () => {
-    // 1. Client reports site issue with location and description
+    // 1. Client reports issue with location and description
     const snag = await SnagsService.reportSnag(db, clientUser, {
       projectId: testProjectId,
       title: "Hairline plaster crack near window lintel",
@@ -278,7 +278,7 @@ describe("Phase 10: Site Issues, Snag Resolution, and Verification Controls", ()
     // Staff cannot verify or close the snag themselves -> REJECTED
     await expect(
       SnagsService.verifyCloseSnag(db, staffUser, { snagId: snag.id }),
-    ).rejects.toThrow("Only project managers can verify and close site snags");
+    ).rejects.toThrow("Only project managers can verify and close issues");
 
     // 5. Manager reviews on site and reopens due to paint shade mismatch
     const reopenRes = await SnagsService.reopenSnag(db, managerUser, {
@@ -350,7 +350,7 @@ describe("Phase 10: Site Issues, Snag Resolution, and Verification Controls", ()
     await expect(
       SnagsService.addComment(db, clientUser, {
         snagId: internalSnag.id,
-        commentText: "Cannot comment on an unshared site issue",
+        commentText: "Cannot comment on an unshared issue",
       }),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
 
@@ -391,7 +391,7 @@ describe("Phase 10: Site Issues, Snag Resolution, and Verification Controls", ()
     await expect(
       SnagsService.getSnag(db, clientUser, internalSnag.id),
     ).rejects.toThrow(
-      "This site issue has not been approved for client/consultant viewing",
+      "This issue has not been approved for client/consultant viewing",
     );
 
     // 4. Client accesses shared snag:
@@ -445,9 +445,9 @@ describe("Phase 10: Site Issues, Snag Resolution, and Verification Controls", ()
   });
 
   // ---------------------------------------------------------------------------
-  // AC-070 — Charged snag remediation obeys the change gate
+  // AC-070 — Charged issue resolution obeys the change gate
   // ---------------------------------------------------------------------------
-  it("AC-070: charged snag remediation blocks work execution until change estimate, payment, and authorization pass", async () => {
+  it("AC-070: charged issue resolution blocks work execution until change estimate, payment, and authorization pass", async () => {
     // 1. Issue reported: Work outside accepted contract scope
     const snag = await SnagsService.reportSnag(db, clientUser, {
       projectId: testProjectId,
@@ -469,7 +469,7 @@ describe("Phase 10: Site Issues, Snag Resolution, and Verification Controls", ()
     await expect(
       SnagsService.startSnagWork(db, staffUser, snag.id),
     ).rejects.toThrow(
-      "Charged snag remediation requires an authorized change request before starting work",
+      "Charged issue resolution requires an authorized change request before starting work",
     );
 
     // 4. Manager prepares linked task for remediation
@@ -486,7 +486,7 @@ describe("Phase 10: Site Issues, Snag Resolution, and Verification Controls", ()
 
     // Starting linked task before change request exists -> REJECTED (AC-070)
     await expect(startTask(staffUser, task.id, db)).rejects.toThrow(
-      "Charged snag remediation requires an authorized change request before starting work",
+      "Charged issue resolution requires an authorized change request before starting work",
     );
 
     // 5. Create and link Change Request
@@ -518,10 +518,10 @@ describe("Phase 10: Site Issues, Snag Resolution, and Verification Controls", ()
     await expect(
       SnagsService.startSnagWork(db, staffUser, snag.id),
     ).rejects.toThrow(
-      "Charged snag remediation work remains blocked until change request is authorized and paid",
+      "Charged issue resolution work remains blocked until change request is authorized and paid",
     );
     await expect(startTask(staffUser, task.id, db)).rejects.toThrow(
-      "Charged snag remediation work remains blocked until change request is authorized and paid",
+      "Charged issue resolution work remains blocked until change request is authorized and paid",
     );
 
     // 7. Main client accepts estimate
@@ -534,7 +534,7 @@ describe("Phase 10: Site Issues, Snag Resolution, and Verification Controls", ()
     await expect(
       SnagsService.startSnagWork(db, staffUser, snag.id),
     ).rejects.toThrow(
-      "Charged snag remediation work remains blocked until change request is authorized and paid",
+      "Charged issue resolution work remains blocked until change request is authorized and paid",
     );
 
     // 8. Admin confirms receipt and allocates advance
@@ -558,7 +558,7 @@ describe("Phase 10: Site Issues, Snag Resolution, and Verification Controls", ()
     await expect(
       SnagsService.startSnagWork(db, staffUser, snag.id),
     ).rejects.toThrow(
-      "Charged snag remediation work remains blocked until change request is authorized and paid",
+      "Charged issue resolution work remains blocked until change request is authorized and paid",
     );
 
     // 9. Manager authorizes change request -> ALL GATES SATISFIED
@@ -577,7 +577,7 @@ describe("Phase 10: Site Issues, Snag Resolution, and Verification Controls", ()
     const taskStarted = await startTask(staffUser, task.id, db);
     expect(taskStarted.status).toBe("IN_PROGRESS");
   });
-  it("site issue state and audit roll back together when event persistence fails", async () => {
+  it("issue state and audit roll back together when event persistence fails", async () => {
     const issue = await SnagsService.reportSnag(db, staffUser, {
       projectId: testProjectId,
       title: "Rollback inspection",

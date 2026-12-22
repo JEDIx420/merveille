@@ -280,7 +280,7 @@ const suggestions: Record<string, string[]> = {
   ],
   "/projects": [
     "How do I create a project?",
-    "Where are the released drawings?",
+    "Where are the released deliverables?",
     "How do I plan dependencies?",
   ],
 };
@@ -305,7 +305,7 @@ function Questions({ user, path, onTour, onClose }: Props) {
     latestAnswer = useRef<HTMLDivElement>(null);
   const prompts = !isInternal(user)
     ? [
-        "Where are my drawings?",
+        "Where are my deliverables?",
         "How can I download files?",
         "How do I change my profile?",
       ]
@@ -370,7 +370,7 @@ function Questions({ user, path, onTour, onClose }: Props) {
               <Compass size={28} aria-hidden />
               <h2>How can I help?</h2>
               <p>
-                Ask about {chapter.title} or any other part of Merveille.
+                Ask about {chapter.title} or any other part of this workspace.
                 Answers come from your workspace guides.
               </p>
             </div>
@@ -399,7 +399,7 @@ function Questions({ user, path, onTour, onClose }: Props) {
                   <>
                     <p>
                       I couldn’t find a reliable answer. Try a short phrase like
-                      “restore task” or “drawing revision”. For a specific
+                      “restore task” or “deliverable revision”. For a specific
                       record, check with your project manager.
                     </p>
                     <Link href="/help" onClick={onClose}>

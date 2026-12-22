@@ -29,7 +29,7 @@ export async function onboardExistingProject(actor: UserPrincipal, input: Existi
     ...(input.stageNames !== undefined ? {stageNames} : {}),
     requestKey: text(input.requestKey, "Request reference", 100),
     code: text(input.code, "Project code", 40), name: text(input.name, "Project name", 160),
-    siteLocation: text(input.siteLocation, "Site location", 250), stage: text(input.stage ?? stageNames[0] ?? "", "Current stage", 80, !stageNames.length),
+    siteLocation: text(input.siteLocation, "Location", 250), stage: text(input.stage ?? stageNames[0] ?? "", "Current stage", 80, !stageNames.length),
     managerUserId: text(input.managerUserId, "Project manager", 100),
     mainClientUserId: text(input.mainClientUserId ?? "", "Client", 100, true),
     reportedStartDate: text(input.reportedStartDate ?? "", "Start date", 10, true),

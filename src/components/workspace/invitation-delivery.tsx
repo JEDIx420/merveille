@@ -34,7 +34,7 @@ export function mailNotice(status: InvitationReceipt["deliveryStatus"]) {
     case "SENDING":
       return "Sending the invitation through Resend.";
     case "QUEUED":
-      return "Email queued. Merveille will send it once sign-in is ready.";
+      return "Email queued. The workspace will send it once sign-in is ready.";
     case "FAILED":
       return "Email failed. Check the Resend connection before reissuing, or share the link privately.";
     case "UNKNOWN":

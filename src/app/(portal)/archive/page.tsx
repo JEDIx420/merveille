@@ -264,7 +264,7 @@ export default function ArchivePage() {
 
   return (
     <div className={ui.page}>
-      <PageHeader title="Archive" description="Completed projects, released drawings and published updates." />
+      <PageHeader title="Archive" description="Completed projects, released deliverables and published updates." />
 
       {error && (
         <div
@@ -365,7 +365,7 @@ export default function ArchivePage() {
                         "mt-3 pt-3 border-t border-border/50 flex items-center justify-between text-xs text-muted-foreground",
                       )}
                     >
-                      <span>{p.drawing_count} released drawings</span>
+                      <span>{p.drawing_count} released deliverables</span>
                       {!directDelivery && (p.unpaid_invoices_count > 0 ? (
                         <span className={cx("text-destructive font-medium")}>
                           {formatRupees(p.total_unpaid_minor)} due
@@ -395,7 +395,7 @@ export default function ArchivePage() {
                 Select an archived project
               </p>
               <p className={cx("text-xs text-muted-foreground mt-1 max-w-sm")}>
-                View released drawings and published client updates.
+                View released deliverables and published client updates.
               </p>
             </div>
           ) : loadingDetails ? (
@@ -584,7 +584,7 @@ export default function ArchivePage() {
                   )}
                 >
                   <h3 className={cx("text-sm font-semibold text-foreground")}>
-                    Released Drawing Register
+                    Released Deliverable Register
                   </h3>
                   <span className={cx("text-xs text-muted-foreground")}>
                     {selectedProjectData.releasedDrawings.length} releases
@@ -598,7 +598,7 @@ export default function ArchivePage() {
                       "p-6 text-center text-xs text-muted-foreground",
                     )}
                   >
-                    No released drawings recorded on this project.
+                    No released deliverables recorded on this project.
                   </div>
                 ) : (
                   <div className={cx("divide-y divide-border")}>
@@ -764,7 +764,7 @@ export default function ArchivePage() {
             <p className={cx("text-xs text-muted-foreground")}>
               ADMIN-only exception: Record a settlement against Invoice #
               {settleInvoice.invoice_number || settleInvoice.id} without
-              reopening project construction operations.
+              reopening project work.
             </p>
 
             {settleError && (

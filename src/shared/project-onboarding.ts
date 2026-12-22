@@ -1,10 +1,10 @@
 export const PROJECT_STAGES = [
-  "Schematic Design",
-  "Design Development",
-  "Statutory & Permit Drawings",
-  "Tender Documentation & GFC",
-  "Site Execution & Supervision",
-  "Handover & Project Closeout",
+  "Discovery",
+  "Planning",
+  "In progress",
+  "Review",
+  "Delivery",
+  "Wrap-up",
 ] as const;
 
 export const MAX_PROJECT_STAGES = 40;

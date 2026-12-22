@@ -117,7 +117,7 @@ export function ClientProjects() {
           <p>
             {projects.length
               ? "Choose a project to see the latest plans, photos and decisions."
-              : "Projects shared with you by Merveille Designs will appear here."}
+              : "Projects shared with you will appear here."}
           </p>
         </div>
         <Link href="/archive">

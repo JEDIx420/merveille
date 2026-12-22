@@ -25,6 +25,11 @@ import {
 } from "@/components/ui";
 import { formatBusinessDate } from "@/shared/config";
 import { ManualWhatsAppShare } from "@/components/manual-whatsapp-share";
+// Keep persisted category codes stable for the review and release workflow.
+const workstreams: Record<string, string> = {
+  ARCHITECTURAL: "Design", STRUCTURAL: "Engineering", MEP: "Operations",
+  LANDSCAPE: "Strategy", INTERIOR: "Content", CIVIL: "General",
+};
 const disciplines = [
   "ARCHITECTURAL",
   "STRUCTURAL",
@@ -267,7 +272,7 @@ export default function Drawings({
   return (
     <div className={`${ui.page} ${styles.register}`}>
       <PageHeader
-        title="Drawings"
+        title="Deliverables"
         actions={
           author && (
             <Button
@@ -277,12 +282,12 @@ export default function Drawings({
                 setModal("drawing");
               }}
             >
-              Add drawing
+              Add deliverable
             </Button>
           )
         }
       />
-      {author && <p className="text-muted">Open a drawing and choose Add revision to upload a file. For a new drawing, save its name and number first.</p>}
+      {author && <p className="text-muted">Open a deliverable and choose Add revision to upload a file. For a new deliverable, save its name and number first.</p>}
       {error && !selected && !modal && (
         <ErrorState message={error} retry={() => load()} />
       )}
@@ -293,7 +298,7 @@ export default function Drawings({
         />
       )}
       {opening && !selected && (
-        <LoadingState label="Opening drawing revision…" />
+        <LoadingState label="Opening deliverable revision…" />
       )}
       {notice && !selected && (
         <p role="status" className={cx("status-note")}>
@@ -302,20 +307,20 @@ export default function Drawings({
       )}
       <div className={styles.filters}>
         <label>
-          Discipline
+          Workstream
           <StudioSelect
             value={discipline}
             onChange={(e) => setDiscipline(e.target.value)}
           >
-            <option value="ALL">All disciplines</option>
+            <option value="ALL">All workstreams</option>
             {disciplines.map((d) => (
               <option key={d} value={d}>
-                {d.toLowerCase()}
+                {workstreams[d]}
               </option>
             ))}
           </StudioSelect>
         </label>
-        <div className={studio.tabs} aria-label="Drawing view">
+        <div className={studio.tabs} aria-label="Deliverable view">
           <button
             aria-pressed={registerView === "CARDS"}
             onClick={() => setRegisterView("CARDS")}
@@ -333,13 +338,13 @@ export default function Drawings({
         </div>
       </div>
       {loading ? (
-        <LoadingState label="Loading drawing register…" variant="cards" />
+        <LoadingState label="Loading deliverable register…" variant="cards" />
       ) : drawings.length && registerView === "CARDS" ? (
         <div className={studio.drawingGrid}>
           {drawings.map((d) => (
             <button
               key={d.id}
-              aria-label={`Open drawing ${d.title}`}
+              aria-label={`Open deliverable ${d.title}`}
               className={studio.drawingCard}
               onClick={() => {
                 setNotice("");
@@ -368,7 +373,7 @@ export default function Drawings({
               </div>
               <div className={studio.drawingCaption}>
                 <small>
-                  {d.drawing_number} · {d.discipline.toLowerCase()}
+                  {d.drawing_number} · {workstreams[d.discipline]}
                 </small>
                 <strong>{d.title}</strong>
                 <span>
@@ -389,8 +394,8 @@ export default function Drawings({
           <table className={ui.table}>
             <thead>
               <tr>
-                <th>Drawing</th>
-                <th>Discipline</th>
+                <th>Deliverable</th>
+                <th>Workstream</th>
                 <th>Current release</th>
                 <th>Last released</th>
                 <th>Details</th>
@@ -403,7 +408,7 @@ export default function Drawings({
                     <strong>{d.title}</strong>
                     <small>{d.drawing_number}</small>
                   </td>
-                  <td>{d.discipline.toLowerCase()}</td>
+                  <td>{workstreams[d.discipline]}</td>
                   <td>
                     {d.is_withdrawn ? (
                       <Badge>WITHDRAWN</Badge>
@@ -424,7 +429,7 @@ export default function Drawings({
                         openDrawing(d.id);
                       }}
                     >
-                      Open drawing
+                      Open deliverable
                     </Button>
                   </td>
                 </tr>
@@ -436,12 +441,12 @@ export default function Drawings({
         !error && (
           <div className={ui.panel}>
             <EmptyState
-              title="No drawings in this view"
+              title="No deliverables in this view"
               description={
                 author
-                  ? "Add a drawing to start its revision and review history."
+                  ? "Add a deliverable to start its revision and review history."
                   : consultant
-                    ? "Released drawings and revisions assigned to you for review will appear here."
+                    ? "Released deliverables and revisions assigned to you for review will appear here."
                     : "Plans appear here once your project manager releases them."
               }
             />
@@ -450,7 +455,7 @@ export default function Drawings({
       )}
       {selected && (
         <Dialog
-          title={drawing?.title || "Drawing details"}
+          title={drawing?.title || "Deliverable details"}
           onClose={closeSheet}
         >
           <div className={styles.revision}>
@@ -503,7 +508,7 @@ export default function Drawings({
           ) : !version ? (
             <EmptyState
               title="No revisions yet"
-              description="Choose Add revision to upload a drawing and select its reviewers."
+              description="Choose Add revision to upload a deliverable and select its reviewers."
             />
           ) : (
             <SheetViewer
@@ -520,7 +525,7 @@ export default function Drawings({
               {version.submission_note && <p>{version.submission_note}</p>}
               {version.status === "SUPERSEDED" && (
                 <p className={cx("status-note")}>
-                  Previous release — use the current drawing for ongoing work.
+                  Previous release — use the current deliverable for ongoing work.
                 </p>
               )}
               {version.status === "WITHDRAWN" && (
@@ -588,7 +593,7 @@ export default function Drawings({
                             expectedCurrentVersionId:
                               drawing?.current_released_version_id ?? null,
                           },
-                          "Drawing revision released to the client.",
+                          "Deliverable revision released to the client.",
                         );
                     }}
                   >
@@ -611,7 +616,7 @@ export default function Drawings({
                             expectedCurrentVersionId: version.id,
                             reason,
                           },
-                          "Current drawing withdrawn.",
+                          "Current deliverable withdrawn.",
                         );
                     }}
                   >
@@ -644,7 +649,7 @@ export default function Drawings({
         <Dialog
           title={
             modal === "drawing"
-              ? "Add drawing"
+              ? "Add deliverable"
               : modal === "revision"
                 ? "Add revision"
                 : `Review revision ${version?.version_label}`
@@ -668,7 +673,7 @@ export default function Drawings({
                     title: form.title,
                     discipline: form.discipline,
                   },
-                  "Drawing added.",
+                  "Deliverable added.",
                 );
               if (modal === "revision")
                 mutate(
@@ -697,7 +702,7 @@ export default function Drawings({
             {error && <ErrorState message={error} />}{" "}
             {modal === "drawing" ? (
               <>
-                <Field label="Drawing number">
+                <Field label="Deliverable number">
                   <input
                     required
                     value={form.number}
@@ -711,13 +716,13 @@ export default function Drawings({
                     onChange={(e) => field("title", e.target.value)}
                   />
                 </Field>
-                <Field label="Discipline">
+                <Field label="Workstream">
                   <StudioSelect
                     value={form.discipline}
                     onChange={(e) => field("discipline", e.target.value)}
                   >
                     {disciplines.map((d) => (
-                      <option key={d}>{d}</option>
+                      <option key={d} value={d}>{workstreams[d]}</option>
                     ))}
                   </StudioSelect>
                 </Field>

@@ -134,7 +134,7 @@ async function run(engine, device) {
       await login.tap();
       await button(page, "Open navigation").tap();
       assert.equal(page.url(), baseURL + path);
-      await page.getByText(/^Studio · \d+\.\d+\.\d+\.\d+$/).waitFor();
+      await page.getByText(/^.+ · \d+\.\d+\.\d+\.\d+$/).waitFor();
       await link(page, "Sign out").tap();
       await link(page, "Continue securely").waitFor();
       assert.equal(page.url(), baseURL + "/login");

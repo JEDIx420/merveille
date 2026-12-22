@@ -1,13 +1,15 @@
 /**
- * Merveille Designs central brand, locale, currency and runtime configuration.
+ * Workspace brand, locale, currency and runtime configuration.
  */
 
+import brand from "../../brand/identity.json";
+
 export const BRAND_CONFIG = {
-  companyName: "Merveille Designs",
-  portalTitle: "Merveille Designs Portal",
-  descriptor: "Consultancy and Interiors",
-  logoPath: "/merveille-designs-logo.png",
-  profileLogoPath: "/merveille-designs-profile.png",
+  companyName: brand.name,
+  portalTitle: brand.name + " | Project workspace",
+  descriptor: brand.description,
+  logoPath: "/app/symbol.svg",
+  profileLogoPath: "/app/mark-192.png",
   faviconPath: "/favicon.png",
   currency: {
     code: "INR",
@@ -17,7 +19,7 @@ export const BRAND_CONFIG = {
     minorUnitRatio: 100,
   },
   timezone: "Asia/Kolkata",
-  supportEmail: "support@merveilledesigns.com",
+  canvas: brand.canvas,
 } as const;
 
 /**

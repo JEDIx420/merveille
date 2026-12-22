@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "product": "Merveille Designs",
+  "product": "Plylane",
   "kind": "active-free-tier-next-phase-plan",
   "recordedDate": "2026-11-27",
-  "applicationBranch": "implement/merveille-portal",
+  "applicationBranch": "codex/white-label",
   "auditedSourceCommit": "7b8966f0921bedb58f9429546a0729fd78dcb2ae",
   "entryPoint": "docs/next-phase/README.md",
   "acceptanceFile": "docs/next-phase/06-verification-and-rollout.md",
@@ -12,7 +12,14 @@
     "docs/remediation/manifest.json",
     "docs/implementation/manifest.json"
   ],
-  "status": "Company and staging web and jobs Workers run Studio 2026.12.22.1. Preview URLs stay disabled. Both installations use manual invitation links. Physical-device and multi-person acceptance remain open.",
+  "status": "Independent white-label staging release. The company fork remains separate. Multi-tenant rollout and real-device UAT remain open.",
+  "whiteLabel": {
+    "release": "2026.12.22.2",
+    "basedOn": "217a757",
+    "evidence": "docs/next-phase/evidence/white-label.md",
+    "organizationMode": "single",
+    "automaticMail": false
+  },
   "studioInvitationMail": {
     "date": "2026-12-22",
     "branch": "codex/studio-workspace",

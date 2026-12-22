@@ -137,7 +137,7 @@ export function AccountingForms({
         if (!participants.some((p) => p.id === value("userId")))
           throw new Error("Choose a consultant assigned to this project.");
         if (!value("reference").trim() || !value("discipline").trim())
-          throw new Error("Enter a bill reference and a discipline.");
+          throw new Error("Enter a bill reference and a workstream.");
         path = "consultants";
         payload = {
           action: "SUBMIT",
@@ -303,7 +303,7 @@ export function AccountingForms({
                   <StudioSelect
                     required
                     editable
-                    placeholder="e.g. Site travel"
+                    placeholder="e.g. Travel"
                     value={value("category")}
                     onChange={(e) => set("category", e.target.value)}
                   >
@@ -352,7 +352,7 @@ export function AccountingForms({
                     onChange={(e) => set("reference", e.target.value)}
                   />
                 </Field>
-                <Field label="Discipline">
+                <Field label="Workstream">
                   <input
                     required
                     value={value("discipline")}

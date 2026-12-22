@@ -6,7 +6,7 @@ export async function middleware(request: NextRequest) {
   if (directDelivery && commercialRoute(path)) {
     const project = path.match(/^\/projects\/([^/]+)\/finance/);
     const retired = path.startsWith("/api/")
-      ? NextResponse.json({ error: "This feature is retired in Studio." }, { status: 410 })
+      ? NextResponse.json({ error: "This feature is retired in this workspace." }, { status: 410 })
       : NextResponse.redirect(new URL(project ? "/projects/" + project[1] + "/overview" : "/overview", request.url));
     retired.headers.set("Cache-Control", "private, no-store");
     return retired;
@@ -32,6 +32,6 @@ export async function middleware(request: NextRequest) {
 }
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|fonts/|merveille-designs-logo.png|merveille-designs-profile.png|favicon.png).*)",
+    "/((?!_next/static|_next/image|fonts/|app/symbol.svg|favicon.png).*)",
   ],
 };

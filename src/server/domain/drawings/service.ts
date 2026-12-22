@@ -74,7 +74,7 @@ export async function createDrawing(
     !hasCapability(actor, "MANAGER", input.projectId)
   ) {
     throw new AuthorizationError(
-      "Only architectural practice members can create drawing records.",
+      "Only team members can create deliverables.",
       "FORBIDDEN",
     );
   }

@@ -634,7 +634,7 @@ export async function startTask(
     if (snag && snag.is_charged_work) {
       if (!snag.change_request_id) {
         throw new AuthorizationError(
-          "Charged snag remediation requires an authorized change request before starting work",
+          "Charged issue resolution requires an authorized change request before starting work",
           "CHANGE_REQUEST_REQUIRED",
         );
       }
@@ -650,7 +650,7 @@ export async function startTask(
           cr.status !== "COMPLETED")
       ) {
         throw new AuthorizationError(
-          "Charged snag remediation work remains blocked until change request is authorized and paid",
+          "Charged issue resolution work remains blocked until change request is authorized and paid",
           "CHANGE_REQUEST_NOT_AUTHORIZED",
         );
       }

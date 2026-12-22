@@ -83,7 +83,7 @@ async function updatePolicy(env: AdmissionEnv, orgId: string, idp: string) {
       headers,
       body: JSON.stringify({
         ...settings,
-        name: "Merveille invited accounts", decision: "allow",
+        name: "Workspace invited accounts", decision: "allow",
         include: emails.map(({email}) => ({email: {email}})),
         require: google ? (current.result.require ?? []) : [
           ...(current.result?.require || []).filter((rule: Record<string, unknown>) => !rule.login_method),

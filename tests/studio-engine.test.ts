@@ -114,7 +114,7 @@ describe("deterministic studio engine", () => {
   it("reuses existing private task records and creates their checklists atomically", async () => {
     const t = await createPersonalTask(
       staff,
-      { title: "Site review", template: "Site visit" },
+      { title: "Site review", template: "Follow-up" },
       db,
     );
     expect(
@@ -145,7 +145,7 @@ describe("deterministic studio engine", () => {
       {
         projectId: project,
         title: "Drawing review",
-        template: "Drawing coordination",
+        template: "Review cycle",
       },
       db,
     );

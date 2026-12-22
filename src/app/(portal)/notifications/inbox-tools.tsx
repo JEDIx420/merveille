@@ -3,7 +3,7 @@ import { Check, ListFilter, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { StudioSelect } from "@/components/workspace/view-controls";
 import type { InboxNotification } from "@/shared/inbox";
-import { Pavilion } from "../overview/pavilion";
+import { FlowArt } from "../overview/flow-art";
 import styles from "./inbox.module.css";
 
 export const labels = {
@@ -266,7 +266,7 @@ export function ClearDesk() {
   );
 }
 
-// An architectural print peeking out of an envelope on small screens.
+// An abstract print peeking out of an envelope on small screens.
 export function StudioPost() {
   return (
     <svg
@@ -294,7 +294,7 @@ export function StudioPost() {
             <rect width="160" height="112" rx="8" fill="#fff9e9" />
             <g clipPath="url(#studio-print)" stroke="none">
               <rect x="8" y="8" width="144" height="78" fill="#c9e6f0" />
-              <Pavilion postcard />
+              <FlowArt postcard />
             </g>
           </g>
         </g>

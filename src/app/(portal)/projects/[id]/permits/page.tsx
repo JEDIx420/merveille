@@ -80,8 +80,8 @@ export default function PermitsPage() {
     setStatusText(obs?.observed_status_text || "");
     setCheckedDate(obs?.last_checked_date || businessDateISO());
     setDecisionDate(obs?.decision_date || "");
-    setSourceDesc(obs?.source_description || "Staff manual check on K-SMART portal");
-    setRefUrl(obs ? obs.reference_url || "" : "https://ksmart.kerala.gov.in");
+    setSourceDesc(obs?.source_description || "Manual review of the source document");
+    setRefUrl(obs ? obs.reference_url || "" : "");
     setStaffNotes(obs?.staff_notes || "");
     setShowAddObsModal(true);
   }
@@ -113,9 +113,9 @@ export default function PermitsPage() {
   );
   const [decisionDate, setDecisionDate] = useState("");
   const [sourceDesc, setSourceDesc] = useState(
-    "Staff manual check on K-SMART portal",
+    "Manual review of the source document",
   );
-  const [refUrl, setRefUrl] = useState("https://ksmart.kerala.gov.in");
+  const [refUrl, setRefUrl] = useState("");
   const [staffNotes, setStaffNotes] = useState("");
 
   const fetchPermits = async () => {
@@ -124,7 +124,7 @@ export default function PermitsPage() {
       const res = await fetch(`/api/projects/${projectId}/permits`);
       if (!res.ok) {
         const data = (await readResponse(res)) as any;
-        throw new Error(data.error || "Failed to load permit records");
+        throw new Error(data.error || "Failed to load approval records");
       }
       const data = (await readResponse(res)) as any;
       setMilestones(data.permits || []);
@@ -224,7 +224,7 @@ export default function PermitsPage() {
   if (loading) {
     return (
       <div className={cx(["portal-container", layout.block1].join(" "))}>
-        <LoadingState label="Loading K-SMART permit records…" variant="list" />
+        <LoadingState label="Loading external approvals…" variant="list" />
       </div>
     );
   }
@@ -240,21 +240,17 @@ export default function PermitsPage() {
           ← Back to Project Overview
         </a>
         <h1 className={cx(["text-display", layout.block5].join(" "))}>
-          K-SMART Permit Records
+          External approvals
         </h1>
         <p className={cx(["text-muted", layout.block6].join(" "))}>
-          Sanction and completion permit observations recorded manually by the
-          architectural team.
+          Track initial and final decisions from external reviewers.
         </p>
       </div>
 
       {/* Disclaimers & Truthful Boundary Statement */}
       <div className={cx(layout.block7)}>
         <p className={cx(layout.block8)}>
-          ℹ️ <strong>Practice Tracking Boundary:</strong> Merveille Designs
-          tracks observations manually from K-SMART submissions and documents.
-          The portal does not query, scrape, or integrate with government
-          servers, nor does it certify the legal validity of permits.
+          <strong>Manual records.</strong> Your team records external decisions here. Entries do not grant approval or update the original source.
         </p>
       </div>
 
@@ -265,8 +261,8 @@ export default function PermitsPage() {
         {milestones.map((milestone) => {
           const isSanction = milestone.milestoneType === "SANCTION";
           const title = isSanction
-            ? "Sanction Permit (Building Permit)"
-            : "Completion Certificate & Occupancy";
+            ? "Initial approval"
+            : "Final approval";
           const isInternal = Boolean(milestone.observations);
 
           return (
@@ -329,7 +325,7 @@ export default function PermitsPage() {
                             rel="noopener noreferrer"
                             className={cx(layout.block24)}
                           >
-                            Open K-SMART Portal Reference ↗
+                            Open original source ↗
                           </a>
                         </p>
                       )}
@@ -359,7 +355,7 @@ export default function PermitsPage() {
                       <p
                         className={cx(["text-muted", layout.block31].join(" "))}
                       >
-                        No published permit observations recorded yet.
+                        No published approval observations recorded yet.
                       </p>
                     </div>
                   )}
@@ -504,7 +500,7 @@ export default function PermitsPage() {
       {/* Record Observation Modal */}
       {showAddObsModal && (
         <Dialog
-          title={editing ? "Edit permit entry" : "Record K-SMART Status Observation"}
+          title={editing ? "Edit approval entry" : "Record a decision"}
           onClose={() => { if (!busy) setShowAddObsModal(false); }}
         >
           <div className={cx(layout.block48)}>
@@ -519,7 +515,7 @@ export default function PermitsPage() {
                   required
                   value={statusText}
                   onChange={(e) => setStatusText(e.target.value)}
-                  placeholder="e.g. Scrutiny in progress / Sanction Order Issued"
+                  placeholder="e.g. In review or approved"
                   className={cx(layout.block52)}
                   id="statusText"
                 />

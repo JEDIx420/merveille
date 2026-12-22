@@ -1,20 +1,23 @@
+import type { CSSProperties } from "react";
+import brand from "../../brand/identity.json";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { BRAND_CONFIG } from "@/shared/config";
 import { launchGuard } from "./launch-guard";
 import { ExperienceProvider } from "@/components/experience/provider";
 import { StudioAppProvider } from "@/components/studio-app";
 import { SessionProvider } from "@/components/session";
 export const metadata: Metadata = {
-  title: "Merveille Designs | Project workspace",
-  description: "Merveille Designs architectural project and client portal",
+  title: BRAND_CONFIG.portalTitle,
+  description: BRAND_CONFIG.descriptor,
   icons: { icon: "/favicon.png" },
-  appleWebApp: { capable: true, title: "Merveille", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: BRAND_CONFIG.companyName, statusBarStyle: "default" },
 };
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#19191b",
+  themeColor: BRAND_CONFIG.canvas,
 };
 export default function RootLayout({
   children,
@@ -22,7 +25,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" data-theme="dark" suppressHydrationWarning>
+    <html lang="en" data-theme="dark" suppressHydrationWarning style={{
+      "--brand-canvas": brand.canvas, "--brand-primary": brand.primary,
+      "--brand-secondary": brand.secondary, "--brand-ink": brand.ink,
+    } as CSSProperties}>
       <head>
         {/* The iOS installer can request this outside Safari's Access session. */}
         <link rel="apple-touch-icon" referrerPolicy="no-referrer" type="image/png" sizes="180x180"

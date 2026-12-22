@@ -1,21 +1,42 @@
 {
   "id": "/",
-  "name": "Merveille Studio",
-  "short_name": "Merveille",
-  "description": "Your Merveille Designs projects, tasks and updates.",
+  "name": "Plylane",
+  "short_name": "Plylane",
+  "description": "A shared workspace for projects, tasks and team updates.",
   "lang": "en",
   "start_url": "/overview",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#19191b",
-  "theme_color": "#19191b",
+  "background_color": "#17191f",
+  "theme_color": "#17191f",
   "icons": [
-    { "src": "/app/mark-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/app/mark-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/app/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "/app/mark-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/app/mark-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/app/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ],
   "shortcuts": [
-    { "name": "Projects", "url": "/projects" },
-    { "name": "Inbox", "url": "/notifications" }
+    {
+      "name": "Projects",
+      "url": "/projects"
+    },
+    {
+      "name": "Inbox",
+      "url": "/notifications"
+    }
   ]
 }

@@ -19,7 +19,7 @@ export function ManualWhatsAppShare({
     return null; // Only offered on client-released drawings and manager-published updates
   }
 
-  const origin = typeof window !== "undefined" ? window.location.origin : "https://portal.merveilledesigns.com";
+  const origin = typeof window !== "undefined" ? window.location.origin : "https://workspace.invalid";
   const messageText = buildPreparedWhatsAppMessage({ ...input, appOrigin: origin });
 
   async function handleCopy() {

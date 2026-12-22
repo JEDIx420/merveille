@@ -12,10 +12,10 @@ import {
   Download,
   FileText,
   Images,
-  Landmark,
+  ClipboardCheck,
   MapPin,
   Palette,
-  Ruler,
+  Workflow,
   Scan,
   Wrench,
 } from "lucide-react";
@@ -84,11 +84,11 @@ function Permits({ base }: { base: string }) {
   const shared = value?.permits?.filter((p) => p.hasPublishedRecord) ?? [];
   return (
     <section className={styles.section}>
-      <h2>Permit records</h2>
+      <h2>Approval records</h2>
       {error ? (
-        <ErrorState message="Permit records could not load." retry={retry} />
+        <ErrorState message="Approval records could not load." retry={retry} />
       ) : !value ? (
-        <LoadingState label="Loading permits…" />
+        <LoadingState label="Loading approvals…" />
       ) : shared.length ? (
         <>
           {shared.map((p) => (
@@ -97,12 +97,12 @@ function Permits({ base }: { base: string }) {
               href={base + "/permits"}
               className={styles.row}
             >
-              <Landmark size={18} />
+              <ClipboardCheck size={18} />
               <span>
                 <strong>
                   {p.milestoneType === "SANCTION"
-                    ? "Building permit"
-                    : "Completion certificate"}
+                    ? "Initial approval"
+                    : "Final approval"}
                 </strong>
                 <small>
                   {p.statusText}
@@ -119,7 +119,7 @@ function Permits({ base }: { base: string }) {
         </>
       ) : (
         <p className={styles.hint}>
-          Your team will share permit updates here when available.
+          Your team will share approval updates here when available.
         </p>
       )}
     </section>
@@ -153,7 +153,7 @@ function PhotoJournal({ photos }: { photos: Photo[] }) {
   return (
     <section className={styles.section}>
       <div className={styles.split}>
-        <h2>Site photos</h2>
+        <h2>Project photos</h2>
         <button onClick={() => setActive(0)}>
           <Images size={16} />
           View all ({photos.length})
@@ -175,7 +175,7 @@ function PhotoJournal({ photos }: { photos: Photo[] }) {
         ))}
       </div>
       {photo && active !== null && (
-        <Dialog title="Site photos" onClose={() => setActive(null)}>
+        <Dialog title="Project photos" onClose={() => setActive(null)}>
           <div
             className={styles.viewer}
             onKeyDown={(e) => {
@@ -360,7 +360,7 @@ export function ClientOverview({ projectId }: { projectId: string }) {
     ...(pending?.materialSelections || []).map((m) => ({
       href: "selections?item=" + encodeURIComponent(m.id),
       title: m.title,
-      action: "Choose a material",
+      action: "Choose an option",
       text: [
         m.optionsCount === 1 ? "1 option" : m.optionsCount + " options",
         m.dueDate ? "By " + date(m.dueDate) : "",
@@ -376,7 +376,7 @@ export function ClientOverview({ projectId }: { projectId: string }) {
       text: directDelivery ? "Review the requested scope" :
         `Revision ${m.versionNumber} · ${m.currency && m.currency !== "INR" ? m.currency + " " + (m.costMinor / 100).toFixed(2) : formatRupees(m.costMinor)}` +
         (m.timelineImpactDays ? ` · ${m.timelineImpactDays} days` : ""),
-      Icon: Ruler,
+      Icon: Workflow,
     })),
     ...(!directDelivery && pending?.quotations || []).map((m) => ({
       href: "finance?quote=" + encodeURIComponent(m.id),
@@ -478,9 +478,9 @@ export function ClientOverview({ projectId }: { projectId: string }) {
           <PhotoJournal photos={photos} />
           <section className={styles.section}>
             <div className={styles.split}>
-              <h2>Released drawings</h2>
+              <h2>Released deliverables</h2>
               <Link href={base + "/drawings"}>
-                Drawing register <ArrowRight size={14} />
+                Deliverable register <ArrowRight size={14} />
               </Link>
             </div>
             {drawings.slice(0, 4).map((d) => (
@@ -530,10 +530,10 @@ export function ClientOverview({ projectId }: { projectId: string }) {
             <h2>Project library</h2>
             {(
               [
-                ["selections", "Materials & references", Palette],
+                ["selections", "Selections & references", Palette],
                 ["documents", "Shared documents", FileText],
-                ["changes", "Additional work", Ruler],
-                ["snags", "Site issues", Wrench],
+                ["changes", "Additional work", Workflow],
+                ["snags", "Issues", Wrench],
               ] as const
             ).map(([slug, label, Icon]) => (
               <Link key={slug} href={base + "/" + slug} className={styles.row}>

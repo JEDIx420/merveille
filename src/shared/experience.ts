@@ -11,7 +11,7 @@ export const CELEBRATIONS = {
     task_completed: { label: 'Task completed', effect: 'check' },
     receipt_confirmed: { label: 'Payment confirmed', effect: 'sparkles' },
     invoice_settled: { label: 'Invoice fully paid', effect: 'confetti' },
-    drawing_released: { label: 'New drawing released', effect: 'sheet' },
+    drawing_released: { label: 'New deliverable released', effect: 'sheet' },
     quote_accepted: { label: 'Quotation accepted', effect: 'seal' },
     estimate_accepted: { label: 'Additional estimate accepted', effect: 'seal' },
 } as const;

@@ -177,7 +177,7 @@ export function ProjectUpload({
         onClick={() => chooser.current?.click()}
       >
         <Upload size={16} aria-hidden />
-        {drawing ? "Upload drawing" : "Upload permit or certificate"}
+        {drawing ? "Upload deliverable" : "Upload approval record"}
       </Button>
       <p className={ui.meta} style={{ marginTop: 6 }}>
         {drawing

@@ -36,7 +36,7 @@ export async function createProjectDraft(
     site.length > 250
   )
     throw new AuthorizationError(
-      "Choose a valid stage and site.",
+      "Choose a valid stage and location.",
       "INVALID_INPUT",
     );
   const fingerprint = JSON.stringify({
@@ -63,7 +63,7 @@ export async function createProjectDraft(
   const prior = await replay();
   if (prior) return { projectId: prior, status: "DRAFT", replayed: true };
   const id = crypto.randomUUID(),
-    code = `MD-${id.slice(0, 8).toUpperCase()}`,
+    code = `PRJ-${id.slice(0, 8).toUpperCase()}`,
     now = Date.now();
   const plan = [
     FinanceService.activeGuard(db, actor),

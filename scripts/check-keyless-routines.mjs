@@ -66,7 +66,7 @@ try {
   await manager.getByRole("heading", { name: "My routines", exact: true }).waitFor();
   check("Routines introduce private task creation without setup jargon", await manager.getByText(/up to three private tasks/).isVisible() && !(await manager.getByText(/AI key|Testing previews/).count()));
   await manager.getByRole("button", { name: "New routine", exact: true }).click();
-  await manager.getByRole("button", { name: /^Weekly site review/ }).click();
+  await manager.getByRole("button", { name: /^Weekly team review/ }).click();
   let dialog = manager.getByRole("dialog", { name: "New routine", exact: true });
   await dialog.getByLabel("Routine name", { exact: true }).fill(routineName);
   await dialog.getByLabel("Task title", { exact: true }).fill(taskTitle);
@@ -155,23 +155,23 @@ try {
   check("Duplicate starts a separate draft without writing or replacing the source", await dialog.getByLabel("Routine name", {exact:true}).inputValue() === "Copy of " + routineName && (await savedRules()).data.rules.length===1);
   await dialog.getByRole("button", {name:"Close dialog"}).click();
   await manager.goto(base+"/automations");
-  await manager.getByRole("button",{name: "Studio examples",exact:true}).click();
-  for (const [name, task] of [["Courtyard House","Check daylight in the adjoining rooms"],["Studio Interiors","Compare timber and stone samples"],["Site Handover","Collect the released drawing register"]]) {
+  await manager.getByRole("button",{name: "Team examples",exact:true}).click();
+  for (const [name, task] of [["Product launch","Share the release notes"],["Marketing campaign","Define an audience and a goal"],["Client handoff","Share the handoff checklist"]]) {
     await manager.getByRole("button", {name:new RegExp("^"+name)}).click();
     check(name+" displays three private tasks in its template", await manager.getByText(task,{exact:true}).isVisible() && await manager.getByRole("region",{name:"Private task templates"}).getByRole("listitem").count()===3);
   }
   await manager.screenshot({path:out+"/dark-studio-examples.png",fullPage:true,animations:"disabled"});
   await manager.getByRole("button",{name:"Everyday tasks", exact:true}).click();
-  await manager.getByRole("button", { name:/Drawing package/ }).click();
-  check("Hub shows concrete editable tasks for the chosen template", await manager.getByText("Check dimensions against the site notes", {exact:true}).isVisible());
+  await manager.getByRole("button", { name:/Content review/ }).click();
+  check("Hub shows concrete editable tasks for the chosen template", await manager.getByText("Compare the draft with the brief", {exact:true}).isVisible());
   await manager.screenshot({path:out+"/dark-hub.png",fullPage:true,animations:"disabled"});
   await manager.getByRole("link",{name:"Use template"}).click();
   dialog = manager.getByRole("dialog", {name:"New routine"});
   await dialog.getByLabel("Task title", {exact:true}).first().waitFor();
-  check("Template handoff opens all three tasks in an editable builder", await dialog.getByLabel("Task title", {exact:true}).count() === 3 && await dialog.getByLabel("Routine name",{exact:true}).inputValue()==="Drawing package");
+  check("Template handoff opens all three tasks in an editable builder", await dialog.getByLabel("Task title", {exact:true}).count() === 3 && await dialog.getByLabel("Routine name",{exact:true}).inputValue()==="Content review");
   await manager.screenshot({path:out+"/dark-starter.png",fullPage:true,animations:"disabled"});
   await dialog.getByRole("button", {name:"Save routine",exact:true}).click();
-  const starterCard = manager.locator("article").filter({ has: manager.getByRole("heading", {name:"Drawing package",exact:true}) });
+  const starterCard = manager.locator("article").filter({ has: manager.getByRole("heading", {name:"Content review",exact:true}) });
   await starterCard.getByRole("button", {name:"Run now"}).click();
   dialog = manager.getByRole("dialog", {name:"Create private tasks now?"});
   check("Three private tasks appear before execution", await dialog.locator("ol li").count() === 3 && (await savedRules()).data.runs.length===1);
@@ -211,7 +211,7 @@ try {
   const after=await projectRules();
   check("Project test leaves rule versions and run history unchanged",JSON.stringify(before)===JSON.stringify(after));
   await manager.screenshot({path:out+"/dark-project-preview.png",animations:"disabled"});
-  await chooseOption(dialog.getByLabel("Only tasks with label",{exact:true}), "Site visit");
+  await chooseOption(dialog.getByLabel("Only tasks with label",{exact:true}), "Follow-up");
   check("Editing the criteria clears the previous preview", await dialog.getByRole("status").getByText("Resolve courtyard dimensions",{exact:true}).count()===0);
   await dialog.getByRole("button",{name:"Test rule",exact:true}).click();
   await dialog.getByRole("status").getByText("No matching work",{exact:true}).waitFor();

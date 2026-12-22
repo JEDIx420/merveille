@@ -105,7 +105,7 @@ export default function SelectionsPage() {
       const res = await fetch(`/api/projects/${projectId}/materials`);
       if (!res.ok) {
         const err = (await readResponse(res)) as any;
-        throw new Error(err.error || "Failed to load materials and selections");
+        throw new Error(err.error || "Failed to load selections");
       }
       const data = (await readResponse(res)) as any;
       setReferences(data.references || []);
@@ -296,11 +296,11 @@ export default function SelectionsPage() {
             Client Collaboration
           </span>
           <h1 className={cx("text-3xl font-serif text-stone-900 mt-1")}>
-            Materials & references
+            Selections & references
           </h1>
           <p className={cx("text-sm text-stone-600 mt-1")}>
             Share inspiration or suggest a preference. Only the main client can
-            confirm a material choice.
+            confirm a choice.
           </p>
         </div>
         <div className={cx("flex gap-3 mt-4 md:mt-0")}>
@@ -345,7 +345,7 @@ export default function SelectionsPage() {
             }`,
           )}
         >
-          Material Selections ({selectionItems.length})
+          Selections ({selectionItems.length})
         </button>
         <button
           data-tour="materials-library"
@@ -373,7 +373,7 @@ export default function SelectionsPage() {
       )}
 
       {review.missing && !error && (
-        <p role="status">This material request is no longer available.</p>
+        <p role="status">This option request is no longer available.</p>
       )}
       {loading ? (
         <LoadingState
@@ -385,7 +385,7 @@ export default function SelectionsPage() {
         <div className={cx("space-y-6")}>
           {review.expand && (
             <button className="btn-secondary" onClick={review.expand}>
-              Show all materials ({selectionItems.length})
+              Show all selections ({selectionItems.length})
             </button>
           )}
           {selectionItems.length === 0 ? (
@@ -394,7 +394,7 @@ export default function SelectionsPage() {
                 "p-12 text-center border border-dashed border-stone-300 text-stone-500",
               )}
             >
-              No material selection decisions currently requested for this
+              No selection decisions currently requested for this
               project.
             </div>
           ) : (
@@ -506,7 +506,7 @@ export default function SelectionsPage() {
                                   "px-3 py-1.5 text-xs font-sans bg-stone-900 hover:bg-stone-800 text-white",
                                 )}
                               >
-                                Choose a material
+                                Choose an option
                               </button>
                             </PermissionGate>
                           </ProjectMutation>
@@ -714,7 +714,7 @@ export default function SelectionsPage() {
                   className={cx(
                     "w-full px-3 py-2 border border-stone-300 text-sm focus:outline-none focus:border-stone-900",
                   )}
-                  placeholder="e.g. Scandi Fluted Oak Feature Wall"
+                  placeholder="e.g. Campaign style guide"
                   id="refCaption"
                 />
               </div>
@@ -735,7 +735,7 @@ export default function SelectionsPage() {
                   className={cx(
                     "w-full px-3 py-2 border border-stone-300 text-sm focus:outline-none focus:border-stone-900",
                   )}
-                  placeholder="e.g. Living Room, Dining, Master Suite"
+                  placeholder="e.g. Email, website, social media"
                   id="refRoomArea"
                 />
               </div>
@@ -792,7 +792,7 @@ export default function SelectionsPage() {
       {/* Request Selection Modal (Staff framed) */}
       {showCreateItemModal && (
         <Dialog
-          title="Frame Material Selection Decision"
+          title="Frame Selection Decision"
           onClose={() => setShowCreateItemModal(false)}
         >
           <div
@@ -801,7 +801,7 @@ export default function SelectionsPage() {
             )}
           >
             <h3 className={cx("text-lg font-serif text-stone-900 mb-4")}>
-              Frame Material Selection Decision
+              Frame Selection Decision
             </h3>
             <form
               onSubmit={handleCreateSelectionItem}
@@ -824,7 +824,7 @@ export default function SelectionsPage() {
                   className={cx(
                     "w-full px-3 py-2 border border-stone-300 text-sm",
                   )}
-                  placeholder="e.g. Master Bedroom Headboard Finish"
+                  placeholder="e.g. Homepage concept"
                   id="itemTitle"
                 />
               </div>
@@ -846,7 +846,7 @@ export default function SelectionsPage() {
                     className={cx(
                       "w-full px-3 py-2 border border-stone-300 text-sm",
                     )}
-                    placeholder="e.g. Master Bedroom"
+                    placeholder="e.g. Landing page"
                     id="itemLocation"
                   />
                 </div>
@@ -887,7 +887,7 @@ export default function SelectionsPage() {
                   className={cx(
                     "w-full px-3 py-2 border border-stone-300 text-sm",
                   )}
-                  placeholder="e.g. Please choose between upholstered fabric vs solid fluted wood finish."
+                  placeholder="e.g. Please choose a layout for the landing page."
                 />
               </div>
 
@@ -929,7 +929,7 @@ export default function SelectionsPage() {
                     className={cx(
                       "w-full px-3 py-1.5 border border-stone-300 text-sm",
                     )}
-                    placeholder="Option Label (e.g. Acoustic Suede Fabric)"
+                    placeholder="Option Label (e.g. Editorial)"
                   />
                   <input
                     type="text"
@@ -972,7 +972,7 @@ export default function SelectionsPage() {
                     className={cx(
                       "w-full px-3 py-1.5 border border-stone-300 text-sm",
                     )}
-                    placeholder="Option Label (e.g. Fluted Charcoal Wood)"
+                    placeholder="Option Label (e.g. Minimal)"
                   />
                   <input
                     type="text"
@@ -1091,7 +1091,7 @@ export default function SelectionsPage() {
                   className={cx(
                     "w-full px-3 py-2 border border-stone-300 text-sm",
                   )}
-                  placeholder="e.g. Representative preference: we feel the charcoal finish adds more depth..."
+                  placeholder="e.g. Representative preference: we feel the first concept looks clearer..."
                 />
               </div>
 
@@ -1214,7 +1214,7 @@ export default function SelectionsPage() {
                     "px-4 py-2 bg-emerald-800 text-white text-sm font-sans hover:bg-emerald-700",
                   )}
                 >
-                  Confirm material
+                  Confirm option
                 </button>
               </div>
             </form>

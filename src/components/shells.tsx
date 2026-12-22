@@ -7,7 +7,7 @@ import * as Popover from "@radix-ui/react-popover";
 import { StudioSelect } from "./workspace/view-controls";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  House,
+  LayoutDashboard,
   LogOut,
   PanelLeft,
   Trash2,
@@ -20,9 +20,9 @@ import {
   Inbox,
   Menu,
   X,
-  Building2,
+  ContactRound,
   CalendarRange,
-  DraftingCompass,
+  FileCheck2,
   Megaphone,
   Zap,
   ChevronDown,
@@ -30,7 +30,7 @@ import {
   MessageCircleQuestion,
   CircleCheck,
   Files,
-  HardHat,
+  CircleDot,
   SwatchBook,
   ScrollText,
   ListChecks,
@@ -67,11 +67,11 @@ const GuidePanel = dynamic(() => import("@/features/guides/guide-panel"), {
 const sectionIcons: Record<string, typeof Files> = {
   timeline: CalendarRange,
   progress: ChartNoAxesCombined,
-  drawings: DraftingCompass,
+  drawings: FileCheck2,
   updates: Megaphone,
   automations: Zap,
   tasks: ListTodo,
-  snags: HardHat,
+  snags: CircleDot,
   finance: Wallet,
   selections: SwatchBook,
   permits: ScrollText,
@@ -82,7 +82,7 @@ function Brand() {
   return (
     <>
       <img src={BRAND_CONFIG.logoPath} width={34} height={34} alt="" />
-      <strong>Merveille Designs</strong>
+      <strong>{BRAND_CONFIG.companyName}</strong>
     </>
   );
 }
@@ -91,7 +91,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
     <div className={styles.auth}>
       <header className={styles.authHeader}>
         <img src={BRAND_CONFIG.logoPath} width={34} height={34} alt="" />
-        <strong>Merveille Designs</strong>
+        <strong>{BRAND_CONFIG.companyName}</strong>
         <AppearanceControl />
       </header>
       <main className={styles.authBody}>{children}</main>
@@ -209,7 +209,7 @@ function Workspace({ children }: { children: React.ReactNode }) {
       <AuthShell>
         {issue === "connection" ? (
           <>
-            <h1>Couldn’t connect to Studio</h1>
+            <h1>Couldn’t connect to the workspace</h1>
             <p>Loading took longer than expected. Check your connection. We’ll try again when you’re back online.</p>
             <Button onClick={() => void refresh()}>Try loading again</Button>
           </>
@@ -246,10 +246,10 @@ function Workspace({ children }: { children: React.ReactNode }) {
       (m.roles || [m.projectRole]).includes("CONSULTANT"),
     );
 
-  type SidebarLink = [href: string, label: string, icon: typeof House];
+  type SidebarLink = [href: string, label: string, icon: typeof LayoutDashboard];
   const primary: SidebarLink[] = internal
     ? [
-        ["/overview", "Home", House],
+        ["/overview", "Home", LayoutDashboard],
         ["/notifications", "Inbox", Inbox],
         ["/waiting", "My Tasks", ListTodo],
         ["/projects", "Projects", FolderOpen],
@@ -275,7 +275,7 @@ function Workspace({ children }: { children: React.ReactNode }) {
   const tools: SidebarLink[] = [];
   if (internal) {
     if (principal.intakeAccess || admin || owner)
-      tools.push(["/enquiries", "Leads", Building2]);
+      tools.push(["/enquiries", "Leads", ContactRound]);
     tools.push(["/archive", "Archive", Archive]);
     if (owner) tools.push(["/performance", "Performance", ChartNoAxesCombined]);
     if (!directDelivery && (admin || owner)) tools.push(["/finance", "Commercial History", Wallet]);
@@ -402,7 +402,7 @@ function Workspace({ children }: { children: React.ReactNode }) {
               Help & guides
             </Link>
             <InstallStudio className={styles.installLink} />
-            <small className={styles.build}>Studio · {STUDIO_RELEASE}</small>
+            <small className={styles.build}>{BRAND_CONFIG.companyName} · {STUDIO_RELEASE}</small>
             <div className={styles.account}>
               <Link
                 href="/profile" prefetch={false}
@@ -435,11 +435,11 @@ function Workspace({ children }: { children: React.ReactNode }) {
               </button>
               <Link
                 className={styles.mobileBrand}
-                aria-label="Merveille Designs"
+                aria-label={BRAND_CONFIG.companyName}
                 href={internal ? "/overview" : "/projects"} prefetch={false}
               >
                 <img src={BRAND_CONFIG.logoPath} width={34} height={34} alt="" />
-                <span>Merveille</span>
+                <span>{BRAND_CONFIG.companyName}</span>
               </Link>
               <div className={styles.mobileActions}>
                 <AppearanceControl compact />
@@ -627,13 +627,13 @@ export function ProjectShell({
     !internal && roles.some((r) => r === "MAIN_CLIENT" || r === "CLIENT_REP");
   const sections = [
     ["overview", "Overview"],
-    ["drawings", "Drawings"],
+    ["drawings", "Deliverables"],
     ["updates", "Updates"],
     ["documents", "Documents"],
-    ["permits", "Permits"],
-    ["selections", clientView ? "Materials" : "Materials & references"],
+    ["permits", "Approvals"],
+    ["selections", clientView ? "Selections" : "Selections & references"],
     ["changes", "Changes"],
-    ["snags", "Site issues"],
+    ["snags", "Issues"],
   ];
   if (internal) sections.splice(1, 0, ["tasks", "Tasks"]);
   if (internal)

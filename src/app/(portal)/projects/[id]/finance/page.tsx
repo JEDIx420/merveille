@@ -414,7 +414,7 @@ export default function ProjectFinancePage() {
             Commercial history
           </h1>
           <p className={cx(["text-muted", layout.block6].join(" "))}>
-            Review quotations and recorded payments. Income and invoices are recorded in the studio’s external accounts.
+            Review quotations and recorded payments. Income and invoices are recorded in the team’s external accounts.
             {!archived && (admin || hasCapability(principal, "MANAGER", projectId)) &&
               " A team member with quotation permission can prepare a new version here. Each revision needs fresh client acceptance."}
           </p>
@@ -1022,7 +1022,7 @@ export default function ProjectFinancePage() {
                   required
                   value={invDesc}
                   onChange={(e) => setInvDesc(e.target.value)}
-                  placeholder="e.g. Architectural Phase 1 Milestone"
+                  placeholder="e.g. Project phase 1 Milestone"
                   className={cx(layout.block98)}
                   id="invDesc"
                 />

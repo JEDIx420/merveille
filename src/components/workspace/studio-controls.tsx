@@ -174,7 +174,7 @@ export function ProjectMark({ name, tone }: { name: string; tone?: CategoryColor
         stroke="currentColor"
         strokeWidth="1.5"
       >
-        <path d="M4 20V8l8-4 8 4v12H4Z M4 12l8-4 8 4 M12 8v12 M8 14v6 M16 14v6" />
+        <path d="M3 7l9-4 9 4-9 4-9-4ZM3 12l9 4 9-4M3 17l9 4 9-4" />
       </svg>
     </span>
   );

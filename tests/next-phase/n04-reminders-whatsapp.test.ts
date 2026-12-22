@@ -1,3 +1,4 @@
+import brand from "../../brand/identity.json";
 import { describe, it, expect, beforeEach } from "vitest";
 import { setupMigratedTestDb } from "../test-db";
 import { UserPrincipal } from "@/server/auth/principal";
@@ -116,10 +117,10 @@ describe("Stage N04: In-App Reminders and Manual WhatsApp Preparation (NAC-010, 
       appOrigin: "https://portal.merveilledesigns.com",
     });
 
-    expect(msg).toContain("Merveille Designs — Kowdiar Residence");
+    expect(msg).toContain(brand.name + " — Kowdiar Residence");
     expect(msg).toContain("Ground Floor Plan — Revision R2");
     expect(msg).toContain("Updated kitchen island dimensions.");
-    expect(msg).toContain("View drawing: https://portal.merveilledesigns.com/projects/prj_1/drawings?versionId=ver_2");
+    expect(msg).toContain("View deliverable: https://portal.merveilledesigns.com/projects/prj_1/drawings?versionId=ver_2");
 
     // Confirm zero whatsapp_messages rows exist
     const waMsgs = await db.prepare(`SELECT COUNT(*) as cnt FROM whatsapp_messages`).first<{ cnt: number }>();

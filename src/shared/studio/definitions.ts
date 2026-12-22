@@ -1,25 +1,25 @@
 export const labels = [
-  "Architecture",
-  "Interiors",
+  "Planning",
+  "Creative",
   "Coordination",
-  "Site visit",
+  "Follow-up",
   "Needs attention",
 ] as const;
 export const taskTemplates = [
   {
-    name: "Site visit",
-    title: "Weekly site review",
+    name: "Follow-up",
+    title: "Weekly team review",
     checklist: [
-      "Review site observations",
-      "Record photographs and measurements",
+      "Review open tasks",
+      "Record progress and blockers",
       "Prepare follow-up actions",
     ],
   },
   {
-    name: "Drawing coordination",
-    title: "Coordinate drawing package",
+    name: "Review cycle",
+    title: "Coordinate deliverables",
     checklist: [
-      "Check current drawing revisions",
+      "Check the latest revisions",
       "Review consultant comments",
       "Prepare for manager review",
     ],
@@ -152,7 +152,7 @@ export function ruleSentence(d: RuleDefinition) {
 }
 export const ruleTemplates: { name: string; definition: RuleDefinition }[] = [
   {
-    name: "Weekly site review",
+    name: "Weekly team review",
     definition: {
       version: 1,
       trigger: "WEEKLY",
@@ -160,7 +160,7 @@ export const ruleTemplates: { name: string; definition: RuleDefinition }[] = [
       hour: 9,
       condition: {},
       actions: [
-        { type: "CREATE_TASK", title: "Weekly site review", dueDays: 2 },
+        { type: "CREATE_TASK", title: "Weekly team review", dueDays: 2 },
       ],
     },
   },
@@ -195,7 +195,7 @@ export const ruleTemplates: { name: string; definition: RuleDefinition }[] = [
     },
   },
   {
-    name: "Drawing follow-up",
+    name: "Release follow-up",
     definition: {
       version: 1,
       trigger: "DRAWING_RELEASED",
@@ -205,7 +205,7 @@ export const ruleTemplates: { name: string; definition: RuleDefinition }[] = [
       actions: [
         {
           type: "REMIND",
-          title: "Prepare a manual WhatsApp update for the released drawing",
+          title: "Prepare a manual WhatsApp update for the released deliverable",
           dueDays: 0,
         },
       ],
