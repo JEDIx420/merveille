@@ -1,3 +1,7 @@
+# Sales and delivery · 23 December 2026
+
+[Release 2026.12.23.2](docs/next-phase/evidence/white-label.md) is live on the personal branch. The private pipeline, linked delivery project and release label were checked in the signed-in app. The [local agent tools](docs/vegam-agents.md) have passed protocol and route checks. Live CLI sign-in still needs a user session.
+
 # vegam.work · 23 December 2026
 
 [Release 2026.12.23.1](docs/next-phase/evidence/white-label.md) is live on the existing personal workspace. The sign-in label, app and install artwork use the new identity. Keep the company fork and its deployments separate.

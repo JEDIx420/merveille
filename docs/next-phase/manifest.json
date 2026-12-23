@@ -14,9 +14,9 @@
   ],
   "status": "Independent white-label staging release. The company fork remains separate. Multi-tenant rollout and real-device UAT remain open.",
   "whiteLabel": {
-    "release": "2026.12.23.1",
+    "release": "2026.12.23.2",
     "basedOn": "217a757",
-    "source": "6ad55de",
+    "source": "b090b13",
     "personalStaging": "verified-live",
     "companyFork": "unchanged",
     "evidence": "docs/next-phase/evidence/white-label.md",

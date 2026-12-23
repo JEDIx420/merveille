@@ -1,3 +1,7 @@
+# Sales and delivery · 23 December 2026
+
+Open **Leads & deals** in the main menu. Search by name or source, switch to **Deals**, and use **Open project** on a linked win. A permitted administrator can link an existing project from an unlinked won deal. Check the project name and code before confirming the permanent link. This does not grant project access to other people. For automated work, start with the read-only [local tools](docs/vegam-agents.md).
+
 # Verify vegam.work · 23 December 2026
 
 Open the existing personal workspace. Check the **vegam.work** sign-in label when signed out. On Home, confirm the blue and mint check mark and **vegam.work · 2026.12.23.1** in the sidebar. Open Inbox and check the artwork in the empty state. Check the logo in the install preview on a phone. [Release evidence](docs/next-phase/evidence/white-label.md) distinguishes browser checks from physical-device testing. The earlier installation notes below are historical.
