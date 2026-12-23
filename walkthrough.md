@@ -1,3 +1,7 @@
+# Verify vegam.work · 23 December 2026
+
+Open the existing personal workspace. Check the **vegam.work** sign-in label when signed out. On Home, confirm the blue and mint check mark and **vegam.work · 2026.12.23.1** in the sidebar. Open Inbox and check the artwork in the empty state. Check the logo in the install preview on a phone. [Release evidence](docs/next-phase/evidence/white-label.md) distinguishes browser checks from physical-device testing. The earlier installation notes below are historical.
+
 # Verify either workspace · 22 December 2026
 
 Open the company address or the original staging address without the old `studio-` prefix. Use an invited account for that installation. The company login offers Google and email codes. Staging uses email codes. Confirm **Studio · 2026.12.22.1** and, for an administrator, **People & access**. Invitations still use manual links. The installations keep separate users and records.

@@ -1,6 +1,19 @@
+# vegam.work · 23 December 2026
+
+Release 2026.12.23.1 uses commit `6ad55de` on `codex/white-label`. The existing personal address and installed app ID remain stable. The wordmark, V-shaped check, app icons, loading and recovery screens, Home and Inbox illustrations and invitation template share the new brand. The dedicated Access application and the single workspace now display vegam.work. The workspace update matched one active organization by its previous name and left its ID intact.
+
+## Verification
+
+- TypeScript and 447 Vitest tests passed. Local workerd passed 22 core checks and seven direct-workspace checks.
+- The OpenNext build ran locally in Wrangler. Chromium and WebKit passed 24 page and viewport combinations from 320 to 1280 pixels, ten mobile role checks, install and reconnection checks and 26 launch and recovery scenarios.
+- Cloudflare reports both personal Workers at 100% on the release. Web compressed to 1,878.92 KiB with 145 ms startup. Jobs compressed to 25.19 KiB with 3 ms startup. These are deployment measurements. They do not establish per-request latency or workload capacity.
+- All eleven tested signed-out paths redirected to the expected Access application. The login page displayed vegam.work and retained email-code sign-in. The existing authenticated Chrome tab updated automatically to the new release on return. The live logo and install label rendered, and the published Apple touch icon matched the generated file byte for byte.
+
+The company installation, sign-in policies, domain configuration, plans and storage bindings stayed separate and unchanged. Mail delivery remains off. Physical-device installation, multi-person UAT, populated recovery and multi-tenant capacity still require separate verification.
+
 # White-label branch · 22 December 2026
 
-Release 2026.12.22.2 branches from `217a757` on `codex/white-label`. Plylane is the working identity. The separate company fork remains on its own Studio line. Keep the two releases independent.
+Release 2026.12.22.2 branches from `217a757` on `codex/white-label`. Plylane was the initial working identity. The separate company fork remains on its own Studio line. Keep the two releases independent.
 
 ## Scope and recovery
 

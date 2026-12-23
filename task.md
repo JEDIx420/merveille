@@ -1,3 +1,7 @@
+# vegam.work · 23 December 2026
+
+[Release 2026.12.23.1](docs/next-phase/evidence/white-label.md) is live on the existing personal workspace. The sign-in label, app and install artwork use the new identity. Keep the company fork and its deployments separate.
+
 # Independent white-label release · 22 December 2026
 
 [Release 2026.12.22.2](docs/next-phase/evidence/white-label.md) uses a separate brand, one verified administrator and clean staging storage. The earlier company handoffs below remain historical. Multi-organization hosting and paid services are future work.

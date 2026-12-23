@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "product": "Plylane",
+  "product": "vegam.work",
   "kind": "active-free-tier-next-phase-plan",
   "recordedDate": "2026-11-27",
   "applicationBranch": "codex/white-label",
@@ -14,9 +14,9 @@
   ],
   "status": "Independent white-label staging release. The company fork remains separate. Multi-tenant rollout and real-device UAT remain open.",
   "whiteLabel": {
-    "release": "2026.12.22.2",
+    "release": "2026.12.23.1",
     "basedOn": "217a757",
-    "source": "a977305",
+    "source": "6ad55de",
     "personalStaging": "verified-live",
     "companyFork": "unchanged",
     "evidence": "docs/next-phase/evidence/white-label.md",
