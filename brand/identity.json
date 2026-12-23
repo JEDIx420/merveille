@@ -1,9 +1,10 @@
 {
-  "name": "Plylane",
-  "description": "A shared workspace for projects, tasks and team updates.",
-  "canvas": "#17191f",
-  "primary": "#a5abff",
-  "secondary": "#76e2ce",
-  "highlight": "#ffb77e",
-  "ink": "#4946b7"
+  "name": "vegam.work",
+  "description": "Plan projects, assign tasks and follow team progress in one workspace.",
+  "canvas": "#141823",
+  "tile": "#324fe5",
+  "primary": "#a4c5ff",
+  "secondary": "#6ff1d6",
+  "highlight": "#ffb853",
+  "ink": "#2846c7"
 }

@@ -7,30 +7,29 @@ export function FlowArt({ postcard = false, compact = false }: {
 }) {
   return (
     <svg aria-hidden="true" className={postcard || compact ? undefined : styles.panorama}
-      viewBox="0 0 360 104" width={postcard ? 274 : 360} height={postcard ? 80 : 104}
-      x={postcard ? -57 : undefined} y={postcard ? 7 : undefined}
+      viewBox="0 0 360 104" width={postcard ? 226 : 360} height={postcard ? 80 : 104}
+      x={postcard ? -46 : undefined} y={postcard ? 7 : undefined}
       fill="none" strokeLinecap="round" strokeLinejoin="round">
-      <g strokeWidth="1.2" stroke="currentColor" opacity=".21">
-        <circle cx="101" cy="48" r="42" strokeDasharray="1 5" />
-        <circle cx="264" cy="54" r="38" strokeDasharray="1 5" />
-        <path d="M19 69Q109 -21 185 54T344 34" />
+      <g className={styles.tracks}>
+        <path d="M12 72H52M40 57H70M117 86h37M206 18h36M297 63h29M308 75h34"
+          stroke="currentColor" opacity=".32" strokeWidth="2" />
+        <path d="M26 70C93 70 90 22 133 22c44 0 18 53-4 31-25-26 36-45 67 1 17 26 50 19 73 0"
+          stroke="var(--studio-accent)" strokeWidth="2.6" strokeDasharray="5 7"/>
+        <g transform="translate(92 43) rotate(-14)">
+          <rect x="-23" y="-19" width="45" height="42" rx="11" fill={brand.tile} />
+          <rect x="-17" y="-23" width="43" height="40" rx="10" fill="#fff" stroke={brand.canvas} strokeWidth="2"/>
+          <path d="m-5 -2 6 6 13-14" stroke={brand.tile} strokeWidth="4.5"/>
+        </g>
+        <g transform="translate(267 49) rotate(-9)">
+          <path d="M-32-10 53-29 15 34 4 11Z" fill={brand.primary} stroke={brand.canvas} strokeWidth="2"/>
+          <path d="M-6 3 53-29 2 29Z" fill={brand.tile} stroke={brand.canvas} strokeWidth="2"/>
+          <path d="M4 11 53-29 15 34Z" fill={brand.secondary} stroke={brand.canvas} strokeWidth="2"/>
+          <path d="m4 11-2 18 7-8Z" fill={brand.canvas}/>
+        </g>
+        <path fill={brand.highlight} d="M54 17Q55 27 65 28 55 29 54 39 53 29 43 28 53 27 54 17ZM210 27Q211 41 225 42 211 43 210 57 209 43 195 42 209 41 210 27Z"/>
+        <circle cx="173" cy="73" r="4" fill={brand.secondary}/>
+        <circle cx="330" cy="41" r="3" fill={brand.highlight}/>
       </g>
-      <g className={styles.tracks} strokeWidth="10">
-        <path stroke={brand.secondary} d="M31 56C69 56 68 84 109 84S185 21 227 21S269 74 324 74" />
-        <path stroke={brand.highlight} d="M48 36C94 36 81 66 118 66S167 26 201 26S248 87 294 87" />
-        <path stroke={brand.primary} strokeWidth="15" d="M12 82C50 82 68 20 110 20S173 84 220 84S276 31 346 31" />
-      </g>
-      <g transform="translate(95 32) rotate(-14)">
-        <rect x="-18" y="-18" width="36" height="36" rx="11" fill="#fff" stroke={brand.canvas} strokeWidth="2"/>
-        <path d="m-8 0 5 5 11-11" stroke={brand.canvas} strokeWidth="3.5"/>
-      </g>
-      <g transform="translate(255 54) rotate(12)">
-        <circle r="21" fill={brand.canvas} stroke="#fff" strokeWidth="2"/>
-        <path fill={brand.highlight} d="M0-15Q2-2 15 0Q2 2 0 15Q-2 2-15 0Q-2-2 0-15Z"/>
-      </g>
-      <circle cx="154" cy="15" r="4" fill={brand.secondary}/>
-      <circle cx="203" cy="65" r="4" fill={brand.primary}/>
-      <circle cx="315" cy="54" r="4" fill={brand.highlight}/>
     </svg>
   );
 }

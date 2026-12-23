@@ -2,6 +2,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { Download, Share, WifiOff } from "lucide-react";
 import { Button, Dialog } from "./ui";
+import { Wordmark } from "@/components/wordmark";
 import { BRAND_CONFIG } from "@/shared/config";
 import { useSession } from "./session";
 import styles from "./studio-app.module.css";
@@ -87,8 +88,8 @@ export function StudioAppProvider({ children }: { children: React.ReactNode }) {
         <Dialog title={"Install " + BRAND_CONFIG.companyName} onClose={() => setShow(false)} className={styles.sheet}>
           <div className={styles.guide}>
             <div className={styles.identity}>
-              <img src="/app/mark-180.png" width="62" height="62" alt="" />
-              <div><strong>{BRAND_CONFIG.companyName}</strong><p>Open your workspace from an app icon.</p></div>
+              <img src={"/app" + BRAND_CONFIG.touchIcon} width="62" height="62" alt="" />
+              <div><Wordmark /><p>Open your workspace from an app icon.</p></div>
             </div>
             {prompt && <Button onClick={install}><Download size={17} aria-hidden /> Install app</Button>}
             {notice && <p role="status">{notice}</p>}

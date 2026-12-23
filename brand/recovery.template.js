@@ -25,9 +25,10 @@ self.addEventListener("fetch", (event) => {
     <title>Reconnect to {{name}}</title>
     <style>
       body{background:{{canvas}};color:#faf9f6;font:16px/1.5 system-ui;margin:0;display:grid;place-items:center;min-height:100dvh}
-      main{width:min(82%,22rem)}small{color:#a1dfcd;font-weight:600}h1{font-size:1.7rem;letter-spacing:-.04em}
-      p{color:#c8c9cc}button{margin-top:10px;padding:12px 24px;background:#a1dfcd;color:#132622;border:0;border-radius:32px;font:inherit;font-weight:600}
-    </style></head><body><main><small>{{name}}</small><h1>Waiting for a connection</h1>
+      main{width:min(84%,23rem)}strong{display:flex;align-items:center;gap:10px;font-size:20px;letter-spacing:-.04em}
+      svg{width:36px;height:36px;border-radius:10px}h1{font-size:1.7rem;letter-spacing:-.04em;line-height:1.2;margin-top:32px}
+      p{color:#c8c9cc}button{margin-top:10px;padding:12px 24px;background:{{primary}};color:{{canvas}};border:0;border-radius:32px;font:inherit;font-weight:600}
+    </style></head><body><main><strong>{{symbol}}{{name}}</strong><h1>Waiting for a connection</h1>
     <p>Check your internet connection to open your workspace. The app will try again when you reconnect.</p>
     <button>Try again</button></main>
     <script>document.querySelector('button').onclick=()=>location.reload();window.addEventListener('online',()=>setTimeout(()=>location.reload(),350),{once:true})</script>

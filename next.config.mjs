@@ -23,8 +23,6 @@ const nextConfig = {
         ],
       },
       ...[
-        "/merveille-designs-logo.png",
-        "/merveille-designs-profile.png",
         "/favicon.png",
         "/fonts/:path*",
       ].map((source) => ({

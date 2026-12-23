@@ -4,13 +4,15 @@
 
 import brand from "../../brand/identity.json";
 
+const version = "?v=" + encodeURIComponent(brand.name);
 export const BRAND_CONFIG = {
   companyName: brand.name,
   portalTitle: brand.name + " | Project workspace",
   descriptor: brand.description,
-  logoPath: "/app/symbol.svg",
-  profileLogoPath: "/app/mark-192.png",
-  faviconPath: "/favicon.png",
+  logoPath: "/app/symbol.svg" + version,
+  profileLogoPath: "/app/mark-192.png" + version,
+  faviconPath: "/favicon.png" + version,
+  touchIcon: "/mark-180.png" + version,
   currency: {
     code: "INR",
     symbol: "₹",
@@ -20,6 +22,7 @@ export const BRAND_CONFIG = {
   },
   timezone: "Asia/Kolkata",
   canvas: brand.canvas,
+  primary: brand.primary,
 } as const;
 
 /**

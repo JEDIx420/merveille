@@ -1,12 +1,12 @@
-# Plylane
+# vegam.work
 
-<img src="public/app/mark-192.png" alt="Plylane" width="72">
+<img src="public/app/mark-192.png" alt="vegam.work" width="72">
 
-Plylane is a project and task workspace for teams, clients and consultants. This branch is the independent white-label development line in `JEDIx420/merveille`. Start on `codex/white-label`. The historical company code remains on its own release line. Work on the Merveille brand belongs in the company fork. Never sync these two branches as a deployment step.
+vegam.work is a project and task workspace for teams, clients and consultants. This branch is the independent white-label development line in `JEDIx420/merveille`. Start on `codex/white-label`. The historical company code remains on its own release line. Work on the Merveille brand belongs in the company fork. Never sync these two branches as a deployment step.
 
 ## Branding
 
-Edit [the identity file](brand/identity.json), the [symbol](brand/mark.svg) and [ribbon artwork](brand/flow.svg). Run `npm run brand` to render the icons, manifest and recovery screen. Commit the generated assets with the brand source. The light theme uses the ink token. The dark theme uses primary and secondary accents. Check contrast and reduced motion in both themes. The Apple icon comes from this branch’s public assets because iOS may request it outside a signed-in browser. Configure that URL and the Access application label separately when changing the host.
+Edit [the identity file](brand/identity.json), the [symbol](brand/mark.svg) and [cover artwork](brand/flow.svg). Run `npm run brand` to render the icons, manifest and recovery screen. The tile color fills the Android maskable margin. Keep the app ID and start URL stable across rebrands. Commit the generated assets with the brand source. The light theme uses the ink token. The dark theme uses primary and secondary accents. Check contrast and reduced motion in both themes. The Apple icon comes from this branch’s public assets because iOS may request it outside a signed-in browser. Configure that URL and the Access application label separately when changing the host.
 
 ## Development
 

@@ -92,7 +92,7 @@ button.trigger {
   }
   .menu { border-radius: 22px; padding: 8px; }
   .menu a { padding: 14px 10px; border-radius: 16px; }
-  @media (min-width: 368px) and (max-width: 448px), (min-width: 489px) {
+  @media (min-width: 420px) {
     button.trigger, button.trigger[data-state="open"], button.trigger:hover {
       background: var(--ui-action);
       border-block: 5px solid transparent;

@@ -38,6 +38,7 @@ import {
   Search,
 } from "lucide-react";
 import { STUDIO_RELEASE } from "@/shared/studio-release";
+import { Wordmark } from "@/components/wordmark";
 import { BRAND_CONFIG } from "@/shared/config";
 import { hasCapability } from "@/server/auth/principal";
 import { useSession } from "./session";
@@ -82,7 +83,7 @@ function Brand() {
   return (
     <>
       <img src={BRAND_CONFIG.logoPath} width={34} height={34} alt="" />
-      <strong>{BRAND_CONFIG.companyName}</strong>
+      <Wordmark />
     </>
   );
 }
@@ -90,8 +91,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
   return (
     <div className={styles.auth}>
       <header className={styles.authHeader}>
-        <img src={BRAND_CONFIG.logoPath} width={34} height={34} alt="" />
-        <strong>{BRAND_CONFIG.companyName}</strong>
+        <Brand />
         <AppearanceControl />
       </header>
       <main className={styles.authBody}>{children}</main>
@@ -313,11 +313,12 @@ function Workspace({ children }: { children: React.ReactNode }) {
       type="button"
       className={styles.tour}
       title="Take a tour of this page"
+      aria-label="Tour"
       aria-haspopup="dialog"
       onClick={() => setGuide("tour")}
     >
       <CircleCheck size={17} aria-hidden />
-      Tour
+      <span>Tour</span>
     </button>
   );
   return (
@@ -438,8 +439,7 @@ function Workspace({ children }: { children: React.ReactNode }) {
                 aria-label={BRAND_CONFIG.companyName}
                 href={internal ? "/overview" : "/projects"} prefetch={false}
               >
-                <img src={BRAND_CONFIG.logoPath} width={34} height={34} alt="" />
-                <span>{BRAND_CONFIG.companyName}</span>
+                <Brand />
               </Link>
               <div className={styles.mobileActions}>
                 <AppearanceControl compact />
@@ -451,7 +451,7 @@ function Workspace({ children }: { children: React.ReactNode }) {
                   onClick={() => setGuide("ask")}
                 >
                   <MessageCircleQuestion size={18} aria-hidden />
-                  Ask help
+                  <span>Ask help</span>
                 </button>
                 <CreateMenu internal={internal} />
               </div>

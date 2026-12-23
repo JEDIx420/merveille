@@ -223,17 +223,6 @@
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  :global(html[data-motion="full"]) .roof {
-    stroke-dasharray: 1;
-    animation: traceRoof 1.15s cubic-bezier(.28,.65,.34,1) both;
-  }
-}
-@keyframes traceRoof {
-  from { stroke-dashoffset: 1; }
-  to { stroke-dashoffset: 0; }
-}
-
 .shortLabel { display: none; }
 @media (max-width: 700px) {
   .home, .columns { gap: 20px; }
@@ -275,7 +264,7 @@
     background: var(--ui-surface);
   }
   .focus > svg {
-    background: light-dark(#eeeefc, #292c42);
+    background: light-dark(#e6efff, #23304c);
     border-radius: 22px 22px 0 0;
   }
   .recent {

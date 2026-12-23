@@ -130,11 +130,11 @@ function message(c: Config, email: string, token: string, expiry: number) {
       help,
       ignore,
     ].join("\n\n"),
-    html: `<div style="max-width:520px;margin:auto;background:#1a1b1c;color:#fafafa;padding:32px;font:16px/1.55 Arial,sans-serif;border-radius:18px">
-      <strong style="color:#f4c463">${BRAND_CONFIG.companyName}</strong>
+    html: `<div style="max-width:520px;margin:auto;background:${BRAND_CONFIG.canvas};color:#fafafa;padding:32px;font:16px/1.55 Arial,sans-serif;border-radius:18px">
+      <strong style="color:${BRAND_CONFIG.primary}">${BRAND_CONFIG.companyName}</strong>
       <h1 style="font-size:26px;line-height:1.25">Join your workspace</h1>
       <p>${instructions}</p>
-      <p style="margin:30px 0"><a style="display:inline-block;padding:12px 22px;background:#a5ead8;color:#11352d;border-radius:28px;text-decoration:none;font-weight:bold" href="${link}">Open invitation</a></p>
+      <p style="margin:30px 0"><a style="display:inline-block;padding:12px 22px;background:${BRAND_CONFIG.primary};color:${BRAND_CONFIG.canvas};border-radius:28px;text-decoration:none;font-weight:bold" href="${link}">Open invitation</a></p>
       <p>${privacy}</p><p style="font-size:14px;color:#ddd">${help}</p>
       <p style="font-size:13px;color:#bbb">${ignore}</p></div>`,
   };

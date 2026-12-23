@@ -1,4 +1,5 @@
 import React from "react";
+import { Wordmark } from "@/components/wordmark";
 import { BRAND_CONFIG } from "@/shared/config";
 import styles from "./skeleton.module.css";
 
@@ -47,8 +48,8 @@ export function LaunchRecovery() {
 export function WorkspaceSkeleton({ variant = "dashboard" }: { variant?: SkeletonVariant }) {
   return (
     <div className={styles.workspace} aria-busy="true" data-workspace-skeleton="true">
-    <aside className={styles.sidebar} aria-hidden="true"><div className={styles.brand}><img src={BRAND_CONFIG.logoPath} alt="" width="34" height="34" /><strong>{BRAND_CONFIG.companyName}</strong></div><div className={styles.nav}>{[0,1,2,3,4].map(index => <div key={index}><span className={styles.square} /><Line width="medium" /></div>)}</div></aside>
-    <div className={styles.body}><header className={styles.topbar} aria-hidden="true"><span className={styles.mobileBrand}><img src={BRAND_CONFIG.logoPath} alt="" width="32" height="32" /><strong>{BRAND_CONFIG.companyName}</strong></span><Line width="short" /><div className={styles.tools}><span /><span /><span /></div></header><main className={styles.content}><div className={styles.pageHeading} aria-hidden="true"><Line width="medium" large /><Line width="short" /></div><Skeleton variant={variant} label="Opening your workspace…" /></main></div>
+    <aside className={styles.sidebar} aria-hidden="true"><div className={styles.brand}><img src={BRAND_CONFIG.logoPath} alt="" width="34" height="34" /><Wordmark /></div><div className={styles.nav}>{[0,1,2,3,4].map(index => <div key={index}><span className={styles.square} /><Line width="medium" /></div>)}</div></aside>
+    <div className={styles.body}><header className={styles.topbar} aria-hidden="true"><span className={styles.mobileBrand}><img src={BRAND_CONFIG.logoPath} alt="" width="32" height="32" /><Wordmark /></span><Line width="short" /><div className={styles.tools}><span /><span /><span /></div></header><main className={styles.content}><div className={styles.pageHeading} aria-hidden="true"><Line width="medium" large /><Line width="short" /></div><Skeleton variant={variant} label="Opening your workspace…" /></main></div>
     </div>
   );
 }

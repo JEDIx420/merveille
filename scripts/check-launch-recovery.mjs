@@ -46,8 +46,7 @@ async function run(engine, device) {
     await test("dropped project screen on dock navigation", async page => {
       let documents = 0, failures = 0;
       page.on("request", req => { if (req.isNavigationRequest()) documents++; });
-      await page.goto("/overview");
-      await home(page);
+      // Register before Home renders, in case the All projects link warms the route.
       await page.route("**/_next/static/chunks/**", route => {
         const file = decodeURIComponent(new URL(route.request().url()).pathname);
         if (!failures && file.includes("/(portal)/projects/page-")) {
@@ -56,6 +55,8 @@ async function run(engine, device) {
         }
         return route.fallback();
       });
+      await page.goto("/overview");
+      await home(page);
       const dock = page.getByRole("navigation", { name: "Quick access" });
       await link(dock, "Projects").tap();
       await page.waitForURL("**/projects");

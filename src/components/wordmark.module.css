@@ -1,0 +1,13 @@
+.name {
+  color: var(--ui-text);
+  letter-spacing: -.055em;
+  font-size: 21px;
+  font-weight: 750;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.name span {
+  color: var(--studio-accent);
+  font-weight: 565;
+  letter-spacing: -.05em;
+}

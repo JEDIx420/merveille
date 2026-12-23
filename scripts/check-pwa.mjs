@@ -26,12 +26,18 @@ async function installation(browser) {
   assert.deepEqual(manifest.errors, []);
   const data = JSON.parse(manifest.data);
   assert.equal(data.name, brand.name);
+  assert.equal(data.short_name, brand.name);
+  assert.equal(data.theme_color, brand.canvas);
+  assert.equal(await page.locator("meta[name=apple-mobile-web-app-title]").getAttribute("content"), brand.name);
   assert.equal(data.display, "standalone");
   assert.equal(data.scope, "/");
   assert.equal(data.start_url, "/overview");
   assert.equal(data.id, "/");
   assert.equal(await page.locator("link[rel=manifest]").getAttribute("crossorigin"), "use-credentials");
   const apple = await page.locator("link[rel=apple-touch-icon]").getAttribute("href");
+  for (const src of [apple, ...data.icons.map(i => i.src), await page.locator("link[rel=icon]").getAttribute("href")]) {
+    assert.equal(new URL(src, base).searchParams.get("v"), brand.name);
+  }
   assert.deepEqual(data.icons.map(i => [i.sizes, i.purpose]),
     [["192x192", "any"], ["512x512", "any"], ["512x512", "maskable"]]);
   for (const {src, sizes} of [...data.icons, { src: apple, sizes: "180x180" }]) {
@@ -56,6 +62,8 @@ async function installation(browser) {
   assert.equal(response.status(), 503);
   assert.equal(response.headers()["cache-control"], "no-store");
   await page.getByRole("heading", {name:"Waiting for a connection"}).waitFor();
+  assert.equal(await page.title(), "Reconnect to " + brand.name);
+  assert.equal(await page.locator("main strong svg").count(), 1);
   await page.screenshot({path:out + "/reconnect.png"});
   assert.deepEqual(await page.evaluate(() => caches.keys()), []);
   const returning = page.waitForResponse(r => r.request().isNavigationRequest() && r.url() === base + "/projects" && r.ok());

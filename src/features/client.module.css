@@ -80,7 +80,7 @@
   height: 40px;
   border: 1px solid #ffffff42;
   border-radius: 50%;
-  background: #162e2eda;
+  background: #152447da;
   color: white;
   cursor: pointer;
 }
@@ -116,7 +116,7 @@
   min-height: 215px;
   overflow: hidden;
   border-radius: 17px;
-  background: #162e2e;
+  background: #152447;
   color: #fff;
 }
 .front:before {
@@ -125,7 +125,7 @@
   inset: 0;
   z-index: -1;
   background:
-    linear-gradient(90deg, #162e2e 49%, transparent 70%),
+    linear-gradient(90deg, #152447 49%, transparent 70%),
     url(/app/flow.svg) no-repeat right center / auto 100%;
 }
 .cover .front {
@@ -506,8 +506,8 @@
     padding: 8px 14px;
     min-height: 44px;
     border-radius: 10px;
-    background: #b6e4d5;
-    color: #162e2e;
+    background: var(--brand-secondary);
+    color: #152447;
   }
   .front,
   .cover .front {
@@ -516,7 +516,7 @@
   }
   .front:before {
     background:
-      linear-gradient(180deg, #162e2e 20%, transparent 50%),
+      linear-gradient(180deg, #152447 20%, transparent 50%),
       url(/app/flow.svg) no-repeat bottom right / auto
         clamp(98px, 28vw, 140px);
   }

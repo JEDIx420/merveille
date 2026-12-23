@@ -16,7 +16,7 @@ describe("honest accessible loading scaffolds", () => {
   });
   it("session scaffolding contains only original brand, no identity or actionable permission UI", () => {
     const html = renderToStaticMarkup(<WorkspaceSkeleton />);
-    expect(html).toContain(brand.name);
+    expect(html.replace(/<[^>]*>/g, "")).toContain(brand.name);
     expect(html).toContain("/app/symbol.svg");
     expect(html).not.toMatch(/<a\b|<button\b|<input\b|Sign out|@|Initial administrator/);
     expect(html).toContain('aria-label="Opening your workspace…"');

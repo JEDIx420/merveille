@@ -10,7 +10,7 @@ import { SessionProvider } from "@/components/session";
 export const metadata: Metadata = {
   title: BRAND_CONFIG.portalTitle,
   description: BRAND_CONFIG.descriptor,
-  icons: { icon: "/favicon.png" },
+  icons: { icon: BRAND_CONFIG.faviconPath },
   appleWebApp: { capable: true, title: BRAND_CONFIG.companyName, statusBarStyle: "default" },
 };
 export const viewport: Viewport = {
@@ -32,7 +32,7 @@ export default function RootLayout({
       <head>
         {/* The iOS installer can request this outside Safari's Access session. */}
         <link rel="apple-touch-icon" referrerPolicy="no-referrer" type="image/png" sizes="180x180"
-          href={`${process.env.NEXT_PUBLIC_STUDIO_ICON_BASE || "/app"}/mark-180.png`} />
+          href={(process.env.NEXT_PUBLIC_STUDIO_ICON_BASE || "/app") + BRAND_CONFIG.touchIcon} />
         <script dangerouslySetInnerHTML={{ __html: launchGuard }} />
         {/* Cloudflare Access requires the session cookie on the manifest request. */}
         <link rel="manifest" href="/studio.webmanifest" crossOrigin="use-credentials" />

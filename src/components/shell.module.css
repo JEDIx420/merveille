@@ -15,10 +15,7 @@
   width: 44px;
   height: 44px;
   object-fit: contain;
-  border-radius: 4px;
-}
-.authHeader strong {
-  font-size: var(--type-body);
+  border-radius: 12px;
 }
 .authBody {
   width: min(480px, calc(100% - 32px));
@@ -100,16 +97,9 @@
   padding: 8px 6px;
   min-height: 60px;
 }
-.identity strong,
-.mobileBrand {
-  font-size: 18px;
-  font-weight: 680;
-  letter-spacing: -0.65px;
-  color: var(--ui-text);
-}
 .identity img,
 .mobileBrand img {
-  border-radius: 7px;
+  border-radius: 9px;
   object-fit: contain;
 }
 .nav {
@@ -160,7 +150,7 @@
   color: var(--ui-text);
   font-weight: 550;
 }
-.sidebar a[aria-current="page"] svg { color: var(--studio-teal); }
+.sidebar a[aria-current="page"] svg { color: var(--studio-accent); }
 .workspaceTools {
   margin-top: 6px;
   padding-top: 10px;
@@ -559,8 +549,6 @@
   .mobileBrand {
     gap: 7px;
     min-height: 44px;
-    font-size: 16px;
-    letter-spacing: -.55px;
     min-width: 0;
   }
   .mobileBrand img { width: 31px; height: 31px; flex: none; border-radius: 9px; }
@@ -638,8 +626,8 @@
     border-radius: inherit;
   }
   .dock a[aria-current] {
-    color: var(--studio-teal);
-    background: light-dark(#daf2eb, #1f3632);
+    color: var(--studio-accent);
+    background: var(--studio-selection);
     font-weight: 650;
   }
   .dock a[aria-current] svg { stroke-width: 2.35; }
@@ -655,7 +643,7 @@
   .sidebar :is(.nav a, .installLink, .helpLink, .mobileSearch) svg { width: 20px; height: 20px; }
   .installLink svg { color: var(--studio-teal); }
   .sidebar .account a:last-child { min-width: 44px; }
-  .sidebar a[aria-current] { background: var(--studio-teal-bg); color: var(--studio-teal); }
+  .sidebar a[aria-current] { background: var(--studio-selection); color: var(--studio-accent); }
   :global(html[data-keyboard]) .dock { display: none; }
   :global(body):has(.sidebar.open) { overflow: hidden; }
   .sidebar :is(.nav a, .helpLink, button, summary, .favorites a, .account a) {
@@ -702,11 +690,20 @@
     padding: 20px;
   }
 }
-@media (max-width: 448px) {
-  .mobileBrand { min-width: 32px; justify-content: center; }
-  .mobileBrand span {
-    display: none;
-  }
+@media (max-width: 514px) {
+  .mobileActions > button:not([aria-label="Create"]) span { display: none; }
+  .mobileActions > button:not([aria-label="Create"]) svg { width: 20px; height: 20px; }
+  .mobileActions { gap: 0; }
+  .mobileBrand strong { font-size: 17px; }
+}
+@media (min-width: 350px) and (max-width: 369px) {
+  .mobileBrand { gap: 5px; }
+  .mobileBrand strong { font-size: 15px; }
+  .mobileBar { padding-inline: max(2px, env(safe-area-inset-left)) max(5px, env(safe-area-inset-right)); }
+}
+@media (max-width: 349px) {
+  .mobileBrand { min-width: 34px; justify-content: center; }
+  .mobileBrand strong { display: none; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .moreList[data-state="open"],
