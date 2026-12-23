@@ -194,7 +194,7 @@ function LeadPipeline() {
 
   function projectLink(lead: LeadRow) {
     if (!lead.linked_project_id || !canAccessProject(principal, lead.linked_project_id)) return null;
-    return <Link href={`/projects/${encodeURIComponent(lead.linked_project_id)}/overview`} className={styles.projectLink}>
+    return <Link prefetch={false} href={`/projects/${encodeURIComponent(lead.linked_project_id)}/overview`} className={styles.projectLink}>
       <FolderOpen size={16} aria-hidden="true" /> Open project
     </Link>;
   }
@@ -570,7 +570,7 @@ function LeadPipeline() {
               <div style={{ minWidth: 0, flex: "1 1 300px", overflowWrap: "anywhere" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
                   {lead.status === "TRASHED" ? <strong>{lead.contact_name}</strong> :
-                    <Link href={`/enquiries/${lead.id}`} className={styles.name}>{lead.contact_name}</Link>}
+                    <Link prefetch={false} href={`/enquiries/${lead.id}`} className={styles.name}>{lead.contact_name}</Link>}
                   <Badge>{pipelineStage(lead)}</Badge>
                   {sourceLabel(lead)}
                 </div>
@@ -621,7 +621,7 @@ function LeadPipeline() {
                     Done
                   </button>
                 )}
-                <Link href={`/enquiries/${lead.id}`} className="btn-secondary" style={{ padding: "0.3rem 0.6rem", fontSize: "var(--type-caption)" }}>
+                <Link prefetch={false} href={`/enquiries/${lead.id}`} className="btn-secondary" style={{ padding: "0.3rem 0.6rem", fontSize: "var(--type-caption)" }}>
                   Open
                 </Link>
                 </>}
@@ -644,7 +644,7 @@ function LeadPipeline() {
                   <article key={lead.id} className={styles.boardCard}>
                     <div className={styles.cardHeader}>
                       {lead.status === "TRASHED" ? <strong>{lead.contact_name}</strong> :
-                        <Link href={`/enquiries/${lead.id}`} className={styles.name}>{lead.contact_name}</Link>}
+                        <Link prefetch={false} href={`/enquiries/${lead.id}`} className={styles.name}>{lead.contact_name}</Link>}
                       {trashButton(lead)}
                     </div>
                     {sourceLabel(lead)}

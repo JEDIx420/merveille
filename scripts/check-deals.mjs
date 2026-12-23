@@ -26,6 +26,11 @@ for (const [engine, width, height, shot] of cases) {
     });
     page.setDefaultTimeout(15000);
     const errors = [];
+    const detailRequests = [];
+    page.on("request", (request) => {
+      const path = new URL(request.url()).pathname;
+      if (path.startsWith("/enquiries/lead_")) detailRequests.push(path);
+    });
     page.on("pageerror", (err) => errors.push(err.message));
     const leads = [
       ["Cobalt & Co.", "PROPOSAL", "Campaign launch across three markets", "Intro sent", "Review media plan"],
@@ -99,6 +104,8 @@ for (const [engine, width, height, shot] of cases) {
     await page.getByText("Intro sent", { exact: true }).first().waitFor();
     await checkWidth();
     if (!mobile) await capture();
+    // Loading the board must not fetch a detail page for every visible card.
+    assert.deepEqual(detailRequests, []);
     await page.getByRole("link", { name: won.contact_name, exact: true }).click();
     await button("Link existing project").click();
     await page.getByLabel("Existing project", { exact: true }).click();
