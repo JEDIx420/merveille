@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
     const stage = (searchParams.get("stage") as any) || undefined;
     const query = searchParams.get("q") || undefined;
     const leads = await listLeads(auth.principal, env.DB, { filter, stage, query });
-    return NextResponse.json({ ok: true, leads });
+    return NextResponse.json({ ok: true, leads }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (err) {
     return NextResponse.json(
       { error: publicError(err), code: (err as any)?.code || "LEAD_ERROR" },

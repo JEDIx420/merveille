@@ -1,4 +1,5 @@
-import { intakeRequest } from "./intake";
+import { intakeRequest, visibleProjectLink } from "./intake";
+import { canViewLeadPipeline, pipelineStage } from "@/shared/lead-pipeline";
 import { atomicGuard } from "../../db/atomic";
 /**
  * Simple Leads Tracker, Follow-ups, and Activity History (Stage N02, NAC-006).
@@ -32,11 +33,7 @@ const VALID_STAGES = new Set<LeadStage>([
 ]);
 
 export function assertLeadAccess(actor: UserPrincipal) {
-  if (
-    !hasCapability(actor, "ADMIN") &&
-    !hasCapability(actor, "OWNER") &&
-    !actor.intakeAccess
-  ) {
+  if (!canViewLeadPipeline(actor)) {
     throw new AuthorizationError(
       "Lead records are restricted to authorized internal practice members.",
       "FORBIDDEN"
@@ -144,8 +141,9 @@ export async function listLeads(
   }
   if (filters.query?.trim()) {
     const q = `%${filters.query.trim().toLowerCase()}%`;
-    sql += ` AND (lower(e.contact_name) LIKE ? OR lower(COALESCE(e.contact_phone,'')) LIKE ? OR lower(COALESCE(e.requirements_text,'')) LIKE ?)`;
-    params.push(q, q, q);
+    sql += ` AND (lower(e.contact_name) LIKE ? OR lower(COALESCE(e.contact_phone,'')) LIKE ? OR lower(COALESCE(e.requirements_text,'')) LIKE ?
+      OR lower(COALESCE(e.source_label,'')) LIKE ? OR lower(COALESCE(e.contact_email,'')) LIKE ?)`;
+    params.push(q, q, q, q, q);
   }
   sql += ` ORDER BY e.created_at DESC`;
 
@@ -158,10 +156,10 @@ export async function listLeads(
       return Boolean(r.next_followup_id && r.next_due_date && r.next_due_date < today);
     }
     if (filters.filter === "NEEDS_ATTENTION") {
-      return !r.next_followup_id && r.lead_stage !== "WON" && r.lead_stage !== "LOST";
+      return !r.next_followup_id && !["WON", "LOST"].includes(pipelineStage(r));
     }
     return true;
-  });
+  }).map((row) => visibleProjectLink(actor, row));
 }
 
 export async function updateLeadStage(
@@ -187,14 +185,17 @@ export async function updateLeadStage(
   if (!lead) throw new AuthorizationError("Lead not found.", "NOT_FOUND");
 
   const legacyStatus =
-    stage === "LOST" ? "LOST" : stage === "WON" ? lead.linked_project_id ? "CONVERTED" : "QUOTE_PREPARATION" : stage === "ON_HOLD" ? "ON_HOLD" : "OPEN";
+    stage === "LOST" ? "LOST" : stage === "WON" ? "QUOTE_PREPARATION" : stage === "ON_HOLD" ? "ON_HOLD" : "OPEN";
 
   const now = Date.now();
-  await execute(
+  const changed = await execute(
     db,
-    `UPDATE enquiries SET lead_stage = ?, status = ?, decline_reason = COALESCE(?, decline_reason), revision = revision + 1 WHERE id = ? AND status<>'TRASHED'`,
-    [stage, legacyStatus, stage === "LOST" ? reason?.trim() : null, leadId]
+    `UPDATE enquiries SET lead_stage = ?, status = ?, decline_reason = COALESCE(?, decline_reason), revision = revision + 1
+     WHERE id = ? AND org_id = ? AND revision = ? AND status NOT IN ('TRASHED','CONVERTED') AND linked_project_id IS NULL`,
+    [stage, legacyStatus, stage === "LOST" ? reason?.trim() : null, leadId, actor.orgId, lead.revision]
   );
+  if (!changed.meta.changes)
+    throw new AuthorizationError("This lead has changed or is linked to a project.", "CONFLICT");
 
   const actType = lead.lead_stage === "LOST" && stage !== "LOST" ? "REOPENED" : "STAGE_CHANGE";
   await execute(
@@ -357,7 +358,7 @@ export async function exportLeadsCsv(actor: UserPrincipal, db: D1Database): Prom
         r.contact_phone || "",
         r.contact_email || "",
         r.requirements_text || "",
-        r.lead_stage,
+        pipelineStage(r),
         r.owner_name || "",
         r.next_action_text || "",
         r.next_due_date || "",

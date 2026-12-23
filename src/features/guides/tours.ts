@@ -1,4 +1,5 @@
 import { directDelivery } from "@/shared/studio-delivery";
+import { canViewLeadPipeline } from "@/shared/lead-pipeline";
 import { hasCapability, type UserPrincipal } from "@/server/auth/principal";
 
 export type Step = [target: string, title: string, body: string];
@@ -495,13 +496,18 @@ export const chapters: Record<string, Chapter> = {
     ],
   },
   "/enquiries": {
-    title: "Leads",
+    title: "Leads & deals",
     guide: "leads",
     steps: [
       [
         heading,
         "Record a lead",
         "Keep enquiries here until they are ready for a project. Check for an existing contact before adding a new one.",
+      ],
+      [
+        "deals",
+        "Track deals",
+        "Select Deals to see open opportunities in Discussion and Proposal alongside Won deals. Choose Board to compare stages, or All to see the full pipeline.",
       ],
       [
         '[aria-label="Search leads"]',
@@ -805,8 +811,7 @@ export function chapterFor(path: string, user: UserPrincipal): Chapter {
         project[2],
       )) ||
     (path.startsWith("/people") && !admin) ||
-    (path.startsWith("/enquiries") &&
-      !(team && (owner || admin || user.intakeAccess))) ||
+    (path.startsWith("/enquiries") && !canViewLeadPipeline(user)) ||
     (path === "/finance" && (directDelivery || (!owner && !admin)))
   ) {
     return {
@@ -942,12 +947,7 @@ export function tourRoutes(user: UserPrincipal) {
     "/profile",
     "/archive",
     ...(team ? ["/trash"] : []),
-    ...(team &&
-    (user.intakeAccess ||
-      hasCapability(user, "OWNER") ||
-      hasCapability(user, "ADMIN"))
-      ? ["/enquiries"]
-      : []),
+    ...(canViewLeadPipeline(user) ? ["/enquiries"] : []),
     ...(hasCapability(user, "ADMIN") ? ["/people", "/projects/new"] : []),
     ...(hasCapability(user, "OWNER") ? ["/performance"] : []),
     ...(!directDelivery && (hasCapability(user, "OWNER") || hasCapability(user, "ADMIN"))

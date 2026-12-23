@@ -1,4 +1,5 @@
-import { intakeRequest } from "./intake";
+import { intakeRequest, visibleProjectLink } from "./intake";
+import { isUnlinkedWonDeal, LINKABLE_PROJECT_STATUSES } from "@/shared/lead-pipeline";
 /**
  * Enquiry and Feasibility Study domain service for Merveille Designs.
  * Handles initial intake, feasibility evaluations, and stage progression.
@@ -173,12 +174,17 @@ export async function closeEnquiry(
     throw new AuthorizationError("Enquiry not found.", "NOT_FOUND");
   }
 
-  // Update status to LOST or DECLINED with reason
-  await execute(
+  if (!["LOST", "DECLINED"].includes(input.status)) {
+    throw new AuthorizationError("Choose Lost or Declined.", "INVALID_INPUT");
+  }
+  const closed = await execute(
     db,
-    "UPDATE enquiries SET status = ?, decline_reason = ?, revision = revision + 1 WHERE id = ? AND status <> 'TRASHED'",
-    [input.status, input.reason, enquiryId],
+    `UPDATE enquiries SET status = ?, decline_reason = ?, revision = revision + 1
+     WHERE id = ? AND org_id = ? AND status NOT IN ('TRASHED','CONVERTED') AND linked_project_id IS NULL`,
+    [input.status, input.reason, enquiryId, actor.orgId],
   );
+  if (!closed.meta.changes)
+    throw new AuthorizationError("This lead has changed or is linked to a project.", "CONFLICT");
 
   await recordAuditEvent(db, {
     orgId: enquiry.org_id,
@@ -197,6 +203,53 @@ export async function closeEnquiry(
     reason: input.reason,
     hasActiveProject: false,
   };
+}
+
+// Link a won deal without creating a project, changing either status or granting access.
+export async function linkDealToProject(
+  actor: UserPrincipal,
+  enquiryId: string,
+  input: { projectId: string; revision: number },
+  db: D1Database,
+) {
+  if (!hasCapability(actor, "ADMIN"))
+    throw new AuthorizationError("Only administrators can link projects.", "ADMIN_REQUIRED");
+  const { projectId, revision } = input;
+  if (typeof projectId !== "string" || !projectId.trim() || !Number.isSafeInteger(revision) || revision < 1)
+    throw new AuthorizationError("Select a project and reload the deal.", "INVALID_INPUT");
+
+  // Re-check eligibility and the live administrator grant inside the write batch.
+  const eligible = `
+    FROM enquiries e
+    JOIN projects p ON p.org_id=e.org_id AND p.id=?
+    JOIN organizations o ON o.id=e.org_id AND o.status='ACTIVE'
+    JOIN organization_memberships m ON m.org_id=o.id AND m.user_id=? AND m.is_active=1
+    JOIN users u ON u.id=m.user_id AND u.status='ACTIVE'
+    JOIN role_assignments r ON r.user_id=u.id AND r.org_id=o.id
+      AND r.role='ADMIN' AND r.scope='GLOBAL' AND r.revoked_at IS NULL
+    WHERE e.id=? AND e.org_id=? AND e.status<>'TRASHED'
+      AND p.is_archived=0 AND p.status IN (${LINKABLE_PROJECT_STATUSES.map(() => "?").join(",")})`;
+  const args = [projectId, actor.id, enquiryId, actor.orgId, ...LINKABLE_PROJECT_STATUSES];
+  const deal = await queryFirst<{
+    status: string; lead_stage: string | null; linked_project_id: string | null; revision: number;
+  }>(db, `SELECT e.status,e.lead_stage,e.linked_project_id,e.revision ${eligible}`, args);
+  if (!deal) throw new AuthorizationError("Deal or project unavailable.", "NOT_FOUND");
+  if (deal.linked_project_id === projectId)
+    return { enquiryId, projectId, replayed: true };
+  if (deal.revision !== revision || !isUnlinkedWonDeal(deal))
+    throw new AuthorizationError("Reload the deal. Only an unlinked Won deal can be linked.", "CONFLICT");
+
+  await FinanceService.commit(db, [
+    atomicGuard(db, `EXISTS(SELECT 1 ${eligible}
+      AND e.status=? AND e.lead_stage='WON' AND e.revision=? AND e.linked_project_id IS NULL)`,
+      [...args, deal.status, revision]),
+    db.prepare("UPDATE enquiries SET linked_project_id=?, revision=revision+1 WHERE id=? AND org_id=?")
+      .bind(projectId, enquiryId, actor.orgId),
+    FinanceService.audit(db, actor, "ENQUIRY", enquiryId, "DEAL_PROJECT_LINKED", {
+      projectId, revision: revision + 1,
+    }),
+  ]);
+  return { enquiryId, projectId, replayed: false };
 }
 
 /**
@@ -341,11 +394,12 @@ export async function listEnquiries(actor: UserPrincipal, db: D1Database) {
     );
   }
 
-  return await query(
+  const rows = await query(
     db,
     "SELECT * FROM enquiries WHERE status <> 'TRASHED' AND org_id = ? ORDER BY created_at DESC",
     [actor.orgId],
   );
+  return rows.map((row) => visibleProjectLink(actor, row));
 }
 
 export async function getEnquiry(
@@ -380,5 +434,5 @@ export async function getEnquiry(
     [enquiryId],
   );
 
-  return { enquiry, studies };
+  return { enquiry: visibleProjectLink(actor, enquiry), studies };
 }

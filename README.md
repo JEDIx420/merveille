@@ -2,7 +2,11 @@
 
 <img src="public/app/mark-192.png" alt="vegam.work" width="72">
 
-vegam.work is a project and task workspace for teams, clients and consultants. This branch is the independent white-label development line in `JEDIx420/merveille`. Start on `codex/white-label`. The historical company code remains on its own release line. Work on the Merveille brand belongs in the company fork. Never sync these two branches as a deployment step.
+vegam.work brings leads, deals, projects, tasks and client updates into one workspace. This branch is the independent white-label development line in `JEDIx420/merveille`. Start on `codex/white-label`. The historical company code remains on its own release line. Work on the Merveille brand belongs in the company fork. Never sync these two branches as a deployment step.
+
+## Workflows and integrations
+
+Use **Leads & deals** to track follow-ups and connect won deals to delivery projects. See [the CLI and MCP guide](docs/vegam-agents.md) to connect local tools to the same workspace. Run `npm run vegam -- help` for available commands. Agent writes require explicit opt-in and the signed-in user’s permissions.
 
 ## Branding
 

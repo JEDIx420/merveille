@@ -1,0 +1,122 @@
+.actions, .toolbar, .filters, .controls, .search, .views, .stageTitle, .cardHeader, .next, .projectLink {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+.actions, .filters, .toolbar { flex-wrap: wrap; }
+.toolbar {
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 12px;
+  border-block: 1px solid var(--ui-divider);
+}
+.filters { gap: 4px; }
+.filters button, .views button, .trash, .search button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--ui-text-secondary);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  font-weight: 500;
+  font-size: var(--type-small);
+  min-height: var(--ui-control-height);
+  padding-inline: 10px;
+}
+.filters button:hover, .views button:hover, .search button:hover { background: var(--ui-surface-subtle); }
+.filters [aria-pressed="true"], .views [aria-selected="true"] {
+  background: var(--studio-selection);
+  color: var(--ui-action);
+}
+.controls { flex: 1 1 320px; max-width: 470px; }
+.search, .views {
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-divider);
+  border-radius: 11px;
+  gap: 2px;
+}
+.search { flex: 1; }
+.search input {
+  color: var(--ui-text);
+  background: transparent;
+  border: none;
+  min-width: 0;
+  width: 100%;
+  padding: 6px 10px;
+}
+.search button, .trash { min-width: var(--ui-control-height); padding: 0; }
+.views { flex-shrink: 0; padding: 3px; }
+.views button { min-height: calc(var(--ui-control-height) - 6px); }
+.board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(264px, 100%), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.column, .boardCard {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.column { --stage: var(--ui-text-muted); }
+.column[data-stage="DISCUSSION"] { --stage: var(--studio-sky); }
+.column[data-stage="PROPOSAL"] { --stage: var(--studio-lavender); }
+.column[data-stage="WON"] { --stage: var(--ui-success); }
+.column[data-stage="LOST"] { --stage: var(--studio-coral); }
+.stageTitle { font-size: var(--type-body); font-weight: 600; padding-block: 3px; }
+.stageTitle::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  background: var(--stage);
+  border-radius: 50%;
+}
+.stageTitle span {
+  border-radius: 7px;
+  padding: 1px 7px;
+  background: var(--ui-surface-subtle);
+  font-size: var(--type-caption);
+  color: var(--ui-text-secondary);
+}
+.boardCard {
+  border-radius: var(--ui-radius);
+  border: 1px solid var(--ui-divider);
+  background: var(--ui-surface);
+  padding: 16px;
+  font-size: var(--type-body);
+  color: var(--ui-text-secondary);
+}
+.boardCard:focus-within { border-color: var(--ui-focus); }
+.cardHeader { justify-content: space-between; }
+.name {
+  color: var(--ui-text);
+  font-weight: 600;
+  font-size: calc(var(--type-body) + 1px);
+  text-decoration: none;
+}
+.name:hover { color: var(--ui-link); text-decoration: underline; }
+.source { color: var(--ui-text-muted); font-size: var(--type-caption); overflow-wrap: anywhere; }
+.trash { color: var(--ui-text-muted); flex-shrink: 0; }
+.cardHeader .trash { margin: -6px -6px -6px 0; }
+.trash:hover { color: var(--ui-danger); background: var(--ui-danger-bg); }
+.next, .projectLink { font-size: var(--type-small); font-weight: 500; color: var(--ui-action); }
+.next svg, .projectLink svg { flex-shrink: 0; }
+.projectLink { text-decoration: none; min-height: var(--ui-control-height); }
+.projectLink:hover { text-decoration: underline; }
+@media (max-width: 700px) {
+  .actions button, .actions a { padding-inline: 10px; }
+  .actions span, .views span { display: none; }
+  .filters button { padding-inline: 9px; }
+  .actions button, .actions a, .filters button, .views button, .trash, .search button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .controls { max-width: none; }
+  .views button { padding-inline: 6px; }
+  .search input { font-size: 16px; }
+  .board { grid-template-columns: 1fr; gap: 22px; }
+}

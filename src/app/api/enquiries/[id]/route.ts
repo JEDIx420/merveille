@@ -1,4 +1,4 @@
-import { publicError } from "@/server/http/errors";
+import { errorStatus, publicError } from "@/server/http/errors";
 import { NextRequest, NextResponse } from "next/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { getSessionPrincipal } from "@/server/auth/session";
@@ -6,6 +6,7 @@ import {
   getEnquiry,
   recordFeasibilityStudy,
   closeEnquiry,
+  linkDealToProject,
   convertEnquiryToProject,
 } from "@/server/domain/enquiries/service";
 
@@ -23,7 +24,7 @@ export async function GET(
 
   try {
     const data = await getEnquiry(auth.principal, id, env.DB);
-    return NextResponse.json({ ok: true, ...data });
+    return NextResponse.json({ ok: true, ...data }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (err: any) {
     const status = err.code === "NOT_FOUND" ? 404 : 403;
     return NextResponse.json(
@@ -75,6 +76,15 @@ export async function POST(
         );
         return NextResponse.json({ ok: true, ...result });
       }
+      case "LINK_PROJECT": {
+        const result = await linkDealToProject(
+          auth.principal,
+          id,
+          { projectId: body.projectId, revision: body.revision },
+          env.DB,
+        );
+        return NextResponse.json({ ok: true, ...result });
+      }
       case "CONVERT": {
         const result = await convertEnquiryToProject(
           auth.principal,
@@ -96,7 +106,7 @@ export async function POST(
         );
     }
   } catch (err: any) {
-    const status = err.code === "NOT_FOUND" ? 404 : 400;
+    const status = errorStatus(err);
     return NextResponse.json(
       { error: publicError(err), code: err.code || "OPERATION_FAILED" },
       { status },

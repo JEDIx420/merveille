@@ -389,7 +389,9 @@ export async function confirmLeadImportBatch(
       if (!before) throw new AuthorizationError("Lead unavailable. Preview the import again.", "CONFLICT");
       await execute(
         db,
-        `UPDATE enquiries SET contact_name = ?, contact_phone = ?, contact_email = ?, requirements_text = ?, lead_stage = ?, revision = revision + 1 WHERE id = ? AND status<>'TRASHED'`,
+        `UPDATE enquiries SET contact_name = ?, contact_phone = ?, contact_email = ?, requirements_text = ?,
+          lead_stage = CASE WHEN linked_project_id IS NULL AND status<>'CONVERTED' THEN ? ELSE lead_stage END,
+          revision = revision + 1 WHERE id = ? AND org_id = ? AND status<>'TRASHED'`,
         [
           row.name.trim(),
           row.phone?.trim() || null,
@@ -397,6 +399,7 @@ export async function confirmLeadImportBatch(
           reqText,
           pItem.normalizedStage,
           pItem.existingLeadId,
+          actor.orgId,
         ]
       );
       updated++;

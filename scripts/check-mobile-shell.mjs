@@ -74,6 +74,8 @@ async function check(engine) {
       await button(sidebar, "Close menu").waitFor();
       const drawer = await hrefs(sidebar.locator("a"));
       assert.equal(drawer.includes("/people"), role === "ADMIN");
+      assert.equal(drawer.filter((href) => href === "/enquiries").length, role === "ADMIN" ? 1 : 0);
+      assert.equal(await sidebar.locator('nav[aria-label="Main"] a[href="/enquiries"]').count(), role === "ADMIN" ? 1 : 0);
       await sidebar.locator('nav a[aria-current="page"]').tap();
       await sidebar.waitFor({ state: "hidden" });
       // Both the exposed backdrop and the X must dismiss the drawer. A

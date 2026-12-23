@@ -2,7 +2,9 @@
 import { StudioSelect } from "@/components/workspace/view-controls";
 import { LoadingState } from "@/components/ui";
 import { useSession } from "@/components/session";
-import { hasCapability } from "@/server/auth/principal";
+import { canAccessProject, hasCapability } from "@/server/auth/policy";
+import { hasLinkedProject, isUnlinkedWonDeal, pipelineStage } from "@/shared/lead-pipeline";
+import { LinkDealProject } from "@/components/link-deal-project";
 import { cx } from "@/components/utilities";
 import { Dialog, readResponse } from "@/components/ui";
 import layout from "./page.module.css";
@@ -13,9 +15,9 @@ import { formatBusinessDate } from "@/shared/config";
 interface Enquiry {
   id: string;
   contact_name: string;
-  contact_email: string;
+  contact_email: string | null;
   contact_phone: string | null;
-  site_location: string;
+  site_location: string | null;
   requirements_text: string | null;
   status:
     | "OPEN"
@@ -27,6 +29,9 @@ interface Enquiry {
     | "CONVERTED";
   decline_reason: string | null;
   linked_project_id: string | null;
+  project_linked?: boolean;
+  lead_stage: string | null;
+  revision: number;
   created_at: number;
 }
 
@@ -65,6 +70,7 @@ export default function EnquiryDetailPage({
   const [closeReason, setCloseReason] = useState("");
 
   // Convert Modal
+  const [showLinkModal, setShowLinkModal] = useState(false);
   const [showConvertModal, setShowConvertModal] = useState(false);
   const [projectCode, setProjectCode] = useState("");
   const [projectName, setProjectName] = useState("");
@@ -76,7 +82,6 @@ export default function EnquiryDetailPage({
 
   useEffect(() => {
     loadEnquiry();
-    if (hasCapability(principal, "ADMIN")) loadUsers();
   }, [enquiryId]);
 
   async function loadEnquiry() {
@@ -190,7 +195,7 @@ export default function EnquiryDetailPage({
       const json: any = await readResponse(res);
       if (!res.ok) throw new Error(json.error || "Failed to convert enquiry");
       setActionSuccess(
-        "Enquiry converted into a draft project with baseline stages.",
+        "Draft project created.",
       );
       setShowConvertModal(false);
       loadEnquiry();
@@ -218,7 +223,7 @@ export default function EnquiryDetailPage({
           href="/enquiries"
           className={cx(["btn-secondary", layout.block4].join(" "))}
         >
-          Back to Enquiries
+          Back to Leads &amp; deals
         </a>
       </div>
     );
@@ -226,14 +231,15 @@ export default function EnquiryDetailPage({
 
   const enq = data.enquiry;
   const isClosed = enq.status === "LOST" || enq.status === "DECLINED";
-  const isConverted = enq.status === "CONVERTED";
+  const isConverted = hasLinkedProject(enq);
+  const canLink = hasCapability(principal, "ADMIN") && isUnlinkedWonDeal(enq);
 
   return (
     <div className={cx(layout.block5)}>
       {/* Breadcrumb */}
       <nav className={cx(layout.block6)}>
         <a href="/enquiries" className={cx(layout.block7)}>
-          Enquiries
+          Leads &amp; deals
         </a>
         <span>/</span>
         <span className={cx(layout.block8)}>{enq.contact_name}</span>
@@ -250,16 +256,16 @@ export default function EnquiryDetailPage({
                 }`,
               )}
             >
-              {enq.status}
+              {pipelineStage(enq)}
             </span>
             <span className={cx(layout.block11)}>
               Received {formatBusinessDate(enq.created_at)}
             </span>
           </div>
           <h1 className={cx("text-display")}>{enq.contact_name}</h1>
-          <p className={cx(["text-muted", layout.block12].join(" "))}>
+          {enq.site_location && <p className={cx(["text-muted", layout.block12].join(" "))}>
             {enq.site_location}
-          </p>
+          </p>}
         </div>
 
         {/* Action Controls */}
@@ -272,12 +278,15 @@ export default function EnquiryDetailPage({
               >
                 Close as Lost/Declined
               </button>
+              {canLink && <button className="btn-primary" onClick={() => setShowLinkModal(true)}>
+                Link existing project
+              </button>}
               {hasCapability(principal, "ADMIN") ? (
                 <button
-                  onClick={() => setShowConvertModal(true)}
-                  className={cx("btn-primary")}
+                  onClick={() => { loadUsers(); setShowConvertModal(true); }}
+                  className={cx(canLink ? "btn-secondary" : "btn-primary")}
                 >
-                  Convert to project
+                  {canLink ? "Create new project" : "Convert to project"}
                 </button>
               ) : (
                 <p className="muted">
@@ -288,16 +297,24 @@ export default function EnquiryDetailPage({
             </>
           )}
 
-          {isConverted && enq.linked_project_id && (
+          {enq.linked_project_id && canAccessProject(principal, enq.linked_project_id) && (
             <a
-              href={`/projects/${enq.linked_project_id}/overview`}
+              href={`/projects/${encodeURIComponent(enq.linked_project_id)}/overview`}
               className={cx("btn-primary")}
             >
-              Open Converted Project →
+              Open project →
             </a>
           )}
         </div>
       </header>
+
+      {showLinkModal && canLink && (
+        <LinkDealProject deal={enq} onClose={() => setShowLinkModal(false)} onLinked={() => {
+          setShowLinkModal(false);
+          setActionSuccess("Project linked.");
+          loadEnquiry();
+        }} />
+      )}
 
       {/* Alerts */}
       {actionSuccess && (
@@ -313,13 +330,12 @@ export default function EnquiryDetailPage({
           <p className={cx(layout.block17)}>
             Reason: {enq.decline_reason || "No decline reason recorded."}
           </p>
-          <p className={cx(layout.block18)}>Per</p>
         </div>
       )}
 
       {/* Brief & Contact Details Card */}
       <div className={cx("card")}>
-        <h2 className={cx(layout.block19)}>Prospect & Brief Details</h2>
+        <h2 className={cx(layout.block19)}>Contact &amp; brief</h2>
         <div className={cx(layout.block20)}>
           <div>
             <div className={cx(["text-muted", layout.block21].join(" "))}>
@@ -331,7 +347,7 @@ export default function EnquiryDetailPage({
             <div className={cx(["text-muted", layout.block23].join(" "))}>
               Email
             </div>
-            <div className={cx(layout.block24)}>{enq.contact_email}</div>
+            <div className={cx(layout.block24)}>{enq.contact_email || "Not recorded"}</div>
           </div>
           <div>
             <div className={cx(["text-muted", layout.block25].join(" "))}>
@@ -345,13 +361,13 @@ export default function EnquiryDetailPage({
             <div className={cx(["text-muted", layout.block27].join(" "))}>
               Location
             </div>
-            <div className={cx(layout.block28)}>{enq.site_location}</div>
+            <div className={cx(layout.block28)}>{enq.site_location || "Not recorded"}</div>
           </div>
         </div>
 
         <div className={cx(layout.block29)}>
           <div className={cx(["text-muted", layout.block30].join(" "))}>
-            Spatial Requirements & Brief
+            Project details
           </div>
           <div className={cx(layout.block31)}>
             {enq.requirements_text || "No preliminary requirements recorded."}
@@ -368,7 +384,7 @@ export default function EnquiryDetailPage({
               Check the scope, risks and resources needed to deliver this project.
             </p>
           </div>
-          {!isClosed && !showFeasibilityForm && (
+          {!isClosed && !isConverted && !showFeasibilityForm && (
             <button
               onClick={() => setShowFeasibilityForm(true)}
               className={cx("btn-secondary")}
@@ -486,14 +502,14 @@ export default function EnquiryDetailPage({
       {/* Close Modal (Lost / Declined) */}
       {showCloseModal && (
         <Dialog
-          title="Close Enquiry without Commission"
+          title="Close lead"
           onClose={() => setShowCloseModal(false)}
         >
           <div className={cx(["card", layout.block57].join(" "))}>
             <h3 className={cx(layout.block58)}>
-              Close Enquiry without Commission
+              Close lead
             </h3>
-            <p className={cx(["text-muted", layout.block59].join(" "))}>Per</p>
+            <p className={cx(["text-muted", layout.block59].join(" "))}>Choose an outcome and record the reason.</p>
             <form onSubmit={handleCloseSubmit}>
               <div className={cx(layout.block60)}>
                 <label className={cx(layout.block61)} htmlFor="closeStatus">

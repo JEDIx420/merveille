@@ -9,6 +9,7 @@ import {
   recordFeasibilityStudy,
   closeEnquiry,
   convertEnquiryToProject,
+  linkDealToProject,
   listEnquiries,
   getEnquiry,
 } from "@/server/domain/enquiries/service";
@@ -121,6 +122,74 @@ describe("Phase P02: Project Portfolios, Lifecycle, and Enquiry Intake", () => {
     expect(lead).toMatchObject({status:"LOST",lead_stage:"LOST",decline_reason:"Duplicate",next_action_text:"Call"});
     await updateLeadStage(managerUser,id,"WON",undefined,db);
     await expect(moveLeadToTrash(managerUser,db,id,5,false)).rejects.toThrow();
+  });
+
+  it("finds the same lead by outreach source or email without exposing it to clients", async () => {
+    const { id } = await createLead(managerUser, { name: "Sample", requirement: "Launch", sourceLabel: "Intro sent", email: "team@example.invalid" }, db);
+    await createLead(managerUser, { name: "Another", requirement: "Launch", sourceLabel: "Accepted" }, db);
+    for (const term of ["INTRO sent", "Team@example.invalid"]) {
+      expect((await listLeads(managerUser, db, { query: term })).map((lead) => lead.id)).toEqual([id]);
+      await expect(listLeads(mainClientUser, db, { query: term })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    }
+  });
+
+  describe("Link an existing project to a won deal", () => {
+    const input = { projectId: "existing", revision: 1 };
+    beforeEach(async () => {
+      await execute(db, "INSERT INTO projects (id,org_id,code,name,status,created_at) VALUES ('existing',?,'PV1','Product launch','ACTIVE',1)", [orgId]);
+    });
+
+    it("links once, preserves status and membership, and hides project IDs outside the project", async () => {
+      const { id } = await createLead(managerUser, { name: "Sample", requirement: "Launch", stage: "WON" }, db);
+      const project = await queryFirst(db, "SELECT * FROM projects WHERE id='existing'");
+      const link = () => linkDealToProject(adminUser, id, input, db);
+      expect(await link()).toMatchObject({ replayed: false });
+      expect(await link()).toMatchObject({ replayed: true });
+      expect(await query(db, "SELECT actor_id FROM audit_events WHERE action='DEAL_PROJECT_LINKED' AND entity_id=?", [id]))
+        .toEqual([{ actor_id: adminUser.id }]);
+      expect(await queryFirst(db, "SELECT * FROM projects WHERE id='existing'")).toEqual(project);
+      expect(await query(db, "SELECT * FROM project_memberships WHERE project_id='existing'")).toHaveLength(0);
+      expect((await getEnquiry(adminUser, id, db)).enquiry).toMatchObject({
+        status: "OPEN", lead_stage: "WON", revision: 2, linked_project_id: "existing",
+      });
+      expect((await getEnquiry(managerUser, id, db)).enquiry).toMatchObject({ linked_project_id: null, project_linked: true });
+      expect((await listLeads(managerUser, db))[0]).toMatchObject({ linked_project_id: null, project_linked: true });
+      await expect(getEnquiry(mainClientUser, id, db)).rejects.toMatchObject({ code: "FORBIDDEN" });
+      await expect(updateLeadStage(managerUser, id, "NEW", undefined, db)).rejects.toMatchObject({ code: "CONFLICT" });
+      await expect(closeEnquiry(managerUser, id, { status: "LOST", reason: "Test" }, db)).rejects.toMatchObject({ code: "CONFLICT" });
+      await execute(db, "INSERT INTO projects (id,org_id,code,name,status,created_at) VALUES ('other',?,'PV2','Other project','DRAFT',1)", [orgId]);
+      await expect(linkDealToProject(adminUser, id, { projectId: "other", revision: 2 }, db)).rejects.toMatchObject({ code: "CONFLICT" });
+    });
+
+    it("rejects non-admins, stale or ineligible deals, hidden projects and revoked roles", async () => {
+      const { id } = await createLead(managerUser, { name: "Sample", requirement: "Launch", stage: "PROPOSAL" }, db);
+      const link = (revision = 2) => linkDealToProject(adminUser, id, { ...input, revision }, db);
+      await expect(link(1)).rejects.toMatchObject({ code: "CONFLICT" });
+      await updateLeadStage(managerUser, id, "WON", undefined, db);
+      await expect(link(1)).rejects.toMatchObject({ code: "CONFLICT" });
+      await expect(link(0)).rejects.toMatchObject({ code: "INVALID_INPUT" });
+      await expect(linkDealToProject(managerUser, id, { ...input, revision: 2 }, db)).rejects.toMatchObject({ code: "ADMIN_REQUIRED" });
+      await execute(db, "UPDATE projects SET is_archived=1 WHERE id='existing'");
+      await expect(link()).rejects.toMatchObject({ code: "NOT_FOUND" });
+      await execute(db, "INSERT INTO organizations (id, name, created_at) VALUES ('other','Other',1)");
+      await execute(db, "UPDATE projects SET is_archived=0,org_id='other' WHERE id='existing'");
+      await expect(link()).rejects.toMatchObject({ code: "NOT_FOUND" });
+      await execute(db, "UPDATE projects SET org_id=? WHERE id='existing'", [orgId]);
+      await execute(db, "UPDATE role_assignments SET revoked_at=2 WHERE user_id=?", [adminUser.id]);
+      await expect(link()).rejects.toMatchObject({ code: "NOT_FOUND" });
+      expect(await queryFirst(db, "SELECT linked_project_id,revision FROM enquiries WHERE id=?", [id]))
+        .toEqual({ linked_project_id: null, revision: 2 });
+      expect(await query(db, "SELECT * FROM audit_events WHERE action='DEAL_PROJECT_LINKED'")).toHaveLength(0);
+    });
+
+    it("rolls back the link if recording its audit event fails", async () => {
+      const { id } = await createLead(managerUser, { name: "Sample", requirement: "Launch", stage: "WON" }, db);
+      await execute(db, `CREATE TRIGGER block_test_link BEFORE INSERT ON audit_events
+        WHEN NEW.action='DEAL_PROJECT_LINKED' BEGIN SELECT RAISE(ABORT, 'test'); END`);
+      await expect(linkDealToProject(adminUser, id, input, db)).rejects.toMatchObject({ code: "CONFLICT" });
+      expect(await queryFirst(db, "SELECT linked_project_id,revision FROM enquiries WHERE id=?", [id]))
+        .toEqual({ linked_project_id: null, revision: 1 });
+    });
   });
 
   describe("AC-009: Enquiry Closed Lost/Declined Without Active Project", () => {

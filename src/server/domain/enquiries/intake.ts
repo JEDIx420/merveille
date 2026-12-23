@@ -1,5 +1,13 @@
 import type { UserPrincipal } from "@/server/auth/principal";
-import { AuthorizationError } from "@/server/auth/policy";
+import { AuthorizationError, canAccessProject } from "@/server/auth/policy";
+
+// A lead may be visible through intake alone. Never expose the project ID
+// through that grant, even while showing that this deal has been won.
+export function visibleProjectLink<T extends Record<string, unknown>>(actor: UserPrincipal, lead: T): T {
+  const id = lead.linked_project_id;
+  if (typeof id !== "string" || canAccessProject(actor, id)) return lead;
+  return { ...lead, linked_project_id: null, project_linked: true };
+}
 
 async function digest(value: unknown) {
   const bytes = await crypto.subtle.digest(

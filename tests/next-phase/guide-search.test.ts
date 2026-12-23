@@ -30,6 +30,8 @@ describe("In-page help", () => {
     ["How do I run a routine?", "automations", /Create private tasks/],
     ["What does Test rule do?", "automations", /matching work/],
     ["How do I create private tasks?", "private-tasks", /Only me/],
+    ["How do I record a lead?", "leads", /main sidebar/],
+    ["Where can I see my deals?", "leads", /Discussion and Proposal/],
     ["How do I create a project?", "projects", /Add project/],
     ["Where are the released deliverables?", "drawings", /Deliverables/],
     ["Where are the released drawings?", "drawings", /Deliverables/],

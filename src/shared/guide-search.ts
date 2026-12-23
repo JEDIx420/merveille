@@ -225,12 +225,17 @@ export function answerQuestion(question: string): Answer | null {
       "lead-import",
       /\b(undo|revert|restore)\b/.test(q)
         ? "Choose Undo Import Batch in the import result. Review the counts. Records edited after import can be preserved."
-        : "Open Leads → Import Spreadsheet. Map your CSV or XLSX columns and choose Preview Import. Review duplicates and invalid rows before you choose Confirm Import.",
+        : "Open Leads & deals → Import Spreadsheet. Map your CSV or XLSX columns and choose Preview Import. Review duplicates and invalid rows before you choose Confirm Import.",
+    );
+  if (/\b(deals?|sales pipeline)\b/.test(q))
+    return reply(
+      "leads",
+      "In the main sidebar or phone menu, open Leads & deals → Deals. Discussion and Proposal count as open. Won includes leads linked to projects. An administrator can open a Won deal and choose Link existing project.",
     );
   if (/\b(leads?|enquir\w*|prospects?|intake)\b/.test(q))
     return reply(
       "leads",
-      "Open Workspace tools → Leads → Quick Lead. Record the name, requirement and next action. Administrators, owners and people with intake access can use Leads. Joining a project alone does not grant access.",
+      "Open Leads & deals in the main sidebar or phone menu, then choose Quick Lead. Record the name, requirement and next action. Administrators, owners and people with intake access can use Leads & deals. Joining a project alone does not grant access.",
     );
   if (/\b(archive\w*|closed project|read only project)\b/.test(q))
     return reply(

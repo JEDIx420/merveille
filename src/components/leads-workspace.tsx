@@ -1,4 +1,6 @@
 "use client";
+import { Columns3, Download, FolderOpen, Forward, List, Search, Trash2, Upload } from "lucide-react";
+import styles from "./leads-workspace.module.css";
 import { StudioDate } from "@/components/ui/studio-date";
 
 import { StudioSelect } from "@/components/workspace/view-controls";
@@ -6,6 +8,7 @@ import { useRef, useState, useEffect } from "react";
 import { useSession } from "./session";
 import { submitIntake } from "./submit-intake";
 import { hasCapability } from "@/server/auth/principal";
+import { canAccessProject } from "@/server/auth/policy";
 import { useFeedback } from "./ui";
 import Link from "next/link";
 import {
@@ -13,6 +16,7 @@ import {
   Badge,
   Dialog,
   EmptyState,
+  ErrorState,
   LoadingState,
   PageHeader,
   readResponse,
@@ -23,6 +27,7 @@ import {
   WorkbookParseResult,
 } from "@/shared/spreadsheet";
 import { formatBusinessDate } from "@/shared/config";
+import { canViewLeadPipeline, hasLinkedProject, isDeal, pipelineStage, DEAL_STAGES } from "@/shared/lead-pipeline";
 
 interface LeadRow {
   revision: number;
@@ -34,6 +39,7 @@ interface LeadRow {
   contact_email: string | null;
   requirements_text: string | null;
   lead_stage: string | null;
+  source_label?: string | null;
   next_followup_id: string | null;
   next_action_text: string | null;
   next_due_date: string | null;
@@ -41,6 +47,7 @@ interface LeadRow {
   owner_name?: string | null;
   lost_reason?: string | null;
   linked_project_id?: string | null;
+  project_linked?: boolean;
   created_at: number;
 }
 
@@ -64,7 +71,16 @@ async function sha256Hex(bytes: Uint8Array): Promise<string> {
 }
 
 export function LeadsWorkspace() {
+  const { principal } = useSession();
+  if (!canViewLeadPipeline(principal)) {
+    return <ErrorState message="Ask an administrator for lead intake access to open this workspace." />;
+  }
+  return <LeadPipeline />;
+}
+
+function LeadPipeline() {
   const requestKey = useRef("");
+  const latestRead = useRef(0);
   const {principal} = useSession();
   const feedback = useFeedback();
   const [leads, setLeads] = useState<LeadRow[]>([]);
@@ -73,9 +89,14 @@ export function LeadsWorkspace() {
   const [notice, setNotice] = useState("");
   const [view, setView] = useState<"LIST" | "BOARD">("LIST");
   const [filter, setFilter] = useState<
-    "ALL" | "FOLLOWUPS_DUE" | "OVERDUE" | "NEEDS_ATTENTION" | "TRASH"
+    "ALL" | "DEALS" | "FOLLOWUPS_DUE" | "OVERDUE" | "NEEDS_ATTENTION" | "TRASH"
   >("ALL");
   const [query, setQuery] = useState("");
+  const dealsOnly = filter === "DEALS";
+  const serverFilter = dealsOnly ? "ALL" : filter;
+  const visibleLeads = dealsOnly ? leads.filter(isDeal) : leads;
+  const wonCount = dealsOnly ? visibleLeads.filter((lead) => pipelineStage(lead) === "WON").length : 0;
+  const visibleStages = dealsOnly ? DEAL_STAGES : LEAD_STAGES;
 
   // Quick Lead Modal
   const [showCreate, setShowCreate] = useState(false);
@@ -112,25 +133,28 @@ export function LeadsWorkspace() {
   const [importing, setImporting] = useState(false);
 
   async function loadLeads() {
+    const read = ++latestRead.current;
     setLoading(true);
     setError("");
     try {
-      const params = new URLSearchParams({ filter });
+      const params = new URLSearchParams({ filter: serverFilter });
       if (query.trim()) params.set("q", query.trim());
       const res = await fetch(`/api/leads?${params.toString()}`);
       const json: any = await readResponse(res);
       if (!res.ok) throw new Error(json.error || "Failed to load leads");
-      setLeads(json.leads || []);
+      if (read === latestRead.current) setLeads(json.leads || []);
     } catch (e: any) {
+      if (read !== latestRead.current) return;
+      setLeads([]);
       setError(e.message);
     } finally {
-      setLoading(false);
+      if (read === latestRead.current) setLoading(false);
     }
   }
 
   useEffect(() => {
     loadLeads();
-  }, [filter]);
+  }, [serverFilter]);
 
   async function handleCreateLead(e: React.FormEvent) {
     e.preventDefault();
@@ -148,11 +172,13 @@ export function LeadsWorkspace() {
       setRequirement("");
       setPhone("");
       setEmail("");
+      setStage("NEW");
       setNextAction("");
       setNextActionDate("");
       setNextActionTime("");
       setAmbiguousNotes([]);
       setNotice("Lead saved.");
+      if (dealsOnly && !DEAL_STAGES.some((s) => s === stage)) setFilter("ALL");
       await loadLeads();
     } catch (e: any) {
       setError(e.message);
@@ -161,11 +187,25 @@ export function LeadsWorkspace() {
     }
   }
 
+  function sourceLabel(lead: LeadRow) {
+    if (!lead.source_label) return null;
+    return <span className={styles.source}>{lead.source_label}</span>;
+  }
+
+  function projectLink(lead: LeadRow) {
+    if (!lead.linked_project_id || !canAccessProject(principal, lead.linked_project_id)) return null;
+    return <Link href={`/projects/${encodeURIComponent(lead.linked_project_id)}/overview`} className={styles.projectLink}>
+      <FolderOpen size={16} aria-hidden="true" /> Open project
+    </Link>;
+  }
+
   function trashButton(lead:LeadRow) {
-    if (lead.linked_project_id || lead.status === "CONVERTED" || lead.lead_stage === "WON" ||
+    if (hasLinkedProject(lead) || lead.lead_stage === "WON" ||
       !(hasCapability(principal,"ADMIN") || hasCapability(principal,"OWNER") || principal?.id === lead.lead_manager_id)) return null;
     const restore = lead.status === "TRASHED";
-    return <Button secondary disabled={saving} onClick={async () => {
+    return <button type="button" className={restore ? "btn-secondary" : styles.trash}
+      aria-label={restore ? "Restore" : "Move to Trash"}
+      title={restore ? "Restore" : "Move to Trash"} disabled={saving} onClick={async () => {
       if (!restore && !await feedback.confirm("Move " + lead.contact_name + " to Trash? This hides the lead and pauses reminders until restored.")) return;
       setSaving(true);
       setError("");
@@ -178,7 +218,7 @@ export function LeadsWorkspace() {
         await loadLeads();
       } catch(err:any) { setError(err.message); }
       finally { setSaving(false); }
-    }}>{restore ? "Restore" : "Move to Trash"}</Button>;
+    }}>{restore ? "Restore" : <Trash2 size={16} aria-hidden="true" />}</button>;
   }
 
   async function handleStageChange(lead: LeadRow, nextStage: string) {
@@ -415,43 +455,44 @@ export function LeadsWorkspace() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
       <PageHeader
-        title="Leads"
-        description="Fast lead capture, follow-ups, spreadsheet import, and enquiry progression."
+        title="Leads & deals"
+        description="Track enquiries, follow-ups and won business."
         actions={
-          <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+          <div className={styles.actions}>
             <Button type="button" onClick={() => setShowCreate(true)}>
               + Quick Lead
             </Button>
-            <Button type="button" secondary onClick={() => setShowImport(true)}>
-              Import Spreadsheet
+            <Button type="button" secondary aria-label="Import Spreadsheet" title="Import Spreadsheet" onClick={() => setShowImport(true)}>
+              <Upload size={16} aria-hidden="true" /><span>Import Spreadsheet</span>
             </Button>
             <a
               href="/api/leads?format=csv"
               className="btn-secondary"
-              style={{ padding: "0.45rem 0.8rem", fontSize: "var(--type-body)" }}
+              aria-label="Export CSV" title="Export CSV"
             >
-              Export CSV
+              <Download size={16} aria-hidden="true" /><span>Export CSV</span>
             </a>
           </div>
         }
       />
 
       {error && (
-        <div role="alert" className="card" style={{ borderColor: "var(--merveille-danger)", color: "var(--merveille-danger)" }}>
+        <div role="alert" className="card" style={{ borderColor: "var(--ui-danger)", color: "var(--ui-danger)" }}>
           {error}
         </div>
       )}
       {notice && (
-        <div className="card" style={{ borderColor: "var(--merveille-success)", color: "var(--merveille-success)" }}>
+        <div className="card" style={{ borderColor: "var(--ui-success)", color: "var(--ui-success)" }}>
           {notice}
         </div>
       )}
 
-      <div className="card" style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem", alignItems: "center" }}>
-        <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+      <div className={styles.toolbar}>
+        <div role="group" aria-label="Filter leads" className={styles.filters}>
           {(
             [
               ["ALL", "All"],
+              ["DEALS", "Deals"],
               ["FOLLOWUPS_DUE", "Follow-ups due"],
               ["OVERDUE", "Overdue"],
               ["NEEDS_ATTENTION", "Needs attention"],
@@ -461,37 +502,36 @@ export function LeadsWorkspace() {
             <button
               key={key}
               type="button"
+              aria-pressed={filter === key}
+              data-tour={key === "DEALS" ? "deals" : undefined}
               onClick={() => setFilter(key)}
-              className={filter === key ? "btn-primary" : "btn-secondary"}
-              style={{ padding: "0.35rem 0.7rem", fontSize: "var(--type-small)" }}
             >
               {label}
             </button>
           ))}
         </div>
 
-        <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center" }}>
+        <div className={styles.controls}>
           <form
             onSubmit={(e) => {
               e.preventDefault();
               loadLeads();
             }}
-            style={{ display: "flex", gap: "0.35rem" }}
+            className={styles.search}
           >
             <input
               type="search"
-              placeholder="Search leads…"
+              placeholder="Name, email, source…"
               aria-label="Search leads"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              style={{ padding: "0.35rem 0.6rem", borderRadius: "6px", border: "1px solid var(--merveille-border)", background: "var(--merveille-surface)", color: "var(--merveille-ink)" }}
             />
-            <button type="submit" className="btn-secondary" style={{ padding: "0.35rem 0.65rem", fontSize: "var(--type-small)" }}>
-              Search
+            <button type="submit" aria-label="Search" title="Search">
+              <Search size={17} aria-hidden="true" />
             </button>
           </form>
 
-          <div role="tablist" aria-label="Leads view mode" style={{ display: "flex", gap: "0.3rem" }}>
+          <div role="tablist" aria-label="Leads view mode" className={styles.views}>
             {(["LIST", "BOARD"] as const).map((m) => (
               <button
                 key={m}
@@ -499,32 +539,40 @@ export function LeadsWorkspace() {
                 role="tab"
                 aria-selected={view === m}
                 onClick={() => setView(m)}
-                className={view === m ? "btn-primary" : "btn-secondary"}
-                style={{ padding: "0.35rem 0.7rem", fontSize: "var(--type-small)" }}
+                aria-label={m === "LIST" ? "List" : "Board"}
+                title={m === "LIST" ? "List" : "Board"}
               >
-                {m === "LIST" ? "List" : "Board"}
+                {m === "LIST" ? <List size={17} aria-hidden="true" /> : <Columns3 size={17} aria-hidden="true" />}
+                <span>{m === "LIST" ? "List" : "Board"}</span>
               </button>
             ))}
           </div>
         </div>
       </div>
 
+      {dealsOnly && !loading && visibleLeads.length > 0 && (
+        <p role="status" className="text-muted">
+          {visibleLeads.length - wonCount} open · {wonCount} won
+        </p>
+      )}
       {loading ? (
         <LoadingState label="Loading leads…" />
-      ) : leads.length === 0 ? (
+      ) : visibleLeads.length === 0 ? (
         <EmptyState
-          title="No leads match this view"
-          description={filter === "TRASH" ? "Removed leads appear here until restored." : "Add a lead or import an Excel/CSV sheet."}
+          title={dealsOnly ? "No deals match this view" : "No leads match this view"}
+          description={dealsOnly ? "Choose All to see every lead. Deals includes Discussion, Proposal and Won." :
+            filter === "TRASH" ? "Removed leads appear here until restored." : "Add a lead or import an Excel/CSV sheet."}
         />
       ) : view === "LIST" ? (
         <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
-          {leads.map((lead) => (
+          {visibleLeads.map((lead) => (
             <div key={lead.id} className="card" style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem", alignItems: "center" }}>
-              <div style={{ minWidth: "220px", flex: "1 1 300px" }}>
+              <div style={{ minWidth: 0, flex: "1 1 300px", overflowWrap: "anywhere" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
                   {lead.status === "TRASHED" ? <strong>{lead.contact_name}</strong> :
-                    <Link href={`/enquiries/${lead.id}`} style={{fontWeight:600}}>{lead.contact_name}</Link>}
-                  <Badge>{lead.lead_stage || "NEW"}</Badge>
+                    <Link href={`/enquiries/${lead.id}`} className={styles.name}>{lead.contact_name}</Link>}
+                  <Badge>{pipelineStage(lead)}</Badge>
+                  {sourceLabel(lead)}
                 </div>
                 <p className="text-muted" style={{ fontSize: "var(--type-body)", marginTop: "0.25rem" }}>
                   {lead.requirements_text || "No requirement note"}
@@ -544,16 +592,17 @@ export function LeadsWorkspace() {
 
               <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap", alignItems: "center" }}>
                 {lead.status !== "TRASHED" && <>
-                <StudioSelect
+                {!hasLinkedProject(lead) && <StudioSelect
                   aria-label={`Stage for ${lead.contact_name}`}
-                  value={lead.lead_stage || "NEW"}
+                  value={pipelineStage(lead)}
                   onChange={(e) => handleStageChange(lead, e.target.value)}
-                  style={{ padding: "0.3rem 0.5rem", fontSize: "var(--type-small)", borderRadius: "6px", border: "1px solid var(--merveille-border)", background: "var(--merveille-surface)", color: "var(--merveille-ink)" }}
+                  style={{ padding: "0.3rem 0.5rem", fontSize: "var(--type-small)", borderRadius: "6px", border: "1px solid var(--ui-divider)", background: "var(--ui-surface)", color: "var(--ui-text)" }}
                 >
                   {LEAD_STAGES.map((s) => (
                     <option key={s} value={s}>{s}</option>
                   ))}
-                </StudioSelect>
+                </StudioSelect>}
+                {projectLink(lead)}
                 <button
                   type="button"
                   className="btn-secondary"
@@ -582,26 +631,34 @@ export function LeadsWorkspace() {
           ))}
         </div>
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "0.75rem" }}>
-          {LEAD_STAGES.map((st) => {
-            const colLeads = leads.filter((l) => (l.lead_stage || "NEW") === st);
+        <div className={styles.board}>
+          {visibleStages.map((stage) => {
+            const cards = visibleLeads.filter((lead) => pipelineStage(lead) === stage);
             return (
-              <div key={st} className="card" style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
-                <div style={{ fontWeight: 600, fontSize: "var(--type-body)", display: "flex", justifyContent: "space-between" }}>
-                  <span>{st}</span>
-                  <span className="text-muted">{colLeads.length}</span>
-                </div>
-                {colLeads.map((l) => (
-                  <div key={l.id} style={{ padding: "0.55rem", borderRadius: "6px", border: "1px solid var(--merveille-border)", fontSize: "var(--type-small)" }}>
-                    {l.status === "TRASHED" ? <strong>{l.contact_name}</strong> :
-                      <Link href={`/enquiries/${l.id}`} style={{fontWeight:600}}>{l.contact_name}</Link>}
-                    {trashButton(l)}
-                    <div className="text-muted" style={{ fontSize: "0.76rem", marginTop: "0.2rem" }}>
-                      {l.requirements_text || "—"}
+              <section key={stage} className={styles.column} data-stage={stage}>
+                <h2 className={styles.stageTitle}>
+                  {stage.charAt(0) + stage.slice(1).toLowerCase().replaceAll("_", " ")}
+                  <span>{cards.length}</span>
+                </h2>
+                {cards.map((lead) => (
+                  <article key={lead.id} className={styles.boardCard}>
+                    <div className={styles.cardHeader}>
+                      {lead.status === "TRASHED" ? <strong>{lead.contact_name}</strong> :
+                        <Link href={`/enquiries/${lead.id}`} className={styles.name}>{lead.contact_name}</Link>}
+                      {trashButton(lead)}
                     </div>
-                  </div>
+                    {sourceLabel(lead)}
+                    <p>{lead.requirements_text || "No requirement note"}</p>
+                    {lead.status !== "TRASHED" && lead.next_action_text && (
+                      <div className={styles.next}>
+                        <Forward size={16} aria-hidden="true" />
+                        <span>{lead.next_action_text}{lead.next_due_date ? ` · ${formatBusinessDate(lead.next_due_date)}` : ""}</span>
+                      </div>
+                    )}
+                    {projectLink(lead)}
+                  </article>
                 ))}
-              </div>
+              </section>
             );
           })}
         </div>
@@ -619,7 +676,7 @@ export function LeadsWorkspace() {
             </div>
 
             {ambiguousNotes.length > 0 && (
-              <div style={{ fontSize: "var(--type-small)", color: "var(--merveille-warning)" }}>
+              <div style={{ fontSize: "var(--type-small)", color: "var(--ui-warning)" }}>
                 Please verify: {ambiguousNotes.join(", ")}
               </div>
             )}
@@ -634,7 +691,7 @@ export function LeadsWorkspace() {
                 placeholder="Client / Contact Name *"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                style={{ padding: "0.45rem 0.65rem", borderRadius: "6px", border: "1px solid var(--merveille-border)" }}
+                style={{ padding: "0.45rem 0.65rem", borderRadius: "6px", border: "1px solid var(--ui-divider)" }}
               />
               <textarea
                 required
@@ -642,7 +699,7 @@ export function LeadsWorkspace() {
                 placeholder="Requirement / Scope *"
                 value={requirement}
                 onChange={(e) => setRequirement(e.target.value)}
-                style={{ padding: "0.45rem 0.65rem", borderRadius: "6px", border: "1px solid var(--merveille-border)" }}
+                style={{ padding: "0.45rem 0.65rem", borderRadius: "6px", border: "1px solid var(--ui-divider)" }}
               />
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem" }}>
                 <input
@@ -650,14 +707,14 @@ export function LeadsWorkspace() {
                   placeholder="Phone (optional)"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  style={{ padding: "0.45rem 0.65rem", borderRadius: "6px", border: "1px solid var(--merveille-border)" }}
+                  style={{ padding: "0.45rem 0.65rem", borderRadius: "6px", border: "1px solid var(--ui-divider)" }}
                 />
                 <input
                   type="email"
                   placeholder="Email (optional)"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  style={{ padding: "0.45rem 0.65rem", borderRadius: "6px", border: "1px solid var(--merveille-border)" }}
+                  style={{ padding: "0.45rem 0.65rem", borderRadius: "6px", border: "1px solid var(--ui-divider)" }}
                 />
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem" }}>
@@ -665,7 +722,7 @@ export function LeadsWorkspace() {
                   aria-label="Initial stage"
                   value={stage}
                   onChange={(e) => setStage(e.target.value)}
-                  style={{ padding: "0.45rem 0.65rem", borderRadius: "6px", border: "1px solid var(--merveille-border)" }}
+                  style={{ padding: "0.45rem 0.65rem", borderRadius: "6px", border: "1px solid var(--ui-divider)" }}
                 >
                   {LEAD_STAGES.filter((s) => s !== "LOST").map((s) => (
                     <option key={s} value={s}>{s}</option>
@@ -676,7 +733,7 @@ export function LeadsWorkspace() {
                   placeholder="Next follow-up action"
                   value={nextAction}
                   onChange={(e) => setNextAction(e.target.value)}
-                  style={{ padding: "0.45rem 0.65rem", borderRadius: "6px", border: "1px solid var(--merveille-border)" }}
+                  style={{ padding: "0.45rem 0.65rem", borderRadius: "6px", border: "1px solid var(--ui-divider)" }}
                 />
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem" }}>
@@ -719,7 +776,7 @@ export function LeadsWorkspace() {
               placeholder="Next action (e.g. Call back about the concept)"
               value={fuText}
               onChange={(e) => setFuText(e.target.value)}
-              style={{ padding: "0.45rem 0.65rem", borderRadius: "6px", border: "1px solid var(--merveille-border)" }}
+              style={{ padding: "0.45rem 0.65rem", borderRadius: "6px", border: "1px solid var(--ui-divider)" }}
             />
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem" }}>
               <StudioDate
@@ -753,7 +810,7 @@ export function LeadsWorkspace() {
               placeholder="Reason for marking Lost *"
               value={lostReason}
               onChange={(e) => setLostReason(e.target.value)}
-              style={{ padding: "0.45rem 0.65rem", borderRadius: "6px", border: "1px solid var(--merveille-border)" }}
+              style={{ padding: "0.45rem 0.65rem", borderRadius: "6px", border: "1px solid var(--ui-divider)" }}
             />
             <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem" }}>
               <Button type="button" secondary onClick={() => setLostLead(null)}>Cancel</Button>
@@ -781,7 +838,7 @@ export function LeadsWorkspace() {
                       <StudioSelect
                         value={mapping[field] || ""}
                         onChange={(e) => setMapping((m) => ({ ...m, [field]: e.target.value }))}
-                        style={{ padding: "0.3rem", borderRadius: "4px", border: "1px solid var(--merveille-border)" }}
+                        style={{ padding: "0.3rem", borderRadius: "4px", border: "1px solid var(--ui-divider)" }}
                       >
                         <option value="">(Unmapped)</option>
                         {parsedBook.sheets[0].headers.map((h) => (
@@ -805,13 +862,13 @@ export function LeadsWorkspace() {
             )}
 
             {previewSummary && !importResult && (
-              <div style={{ fontSize: "var(--type-small)", padding: "0.5rem", borderRadius: "6px", border: "1px solid var(--merveille-border)" }}>
+              <div style={{ fontSize: "var(--type-small)", padding: "0.5rem", borderRadius: "6px", border: "1px solid var(--ui-divider)" }}>
                 Preview: {previewSummary.newCount ?? 0} new, {previewSummary.duplicateCount ?? 0} duplicates/updates, {previewSummary.invalidCount ?? 0} invalid.
               </div>
             )}
 
             {importResult && (
-              <div style={{ fontSize: "var(--type-body)", padding: "0.65rem", borderRadius: "6px", border: "1px solid var(--merveille-success)" }}>
+              <div style={{ fontSize: "var(--type-body)", padding: "0.65rem", borderRadius: "6px", border: "1px solid var(--ui-success)" }}>
                 <div>
                   Imported: {importResult.insertedCount} added, {importResult.updatedCount} updated, {importResult.skippedCount} skipped.
                 </div>

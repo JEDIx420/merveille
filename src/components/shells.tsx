@@ -40,6 +40,7 @@ import {
 import { STUDIO_RELEASE } from "@/shared/studio-release";
 import { Wordmark } from "@/components/wordmark";
 import { BRAND_CONFIG } from "@/shared/config";
+import { canViewLeadPipeline } from "@/shared/lead-pipeline";
 import { hasCapability } from "@/server/auth/principal";
 import { useSession } from "./session";
 import {
@@ -253,8 +254,6 @@ function Workspace({ children }: { children: React.ReactNode }) {
         ["/notifications", "Inbox", Inbox],
         ["/waiting", "My Tasks", ListTodo],
         ["/projects", "Projects", FolderOpen],
-        ["/insights", "Work insights", ChartNoAxesCombined],
-        ["/automations", "Automations", Zap],
       ]
     : isConsultant
       ? [
@@ -271,11 +270,18 @@ function Workspace({ children }: { children: React.ReactNode }) {
 
   const admin = hasCapability(principal, "ADMIN");
   const owner = hasCapability(principal, "OWNER");
+  // Keep the bottom dock stable when adding role-specific sidebar destinations.
+  const shortcuts = internal ? [primary[0], primary[2], primary[1], primary[3]] : [...primary];
+  if (canViewLeadPipeline(principal))
+    primary.push(["/enquiries", "Leads & deals", ContactRound]);
+  if (internal)
+    primary.push(
+      ["/insights", "Work insights", ChartNoAxesCombined],
+      ["/automations", "Automations", Zap],
+    );
   if (admin) primary.push(["/people", "People & access", Users]);
   const tools: SidebarLink[] = [];
   if (internal) {
-    if (principal.intakeAccess || admin || owner)
-      tools.push(["/enquiries", "Leads", ContactRound]);
     tools.push(["/archive", "Archive", Archive]);
     if (owner) tools.push(["/performance", "Performance", ChartNoAxesCombined]);
     if (!directDelivery && (admin || owner)) tools.push(["/finance", "Commercial History", Wallet]);
@@ -296,8 +302,6 @@ function Workspace({ children }: { children: React.ReactNode }) {
       </Link>
     );
   }
-  // Derive shortcuts from the same scoped destinations as the full menu.
-  const shortcuts = internal ? [primary[0], primary[2], primary[1], primary[3]] : primary;
   const dockLink = (item: SidebarLink) => {
     const [href, label, Icon] = item;
     return (

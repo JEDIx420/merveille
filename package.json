@@ -8,6 +8,7 @@
     "company:verify-copy": "python3 scripts/verify-company-copy.py",
     "company:access": "node -e \"throw Error('Company builds belong in the separate company repository.')\"",
     "dev": "next dev",
+    "vegam": "node tools/vegam/index.mjs",
     "build": "next build",
     "build:company": "node -e \"throw Error('Company builds belong in the separate company repository.')\"",
     "build:studio": "npm run brand && NEXT_PUBLIC_STUDIO_DELIVERY=direct NEXT_PUBLIC_STUDIO_ICON_BASE=https://raw.githubusercontent.com/JEDIx420/merveille/codex/white-label/public/app npm run build:worker",
